@@ -141,12 +141,12 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
                               ),
                         ),
                         if (project != null) ...[
-                          const SizedBox(height: 8),
                           Text(
-                            'Workspace: ${project.typeLabel}',
+                            project.typeLabel,
                             style: context
-                                .themedText(AppTextStyles.bodyMedium)
+                                .themedText(AppTextStyles.bodySmall)
                                 .copyWith(
+                                  fontSize: 13,
                                   color: context.mutedColor(
                                     const Color(0xFFADC6D9),
                                   ),

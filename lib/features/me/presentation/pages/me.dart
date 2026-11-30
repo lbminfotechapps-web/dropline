@@ -76,7 +76,9 @@ class _MePageState extends State<MePage> {
               ListTile(
                 title: Text(
                   'Select project',
-                  style: TextStyle(color: context.foregroundColor(Colors.white)),
+                  style: TextStyle(
+                    color: context.foregroundColor(Colors.white),
+                  ),
                 ),
               ),
               for (final project in state.projects)
@@ -86,10 +88,6 @@ class _MePageState extends State<MePage> {
                     style: TextStyle(
                       color: context.foregroundColor(Colors.white),
                     ),
-                  ),
-                  subtitle: Text(
-                    project.companyName,
-                    style: TextStyle(color: context.mutedColor(_muted)),
                   ),
                   onTap: () => Navigator.of(context).pop(project),
                 ),
@@ -315,14 +313,15 @@ class _MePageState extends State<MePage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _panel(
-                     onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ProjectSetupPage(
-                              projectName: project.projectName,
-                              companyName: project.companyName,
-                            ),
-                          ),
-                        ),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ProjectSetupPage(
+                      projectName: project.projectName,
+                      companyName: project.companyName,
+                      showCompanyInSubtitle: false,
+                    ),
+                  ),
+                ),
                 // onTap: () => Navigator.of(context).push<void>(
                 //   MaterialPageRoute<void>(
                 //     builder: (_) =>
@@ -354,34 +353,22 @@ class _MePageState extends State<MePage> {
                           children: [
                             _text(project.projectName, 17, bold: true),
                             const SizedBox(height: 3),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _text(
-                                    project.companyName,
-                                    14,
-                                    color: context.mutedColor(_muted),
-                                  ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: context.borderColor(_border),
                                 ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                      color: context.borderColor(_border),
-                                    ),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: _text(
-                                    project.projectType,
-                                    11,
-                                    color: context.mutedColor(_muted),
-                                  ),
-                                ),
-                              ],
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: _text(
+                                project.projectType,
+                                11,
+                                color: context.mutedColor(_muted),
+                              ),
                             ),
                           ],
                         ),
@@ -502,7 +489,7 @@ class _MePageState extends State<MePage> {
                     Expanded(
                       child: _shortcut(
                         Icons.workspace_premium_outlined,
-                        'My certificates',
+                        'Certificates',
                         chevron: true,
                         onTap: () => context.push(AppRouter.certificateList),
                       ),
@@ -516,7 +503,7 @@ class _MePageState extends State<MePage> {
               children: [
                 Expanded(
                   child: _panel(
-                    child: _shortcut(Icons.article_outlined, 'My reports'),
+                    child: _shortcut(Icons.article_outlined, 'Reports'),
                   ),
                 ),
                 const SizedBox(width: 12),

@@ -3,7 +3,6 @@ import 'package:dropline/core/theme/app_theme.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'add_category.dart';
 
 class ProjectEventPage extends StatefulWidget {
   const ProjectEventPage({
@@ -144,6 +143,14 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     return true;
   }
 
+  void selectCategory(int index) {
+    if (index == selected || !saveEdit()) return;
+    setState(() {
+      selected = index;
+      addText.clear();
+    });
+  }
+
   bool createCategory({bool optional = false}) {
     final name = categoryText.text.trim();
     if (name.isEmpty) {
@@ -154,6 +161,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       error('Category already exists');
       return false;
     }
+    if (!saveEdit()) return false;
     setState(() {
       categories.add(_EventCategory(name, []));
       selected = categories.length - 1;
@@ -168,6 +176,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   }
 
   void startEdit(int index) {
+    if (editing == index || !saveEdit()) return;
     setState(() {
       editing = index;
       editText.text = current!.events[index];
@@ -256,7 +265,10 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(11),
-      borderSide: BorderSide(color: context.accentColor(primaryAccent), width: 1.7),
+      borderSide: BorderSide(
+        color: context.accentColor(primaryAccent),
+        width: 1.7,
+      ),
     ),
   );
   Widget action(String text, VoidCallback? press, {double height = 78}) =>
@@ -327,7 +339,16 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
             Divider(color: border, height: 1),
             Expanded(
               child: loading
-                  ? Center(child: CircularProgressIndicator(color: context.accentColor(primaryAccent)))
+                  ? Center(
+                      child: SizedBox(
+                        width: 144,
+                        child: LinearProgressIndicator(
+                          color: context.accentColor(primaryAccent),
+                          backgroundColor: surface,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    )
                   : loadFailed
                   ? Center(
                       child: TextButton(
@@ -341,175 +362,172 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                         child: const Text('Could not load events. Retry'),
                       ),
                     )
-                  : SingleChildScrollView(
+                  : ReorderableListView.builder(
                       padding: const EdgeInsets.fromLTRB(14, 13, 14, 35),
-                      child: Column(
+                      header: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Text('Category', style: help),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Container(
-                                  height: 44,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: surface,
-                                    border: Border.all(color: border),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: categories.isEmpty
-                                      ? Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: Text(
-                                            'No categories',
-                                            style: help,
-                                          ),
-                                        )
-                                      : DropdownButtonHideUnderline(
-                                          child: DropdownButton<int>(
-                                            isExpanded: true,
-                                            dropdownColor: surface,
-                                            value: selected,
-                                            style: TextStyle(
-                                              color: white,
-                                              fontSize: 15,
+                          Text('Category', style: section),
+                          const SizedBox(height: 8),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: surface,
+                              border: Border.all(color: border),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: PopupMenuButton<int>(
+                                        tooltip: 'Select category',
+                                        enabled: categories.isNotEmpty,
+                                        initialValue: c == null
+                                            ? null
+                                            : selected,
+                                        onSelected: selectCategory,
+                                        position: PopupMenuPosition.under,
+                                        color: surface,
+                                        itemBuilder: (_) => [
+                                          for (final (index, category)
+                                              in categories.indexed)
+                                            CheckedPopupMenuItem<int>(
+                                              value: index,
+                                              checked: index == selected,
+                                              child: Text(
+                                                category.name,
+                                                style: TextStyle(color: white),
+                                              ),
                                             ),
-                                            iconEnabledColor: white,
-                                            items: [
-                                              for (
-                                                int i = 0;
-                                                i < categories.length;
-                                                i++
-                                              )
-                                                DropdownMenuItem(
-                                                  value: i,
-                                                  child: Text(
-                                                    categories[i].name,
+                                        ],
+                                        child: Container(
+                                          constraints: const BoxConstraints(
+                                            minHeight: 48,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  c?.name ?? 'No categories',
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: white,
                                                   ),
                                                 ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Icon(
+                                                Icons.expand_more,
+                                                color: muted,
+                                              ),
                                             ],
-                                            onChanged: (v) {
-                                              if (v == null ||
-                                                  (editing != null &&
-                                                      !saveEdit()))
-                                                return;
-                                              setState(() {
-                                                selected = v;
-                                                editing = null;
-                                                addText.clear();
-                                              });
-                                            },
                                           ),
                                         ),
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 1,
+                                      height: 24,
+                                      color: border,
+                                    ),
+                                    IconButton(
+                                      tooltip: 'New category',
+                                      onPressed: newCategory
+                                          ? null
+                                          : () => setState(
+                                              () => newCategory = true,
+                                            ),
+                                      icon: const Icon(
+                                        Icons.add,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (newCategory) ...[
+                                  Divider(height: 1, color: border),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      12,
+                                      12,
+                                      12,
+                                      4,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text('New category', style: section),
+                                        const SizedBox(height: 9),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: TextField(
+                                                controller: categoryText,
+                                                textInputAction:
+                                                    TextInputAction.done,
+                                                onSubmitted: (_) =>
+                                                    createCategory(),
+                                                autofocus: true,
+                                                textCapitalization:
+                                                    TextCapitalization.words,
+                                                style: TextStyle(color: white),
+                                                decoration: field(
+                                                  'Category name',
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            action(
+                                              'Add',
+                                              createCategory,
+                                              height: 50,
+                                            ),
+                                          ],
+                                        ),
+                                        TextButton(
+                                          onPressed: () => setState(() {
+                                            newCategory = false;
+                                            categoryText.clear();
+                                          }),
+                                          child: Text('Cancel', style: help),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 25),
+                          Text('Add events', style: section),
+                          const SizedBox(height: 12),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: addText,
+                                  minLines: 2,
+                                  maxLines: 5,
+                                  style: TextStyle(color: white, fontSize: 16),
+                                  decoration: field(
+                                    'Workmanship issue\nInspection needed',
+                                  ),
                                 ),
                               ),
-                              TextButton(
-                                onPressed: () =>
-                                    setState(() => newCategory = !newCategory),
-                                child: Text(
-                                  '+ New',
-                                  style: TextStyle(color: context.accentColor(primaryAccent)),
-                                ),
-                              ),
+                              const SizedBox(width: 8),
+                              action('Add', c == null ? null : addEvents),
                             ],
                           ),
-                          if (newCategory) ...[
-                            const SizedBox(height: 19),
-                            Text('New category', style: section),
-                            const SizedBox(height: 9),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: categoryText,
-                                    autofocus: true,
-                                    textCapitalization:
-                                        TextCapitalization.words,
-                                    style: TextStyle(color: white),
-                                    decoration: field('Category name'),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                action('Add', createCategory, height: 50),
-                              ],
-                            ),
-                            TextButton(
-                              onPressed: () => setState(() {
-                                newCategory = false;
-                                categoryText.clear();
-                              }),
-                              child: Text('Cancel', style: help),
-                            ),
-                          ],
-                          const SizedBox(height: 25),
-                          if (editing != null) ...[
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text('Edit event', style: section),
-                                TextButton(
-                                  onPressed: () => setState(() {
-                                    editing = null;
-                                    editText.clear();
-                                  }),
-                                  child: Text('Cancel edit', style: help),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: editText,
-                                    minLines: 2,
-                                    maxLines: 3,
-                                    autofocus: true,
-                                    style: TextStyle(
-                                      color: white,
-                                      fontSize: 16,
-                                    ),
-                                    decoration: field('Event name'),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                action('Save', saveEdit),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text('One event per line.', style: help),
-                          ] else ...[
-                            Text('Add events', style: section),
-                            const SizedBox(height: 12),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: addText,
-                                    minLines: 2,
-                                    maxLines: 5,
-                                    style: TextStyle(
-                                      color: white,
-                                      fontSize: 16,
-                                    ),
-                                    decoration: field(
-                                      'Workmanship issue\nInspection needed',
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                action('Add', c == null ? null : addEvents),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text('One event per line.', style: help),
-                          ],
+                          const SizedBox(height: 8),
+                          Text('One event per line.', style: help),
                           const SizedBox(height: 35),
                           Row(
                             children: [
@@ -523,103 +541,88 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                             ],
                           ),
                           const SizedBox(height: 10),
-                          Text(
-                            'Drag a grip to reorder. Tap it for up / down.',
-                            style: help,
+                          if (c != null && c.events.length > 1) ...[
+                            Text(
+                              'Drag the handle to reorder events.',
+                              style: help,
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                        ],
+                      ),
+                      buildDefaultDragHandles: false,
+                      itemCount: c?.events.length ?? 0,
+                      onReorder: reorder,
+                      proxyDecorator: (child, index, animation) =>
+                          Material(color: surface, child: child),
+                      itemBuilder: (context, index) {
+                        final events = c!.events;
+                        final isEditing = editing == index;
+                        return Container(
+                          key: ValueKey('${selected}_${events[index]}'),
+                          constraints: const BoxConstraints(minHeight: 59),
+                          decoration: BoxDecoration(
+                            border: Border(bottom: BorderSide(color: border)),
                           ),
-                          const SizedBox(height: 12),
-                          if (c != null)
-                            ReorderableListView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              buildDefaultDragHandles: false,
-                              itemCount: c.events.length,
-                              onReorder: reorder,
-                              proxyDecorator: (child, index, animation) =>
-                                  Material(
-                                    color: surface,
-                                    elevation: 3,
-                                    child: child,
-                                  ),
-                              itemBuilder: (context, index) => Container(
-                                key: ValueKey('${selected}_${c.events[index]}'),
-                                height: 59,
-                                decoration: BoxDecoration(
-                                  border: Border(
-                                    bottom: BorderSide(color: border),
+                          child: Row(
+                            children: [
+                              if (events.length > 1)
+                                ReorderableDragStartListener(
+                                  index: index,
+                                  child: Tooltip(
+                                    message: 'Drag to move event',
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(10),
+                                      child: Icon(
+                                        Icons.drag_indicator,
+                                        color: muted,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                child: Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 42,
-                                      child:
-                                          ReorderableDelayedDragStartListener(
-                                            index: index,
-                                            child: PopupMenuButton<String>(
-                                              tooltip: 'Move event',
-                                              color: surface,
-                                              icon: Icon(
-                                                Icons.drag_indicator,
-                                                color: muted,
-                                              ),
-                                              itemBuilder: (_) => [
-                                                if (index > 0)
-                                                  PopupMenuItem(
-                                                    value: 'up',
-                                                    child: Text(
-                                                      'Move up',
-                                                      style: TextStyle(
-                                                        color: white,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                if (index < c.events.length - 1)
-                                                  PopupMenuItem(
-                                                    value: 'down',
-                                                    child: Text(
-                                                      'Move down',
-                                                      style: TextStyle(
-                                                        color: white,
-                                                      ),
-                                                    ),
-                                                  ),
-                                              ],
-                                              onSelected: (direction) =>
-                                                  reorder(
-                                                    index,
-                                                    direction == 'up'
-                                                        ? index - 1
-                                                        : index + 2,
-                                                  ),
-                                            ),
-                                          ),
-                                    ),
-                                    Expanded(
-                                      child: Text(
-                                        c.events[index],
+                              Expanded(
+                                child: isEditing
+                                    ? TextField(
+                                        controller: editText,
+                                        autofocus: true,
+                                        textInputAction: TextInputAction.done,
+                                        onSubmitted: (_) => saveEdit(),
+                                        style: TextStyle(
+                                          color: white,
+                                          fontSize: 14,
+                                        ),
+                                        decoration: field('Event name'),
+                                      )
+                                    : Text(
+                                        events[index],
                                         style: TextStyle(
                                           color: white,
                                           fontSize: 14,
                                         ),
                                       ),
-                                    ),
-                                    TextButton(
-                                      onPressed: () => startEdit(index),
-                                      child: Text(
-                                        'Edit',
-                                        style: TextStyle(
-                                          color: muted,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                              ),
+                              if (isEditing)
+                                IconButton(
+                                  tooltip: 'Cancel edit',
+                                  onPressed: () => setState(() {
+                                    editing = null;
+                                    editText.clear();
+                                  }),
+                                  icon: const Icon(Icons.close),
+                                ),
+                              TextButton(
+                                onPressed: isEditing
+                                    ? saveEdit
+                                    : () => startEdit(index),
+                                child: Text(
+                                  isEditing ? 'Save' : 'Edit',
+                                  style: TextStyle(color: muted, fontSize: 13),
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
             ),
           ],

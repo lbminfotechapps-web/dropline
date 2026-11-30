@@ -16,6 +16,7 @@ class ProjectSetupPage extends StatelessWidget {
     this.companyId = '',
     this.projectName = 'Laxmi Gauri',
     this.companyName = 'Apex Build',
+    this.showCompanyInSubtitle = true,
     this.onCompaniesAndPeople,
     this.onAreas,
     this.onEvents,
@@ -27,6 +28,7 @@ class ProjectSetupPage extends StatelessWidget {
   final String companyId;
   final String projectName;
   final String companyName;
+  final bool showCompanyInSubtitle;
   final VoidCallback? onCompaniesAndPeople;
   final VoidCallback? onAreas;
   final VoidCallback? onEvents;
@@ -54,7 +56,9 @@ class ProjectSetupPage extends StatelessWidget {
       backgroundColor: context.backgroundColor(_background),
       appBar: CustomAppBar(
         title: 'Project setup',
-        subtitle: '$projectName · $companyName',
+        subtitle: showCompanyInSubtitle
+            ? '$projectName · $companyName'
+            : projectName,
         onBackPressed: goBack,
       ),
       body: SafeArea(
