@@ -449,8 +449,7 @@ class _DashboardPageState extends State<DashboardPage> {
         if (didPop) return;
         final now = DateTime.now();
         if (_lastBackPressed != null &&
-            now.difference(_lastBackPressed!) < const Duration(seconds: 2))
-             {
+            now.difference(_lastBackPressed!) < const Duration(seconds: 2)) {
           SystemNavigator.pop();
           return;
         }
