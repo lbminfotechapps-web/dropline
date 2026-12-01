@@ -7,6 +7,9 @@ import 'package:dropline/features/certificate/presentation/pages/certificates.da
 import 'package:dropline/features/companies/presentation/find_company.dart';
 import 'package:dropline/features/masterFlow/presentation/pages/master_flow.dart';
 import 'package:dropline/features/masterFlow/presentation/pages/handovers_page.dart';
+import 'package:dropline/features/myMoney/presentation/pages/earnings_page.dart';
+import 'package:dropline/features/myMoney/presentation/pages/myWork_myMoney.dart';
+import 'package:dropline/features/myMoney/presentation/pages/rate_shift_page.dart';
 import 'package:dropline/features/profile/presentation/pages/personal_details_page.dart';
 import 'package:dropline/features/profile/presentation/pages/profile.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_setup_pages.dart';
@@ -91,7 +94,9 @@ class AppRouter {
   static const String profile = '/profile';
   static const String personalDetails = '/PersonalDetails';
   static const String droplineCard = '/droplineCard';
-
+  static const String myMoney = '/myMoney';
+  static const String rateShift = '/rateShift';
+  static const String earnings = '/earnings';
   static final GoRouter router = GoRouter(
     navigatorKey: navigatorKey,
     initialLocation: splash,
@@ -360,6 +365,33 @@ class AppRouter {
         // builder: (context, state) =>
         //     MePage(onStartWork: () => context.go(dashboard)),
       ),
+
+      GoRoute(
+        path: myMoney,
+        name: 'myMoney',
+        builder: (context, state) => const MyMoneyPage(),
+
+        // builder: (context, state) =>
+        //     MePage(onStartWork: () => context.go(dashboard)),
+      ),
+
+      GoRoute(
+        path: rateShift,
+        name: 'rateShift',
+        builder: (context, state) => const RateShiftPage(),
+
+        // builder: (context, state) =>
+        //     MePage(onStartWork: () => context.go(dashboard)),
+      ),
+ GoRoute(
+        path: earnings,
+        name: 'earnings',
+        builder: (context, state) => const EarningsPage(),
+
+        // builder: (context, state) =>
+        //     MePage(onStartWork: () => context.go(dashboard)),
+      ),
+      
 
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>

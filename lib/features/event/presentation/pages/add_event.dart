@@ -1010,7 +1010,7 @@ class _AddEventPageState extends State<AddEventPage> {
                   ignoring: _picking,
                   child: BackButton(
                     color: context.foregroundColor(_ink),
-                    onPressed: () => context.go(AppRouter.dashboard),
+                    onPressed: () => context.go(AppRouter.punchOut),
                   ),
                 ),
               ),
@@ -1328,7 +1328,9 @@ class _AddEventPageState extends State<AddEventPage> {
                         )
                       : Icon(
                           icon,
-                          color: selected ? context.accentColor(_green) : context.mutedColor(_muted),
+                          color: selected
+                              ? context.accentColor(_green)
+                              : context.mutedColor(_muted),
                           size: 25,
                         ),
                   Positioned(
@@ -1530,7 +1532,9 @@ class _AddEventPageState extends State<AddEventPage> {
     final file = _previewFile;
     if (file == null) {
       return Center(
-        child: CircularProgressIndicator(color: context.accentColor(AppColors.primary)),
+        child: CircularProgressIndicator(
+          color: context.accentColor(AppColors.primary),
+        ),
       );
     }
 

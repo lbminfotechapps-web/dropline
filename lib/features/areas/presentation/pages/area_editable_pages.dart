@@ -1,5 +1,6 @@
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -521,6 +522,22 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.backgroundColor(_bg),
+    appBar: CustomAppBar(
+      title: widget.projectName,
+      actions: [
+        TextButton(
+          onPressed: _loading ? null : _finish,
+          child: Text(
+            'Save & Exit',
+            style: TextStyle(
+              color: context.accentColor(_primaryAccent),
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ),
     body: SafeArea(
       child: _loading
           ? Center(
@@ -550,41 +567,30 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _title,
+                              'Areas',
                               style: TextStyle(
                                 color: context.foregroundColor(_white),
                                 fontWeight: FontWeight.w600,
                                 fontSize: 23,
                               ),
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              [
-                                widget.projectName,
-                                ..._selected
-                                    .take(_step)
-                                    .whereType<_AreaNode>()
-                                    .map((e) => e.name),
-                              ].join(' · '),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: context.mutedColor(_muted),
-                                fontSize: 12,
-                              ),
-                            ),
+                            // const SizedBox(height: 3),
+                            // Text(
+                            //   [
+                            //     widget.projectName,
+                            //     ..._selected
+                            //         .take(_step)
+                            //         .whereType<_AreaNode>()
+                            //         .map((e) => e.name),
+                            //   ].join(' · '),
+                            //   maxLines: 2,
+                            //   overflow: TextOverflow.ellipsis,
+                            //   style: TextStyle(
+                            //     color: context.mutedColor(_muted),
+                            //     fontSize: 12,
+                            //   ),
+                            // ),
                           ],
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _finish,
-                        child: Text(
-                          'Save & Exit',
-                          style: TextStyle(
-                            color: context.accentColor(_primaryAccent),
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
                         ),
                       ),
                     ],
@@ -606,19 +612,20 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                       return Padding(
                         key: ObjectKey(entry),
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
+                        child: ReorderableDelayedDragStartListener(
+                          index: index,
+                          enabled: entries.length > 1 &&
+                              !identical(_editingEntry, entry),
+                          child: Row(
                           children: [
                             if (entries.length > 1)
                               ReorderableDragStartListener(
                                 index: index,
-                                child: Tooltip(
-                                  message: 'Drag to move ${entry.name}',
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Icon(
-                                      Icons.drag_indicator,
-                                      color: context.mutedColor(_muted),
-                                    ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Icon(
+                                    Icons.drag_indicator,
+                                    color: context.mutedColor(_muted),
                                   ),
                                 ),
                               ),
@@ -655,6 +662,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                                 ),
                             ],
                           ],
+                          ),
                         ),
                       );
                     },
