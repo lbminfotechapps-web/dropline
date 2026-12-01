@@ -197,36 +197,36 @@ class ProjectSetupPage extends StatelessWidget {
                                   ),
                                 ),
                           ),
-                          menuItem(
-                            'Set HandOvers',
-                            'Activities, references, companies and areas',
-                            onMasterFlows ??
-                                () {
-                                  context.push(
-                                    Uri(
-                                      path: AppRouter.projectHome,
-                                      queryParameters: {
-                                        'projectName': projectName,
-                                        'projectType': '',
-                                        'projectId': projectId,
-                                        'companyId': companyId,
-                                        'companyName': companyName,
-                                      },
-                                    ).toString(),
-                                  );
-                                  // context.push(
-                                  //   Uri(
-                                  //     path: AppRouter.masterFlow,
-                                  //     queryParameters: {
-                                  //       'projectId': projectId,
-                                  //       'companyId': companyId,
-                                  //       'projectName': projectName,
-                                  //       'companyName': companyName,
-                                  //     },
-                                  //   ).toString(),
-                                  // );
-                                },
-                          ),
+                          // menuItem(
+                          //   'Set HandOvers',
+                          //   'Activities, references, companies and areas',
+                          //   onMasterFlows ??
+                          //       () {
+                          //         context.push(
+                          //           Uri(
+                          //             path: AppRouter.projectHome,
+                          //             queryParameters: {
+                          //               'projectName': projectName,
+                          //               'projectType': '',
+                          //               'projectId': projectId,
+                          //               'companyId': companyId,
+                          //               'companyName': companyName,
+                          //             },
+                          //           ).toString(),
+                          //         );
+                          //         // context.push(
+                          //         //   Uri(
+                          //         //     path: AppRouter.masterFlow,
+                          //         //     queryParameters: {
+                          //         //       'projectId': projectId,
+                          //         //       'companyId': companyId,
+                          //         //       'projectName': projectName,
+                          //         //       'companyName': companyName,
+                          //         //     },
+                          //         //   ).toString(),
+                          //         // );
+                          //       },
+                          // ),
                         ],
                       ),
                     ),

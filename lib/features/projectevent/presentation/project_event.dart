@@ -1,5 +1,6 @@
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -300,6 +301,21 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     final c = current;
     return Scaffold(
       backgroundColor: bg,
+      appBar: CustomAppBar(
+        title: widget.projectName,
+        actions: [
+          TextButton(
+            onPressed: (loading || closing || loadFailed) ? null : done,
+            child: Text(
+              closing ? 'Saving...' : 'Done',
+              style: TextStyle(
+                color: context.accentColor(primaryAccent),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -319,18 +335,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                             color: white,
                           ),
                         ),
-                        Text(widget.projectName, style: help),
                       ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: (loading || closing || loadFailed) ? null : done,
-                    child: Text(
-                      closing ? 'Saving...' : 'Done',
-                      style: TextStyle(
-                        color: context.accentColor(primaryAccent),
-                        fontWeight: FontWeight.w600,
-                      ),
                     ),
                   ),
                 ],
@@ -518,7 +523,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                                   maxLines: 5,
                                   style: TextStyle(color: white, fontSize: 16),
                                   decoration: field(
-                                    'Workmanship issue\nInspection needed',
+                                    '',
                                   ),
                                 ),
                               ),
@@ -564,19 +569,19 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                           decoration: BoxDecoration(
                             border: Border(bottom: BorderSide(color: border)),
                           ),
-                          child: Row(
+                          child: ReorderableDelayedDragStartListener(
+                            index: index,
+                            enabled: events.length > 1 && !isEditing,
+                            child: Row(
                             children: [
                               if (events.length > 1)
                                 ReorderableDragStartListener(
                                   index: index,
-                                  child: Tooltip(
-                                    message: 'Drag to move event',
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(10),
-                                      child: Icon(
-                                        Icons.drag_indicator,
-                                        color: muted,
-                                      ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(10),
+                                    child: Icon(
+                                      Icons.drag_indicator,
+                                      color: muted,
                                     ),
                                   ),
                                 ),
@@ -620,6 +625,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                                 ),
                               ),
                             ],
+                            ),
                           ),
                         );
                       },

@@ -421,11 +421,12 @@ class _MePageState extends State<MePage> {
             ),
             const SizedBox(height: 12),
             _panel(
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      StartWorkPage(onStartWork: widget.onStartWork),
-                ),
+                   onTap: () => context.push(AppRouter.myMoney
+              // onTap: () => Navigator.of(context).push<void>(
+              //   MaterialPageRoute<void>(
+              //     builder: (_) =>
+              //         StartWorkPage(onStartWork: widget.onStartWork),
+              //   ),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
@@ -498,22 +499,22 @@ class _MePageState extends State<MePage> {
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _panel(
-                    child: _shortcut(Icons.article_outlined, 'Reports'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _panel(
-                    child: _shortcut(Icons.account_tree_outlined, 'Handovers'),
-                  ),
-                ),
-              ],
-            ),
+            // const SizedBox(height: 12),
+            // Row(
+            //   children: [
+            //     Expanded(
+            //       child: _panel(
+            //         child: _shortcut(Icons.article_outlined, 'Reports'),
+            //       ),
+            //     ),
+            //     const SizedBox(width: 12),
+            //     Expanded(
+            //       child: _panel(
+            //         child: _shortcut(Icons.account_tree_outlined, 'Handovers'),
+            //       ),
+            //     ),
+            //   ],
+            // ),
             const SizedBox(height: 20),
             Row(
               children: [
