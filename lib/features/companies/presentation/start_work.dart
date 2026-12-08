@@ -8,6 +8,8 @@ import 'package:go_router/go_router.dart';
 class StartWorkPage extends StatelessWidget {
   const StartWorkPage({
     super.key,
+    this.projectId = '',
+    this.companyId = '',
     this.projectName = 'Laxmi Gauri',
     this.companyName = 'PlasterCo',
     this.onStartWork,
@@ -16,6 +18,8 @@ class StartWorkPage extends StatelessWidget {
     this.onMyReports,
   });
 
+  final String projectId;
+  final String companyId;
   final String projectName;
   final String companyName;
   final VoidCallback? onStartWork;
@@ -195,6 +199,8 @@ class StartWorkPage extends StatelessWidget {
                         onTap: () => Navigator.of(context).push<void>(
                           MaterialPageRoute<void>(
                             builder: (_) => ProjectSetupPage(
+                              projectId: projectId,
+                              companyId: companyId,
                               projectName: projectName,
                               companyName: companyName,
                             ),

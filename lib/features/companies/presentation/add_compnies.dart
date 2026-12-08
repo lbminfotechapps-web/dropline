@@ -1,11 +1,12 @@
-import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/theme/appcolors.dart';
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:dropline/core/api_constant/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/api_constant/dio_client.dart';
+import 'find_company.dart';
 import 'share_invitation.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
@@ -19,25 +20,34 @@ class AddCompaniesPage extends StatefulWidget {
     this.projectId = '',
     this.companyId = '',
     this.projectName = '',
+    this.companyName = '',
   });
 
   final String projectId;
   final String companyId;
   final String projectName;
+  final String companyName;
   @override
   State<AddCompaniesPage> createState() => _AddCompaniesPageState();
 }
 
 class _AddCompaniesPageState extends State<AddCompaniesPage> {
-  static const _background = Color(0xFF092A3B);
-  static const _surface = Color(0xFF0D3042);
-  static const _border = Color(0xFF31576B);
-  static const _muted = Color(0xFF8EB5C9);
-  static const _text = Color(0xFFF0F4FC);
-  static const _primaryAccent = AppColors.primary;
+  Color get _background => context.backgroundColor(AppColors.background);
+  Color get _surface => context.surfaceColor(AppColors.surface);
+  Color get _field => context.surfaceColor(AppColors.inputBackground);
+  Color get _border => context.borderColor(AppColors.border);
+  Color get _muted => context.mutedColor(AppColors.textSecondary);
+  Color get _text => context.foregroundColor(AppColors.textPrimary);
+  Color get _accent => context.accentColor(AppColors.primary);
+  Color get _onAccent => WhiteAppTheme.isEnabled(context)
+      ? Theme.of(context).colorScheme.onPrimary
+      : AppColors.primaryText;
 
   final _formKey = GlobalKey<FormState>();
   final _company = TextEditingController();
+  final _tradeName = TextEditingController();
+  String? _tradeNameError;
+  final _tradeFieldKey = GlobalKey<FormFieldState<Set<String>>>();
   late final SubCompanyBloc _submitBloc;
   StreamSubscription<SubCompanyState>? _submitSubscription;
   bool _saving = false;
@@ -60,7 +70,7 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
           loginUserId: userId,
           companyId: widget.companyId,
           projectId: widget.projectId,
-          tradeId: _trade!,
+          tradeId: _selectedTradeIds.join(','),
           subCompanyName: _company.text.trim(),
         ),
       );
@@ -97,8 +107,10 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
     }
   }
 
-  String? _trade;
-  List<Map<String, String>> _trades = [];
+  Set<String> _selectedTradeIds = {};
+  Map<String, String> _trades = {};
+  final _draftTradeIds = <String>{};
+  int _nextDraftTradeId = 0;
   bool _loadingTrades = true;
   String? _tradeError;
 
@@ -130,7 +142,7 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
       if (result is! List) {
         throw const FormatException('Invalid trades list');
       }
-      final trades = <String, Map<String, String>>{};
+      final trades = <String, String>{};
       for (final item in result) {
         if (item is! Map) {
           throw const FormatException('Invalid trade entry');
@@ -138,13 +150,13 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
         final id = item['fld_trade_id']?.toString() ?? '';
         final name = item['fld_trade_name']?.toString() ?? '';
         if (id.isNotEmpty && name.isNotEmpty) {
-          trades[id] = {'id': id, 'name': name};
+          trades[id] = name;
         }
       }
       if (!mounted) return;
       setState(() {
-        _trades = trades.values.toList();
-        _trade = null;
+        _trades = trades;
+        _selectedTradeIds = _selectedTradeIds.intersection(trades.keys.toSet());
         _loadingTrades = false;
       });
     } catch (_) {
@@ -161,243 +173,379 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
     _submitSubscription?.cancel();
     _submitBloc.close();
     _company.dispose();
+    _tradeName.dispose();
     super.dispose();
   }
 
+  void _findCompany() {
+    final navigator = Navigator.of(context);
+    navigator.push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => FindCompanyScreen(
+          projectId: widget.projectId,
+          companyId: widget.companyId,
+          projectName: widget.projectName,
+          onCreateCompany: () => navigator.pop(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _selectTrades() async {
+    final selectedIds = {..._selectedTradeIds};
+    final selected = await showDialog<Set<String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            backgroundColor: AppColors.surface,
+            surfaceTintColor: Colors.transparent,
+            title: const Text(
+              'Select trades',
+              style: TextStyle(color: Colors.white),
+            ),
+            content: SizedBox(
+              width: 360,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final trade in _trades.entries)
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        checkColor: Colors.white,
+                        activeColor: Colors.blue.shade800,
+                        side: const BorderSide(color: Colors.white54),
+                        title: Text(
+                          trade.value,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                        value: selectedIds.contains(trade.key),
+                        onChanged: (checked) => setDialogState(() {
+                          if (checked == true) {
+                            selectedIds.add(trade.key);
+                          } else {
+                            selectedIds.remove(trade.key);
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                onPressed: () => Navigator.of(dialogContext).pop(selectedIds),
+                child: const Text('Done'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (!mounted || selected == null) return;
+    setState(() => _selectedTradeIds = selected);
+    _tradeFieldKey.currentState?.didChange(selected);
+  }
+
+  void _addTradeByName() {
+    final name = _tradeName.text.trim();
+    if (name.isEmpty) {
+      setState(() => _tradeNameError = 'Enter a trade name');
+      return;
+    }
+
+    final normalizedName = name.toLowerCase();
+    String? tradeId;
+    for (final trade in _trades.entries) {
+      if (trade.value.trim().toLowerCase() == normalizedName) {
+        tradeId = trade.key;
+        break;
+      }
+    }
+
+    setState(() {
+      if (tradeId == null) {
+        String draftId;
+        do {
+          draftId = 'draft-trade-${_nextDraftTradeId++}';
+        } while (_trades.containsKey(draftId));
+        _trades[draftId] = name;
+        _draftTradeIds.add(draftId);
+        tradeId = draftId;
+      }
+      _selectedTradeIds = {..._selectedTradeIds, tradeId!};
+      _tradeNameError = null;
+    });
+    _tradeName.clear();
+    _tradeFieldKey.currentState?.didChange(_selectedTradeIds);
+  }
+
+  String? _validateTrades() {
+    if (_selectedTradeIds.isEmpty) return 'Select at least one trade';
+    if (_selectedTradeIds.any(_draftTradeIds.contains)) {
+      return 'New trades must be registered before saving this company.';
+    }
+    return null;
+  }
+
+  InputDecoration _decoration({String? hint, bool readOnly = false}) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(9),
+      borderSide: BorderSide(color: _border),
+    );
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(fontSize: 13, color: _muted),
+      filled: true,
+      fillColor: readOnly ? _field : _surface,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      border: border,
+      enabledBorder: border,
+      focusedBorder: border.copyWith(borderSide: BorderSide(color: _accent)),
+    );
+  }
+
+  Widget _fieldLabel(String label) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(
+      label,
+      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final inputStyle = TextStyle(fontSize: 13, color: _text);
+    final busy = _loadingTrades || _saving;
+    final canAddTrade = !busy && _tradeError == null;
+    final canSelectTrade = canAddTrade && _trades.isNotEmpty;
+
     return Scaffold(
-      backgroundColor: context.backgroundColor(_background),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final s = constraints.maxWidth / 210;
-            Text label(
-              String value, {
-              double size = 7,
-              Color? color,
-              bool bold = false,
-            }) => Text(
-              value,
-              style: TextStyle(
-                fontSize: size * s,
-                color: color ?? context.foregroundColor(_text),
-                fontWeight: bold ? FontWeight.w500 : FontWeight.w500,
-                letterSpacing: .15 * s,
+      backgroundColor: _background,
+      appBar: AppBar(
+        toolbarHeight: 56,
+        leadingWidth: 36,
+        titleSpacing: 2,
+        foregroundColor: _text,
+        backgroundColor: _background,
+        surfaceTintColor: Colors.transparent,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Add company',
+              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+            ),
+            if (widget.projectName.isNotEmpty)
+              Text(
+                widget.projectName,
+                style: TextStyle(fontSize: 10, color: _muted),
               ),
-            );
-            OutlineInputBorder border(Color color) => OutlineInputBorder(
-              borderRadius: BorderRadius.circular(6 * s),
-              borderSide: BorderSide(color: color),
-            );
-            Widget field(String title, TextEditingController controller) =>
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextFormField(
-                      controller: controller,
-                      keyboardType: TextInputType.text,
-                      textCapitalization: TextCapitalization.words,
-                      style: TextStyle(
-                        color: context.foregroundColor(_text),
-                        fontSize: 7 * s,
-                      ),
-                      validator: (value) =>
-                          value == null || value.trim().isEmpty
-                          ? 'Required'
-                          : null,
-                      decoration: InputDecoration(
-                        hintText: title,
-                        hintStyle: TextStyle(
-                          color: context.mutedColor(_muted),
-                          fontSize: 7 * s,
-                        ),
-                        isDense: true,
-                        filled: true,
-                        fillColor: context.surfaceColor(_surface),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 6 * s,
-                          vertical: 7 * s,
-                        ),
-                        enabledBorder: border(context.borderColor(_border)),
-                        focusedBorder: border(context.mutedColor(_muted)),
-                        errorBorder: border(Colors.redAccent),
-                        focusedErrorBorder: border(Colors.redAccent),
-                      ),
-                    ),
-                  ],
-                );
-            return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(10 * s, 7 * s, 10 * s, 10 * s),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: (constraints.maxHeight - 17 * s).clamp(
-                    0,
-                    double.infinity,
-                  ),
-                ),
-                child: IntrinsicHeight(
+          ],
+        ),
+      ),
+      body: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
                   child: Form(
                     key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
+                    child: DefaultTextStyle.merge(
+                      style: TextStyle(color: _text),
+                      child: SingleChildScrollView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            SizedBox(
-                              width: 21 * s,
-                              height: 22 * s,
-                              child: OutlinedButton(
-                                onPressed: () =>
-                                    Navigator.of(context).maybePop(),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: _accent,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                  ),
+                                  textStyle: const TextStyle(fontSize: 11),
+                                ),
+                                onPressed: _saving ? null : _findCompany,
+                                child: const Text('Find by company name or ID'),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            _fieldLabel('Company name'),
+                            TextFormField(
+                              controller: _company,
+                              readOnly: _saving,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.next,
+                              style: inputStyle,
+                              cursorColor: _accent,
+                              decoration: _decoration(
+                                hint: 'e.g. Spark Electrical',
+                              ),
+                              validator: (value) =>
+                                  value == null || value.trim().isEmpty
+                                  ? 'Enter a company name'
+                                  : null,
+                            ),
+                            const SizedBox(height: 14),
+                            _fieldLabel('Trades'),
+                            FormField<Set<String>>(
+                              key: _tradeFieldKey,
+                              validator: (_) => _validateTrades(),
+                              builder: (field) => OutlinedButton(
+                                onPressed: canSelectTrade
+                                    ? _selectTrades
+                                    : null,
                                 style: OutlinedButton.styleFrom(
+                                  alignment: Alignment.centerLeft,
                                   padding: EdgeInsets.zero,
-                                  backgroundColor: context.surfaceColor(
-                                    _surface,
-                                  ),
-                                  side: BorderSide(
-                                    color: context.borderColor(_border),
-                                  ),
+                                  side: BorderSide.none,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(6 * s),
+                                    borderRadius: BorderRadius.circular(9),
                                   ),
                                 ),
-                                child: Icon(
-                                  Icons.chevron_left,
-                                  color: context.mutedColor(_muted),
-                                  size: 13 * s,
+                                child: InputDecorator(
+                                  decoration: _decoration().copyWith(
+                                    fillColor: AppColors.surface,
+                                    errorText: field.errorText,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          _loadingTrades
+                                              ? 'Loading trades…'
+                                              : _selectedTradeIds.isEmpty
+                                              ? 'Select Trades'
+                                              : _selectedTradeIds
+                                                    .map((id) => _trades[id]!)
+                                                    .join(', '),
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.arrow_drop_down,
+                                        color: Colors.white54,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                            SizedBox(width: 7 * s),
-                            Expanded(
-                              child: label('Add company', size: 12, bold: true),
+                            if (_tradeError != null)
+                              TextButton(
+                                onPressed: _loadTrades,
+                                child: Text(_tradeError!),
+                              )
+                            else if (!_loadingTrades && _trades.isEmpty)
+                              const Text(
+                                'No trades available',
+                                style: TextStyle(fontSize: 11),
+                              ),
+                            const SizedBox(height: 9),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _tradeName,
+                                    enabled: canAddTrade,
+                                    style: inputStyle,
+                                    cursorColor: _accent,
+                                    onChanged: (_) {
+                                      if (_tradeNameError != null) {
+                                        setState(() => _tradeNameError = null);
+                                      }
+                                    },
+                                    onSubmitted: (_) => _addTradeByName(),
+                                    decoration: _decoration(
+                                      hint: 'Another trade',
+                                    ).copyWith(errorText: _tradeNameError),
+                                  ),
+                                ),
+                                TextButton(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: _accent,
+                                    textStyle: const TextStyle(fontSize: 11),
+                                  ),
+                                  onPressed: canAddTrade
+                                      ? _addTradeByName
+                                      : null,
+                                  child: const Text('Add'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            _fieldLabel('Works under'),
+                            InputDecorator(
+                              decoration: _decoration(),
+                              child: Text(
+                                widget.companyName.isEmpty
+                                    ? 'Project owner’s company'
+                                    : widget.companyName,
+                                style: inputStyle,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            _fieldLabel('Contractor type'),
+                            InputDecorator(
+                              decoration: _decoration(readOnly: true),
+                              child: Text(
+                                'Subcontractor',
+                                style: TextStyle(fontSize: 13, color: _muted),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(5, 14, 5, 12),
+                              child: Text(
+                                'Invite the company admin next.',
+                                style: TextStyle(fontSize: 10, color: _muted),
+                              ),
                             ),
                           ],
                         ),
-                        SizedBox(height: 10 * s),
-                        label(
-                          widget.projectName,
-                          size: 6.5,
-                          color: context.mutedColor(_muted),
-                        ),
-                        SizedBox(height: 11 * s),
-                        field('Company name or Dropline ID', _company),
-                        SizedBox(height: 2 * s),
-                        Padding(
-                          padding: EdgeInsets.only(left: 6 * s),
-                          child: label(
-                            'New company · create with this invitation',
-                            size: 5.5,
-                            color: _primaryAccent,
-                          ),
-                        ),
-                        SizedBox(height: 9 * s),
-                        label(
-                          'Trades',
-                          size: 6.5,
-                          color: context.mutedColor(_muted),
-                          bold: true,
-                        ),
-                        SizedBox(height: 3 * s),
-                        DropdownButtonFormField<String>(
-                          initialValue: _trade,
-                          isExpanded: true,
-                          hint: Text(
-                            _loadingTrades ? 'Loading trades…' : 'Select trade',
-                            style: TextStyle(
-                              color: context.foregroundColor(Colors.white),
-                            ),
-                          ),
-                          validator: (value) =>
-                              value == null ? 'Select a trade' : null,
-                          dropdownColor: context.surfaceColor(_surface),
-                          style: TextStyle(
-                            color: context.foregroundColor(Colors.white),
-                            fontSize: 7 * s,
-                          ),
-                          icon: Icon(
-                            Icons.keyboard_arrow_down,
-                            color: context.mutedColor(_muted),
-                            size: 13 * s,
-                          ),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            filled: true,
-                            fillColor: context.surfaceColor(_surface),
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 6 * s,
-                              vertical: 7 * s,
-                            ),
-                            enabledBorder: border(context.borderColor(_border)),
-                            focusedBorder: border(context.mutedColor(_muted)),
-                          ),
-                          items: _trades
-                              .map(
-                                (trade) => DropdownMenuItem(
-                                  value: trade['id'],
-                                  child: Text(
-                                    trade['name']!,
-                                    style: TextStyle(
-                                      color: context.foregroundColor(
-                                        Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: _loadingTrades || _trades.isEmpty
-                              ? null
-                              : (value) => setState(() => _trade = value),
-                        ),
-                        if (_tradeError != null)
-                          TextButton(
-                            onPressed: _loadTrades,
-                            child: Text(
-                              _tradeError!,
-                              style: TextStyle(
-                                color: context.mutedColor(_muted),
-                              ),
-                            ),
-                          ),
-                        if (!_loadingTrades &&
-                            _tradeError == null &&
-                            _trades.isEmpty)
-                          label(
-                            'No trades available',
-                            color: context.mutedColor(_muted),
-                          ),
-                        SizedBox(height: 20 * s),
-                        const Spacer(),
-                        SizedBox(
-                          height: 27 * s,
-                          child: FilledButton(
-                            onPressed: _saving || _loadingTrades
-                                ? null
-                                : _saveCompany,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _primaryAccent,
-                              foregroundColor: _background,
-                              padding: EdgeInsets.zero,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(7 * s),
-                              ),
-                            ),
-                            child: label(
-                              _saving ? 'Saving…' : 'Save Company',
-                              color: _background,
-                              bold: true,
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            );
-          },
+                const SizedBox(height: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _accent,
+                    foregroundColor: _onAccent,
+                    minimumSize: const Size(0, 40),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: canSelectTrade ? _saveCompany : null,
+                  child: Text(_saving ? 'Saving…' : 'Add company'),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

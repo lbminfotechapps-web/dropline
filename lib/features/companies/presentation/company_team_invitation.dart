@@ -176,6 +176,7 @@ class CompanyTeamInvitationPage extends StatelessWidget {
                               Navigator.of(context).pushReplacement<void, void>(
                                 MaterialPageRoute<void>(
                                   builder: (_) => InvitePeoplePage(
+                                    allowMultiple: true,
                                     companyId: companyId,
                                     projectId: projectId,
                                     subCompanyId: subCompanyId,
@@ -197,6 +198,8 @@ class CompanyTeamInvitationPage extends StatelessWidget {
                               Navigator.of(context).pushReplacement<void, void>(
                                 MaterialPageRoute<void>(
                                   builder: (_) => StartWorkPage(
+                                    projectId: projectId,
+                                    companyId: companyId,
                                     projectName: projectName,
                                     companyName: companyName,
                                   ),
