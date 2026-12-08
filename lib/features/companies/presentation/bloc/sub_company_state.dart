@@ -1,3 +1,4 @@
+import 'package:dropline/features/companies/domain/entities/company_entity.dart';
 import 'package:equatable/equatable.dart';
 import '../../domain/entities/sub_company_entity.dart';
 
@@ -13,12 +14,19 @@ class SubCompanyInitial extends SubCompanyState {}
 class SubCompanyLoading extends SubCompanyState {}
 
 class SubCompanySuccess extends SubCompanyState {
-  final SubCompanyEntity subCompany;
-
   const SubCompanySuccess(this.subCompany);
+  final SubCompanyEntity subCompany;
 
   @override
   List<Object?> get props => [subCompany];
+}
+
+class GetCompanySuccess extends SubCompanyState {
+  const GetCompanySuccess(this.companies);
+  final List<CompanyEntity> companies;
+
+  @override
+  List<Object?> get props => [companies];
 }
 
 class SubCompanyError extends SubCompanyState {

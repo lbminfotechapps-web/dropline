@@ -258,10 +258,10 @@ class _MePageState extends State<MePage> {
   Future<void> _newProject() async {
     final project = await Navigator.of(context, rootNavigator: true)
         .push<SubmittedProject>(
-      MaterialPageRoute<SubmittedProject>(
-        builder: (_) => const NewProjectPage(),
-      ),
-    );
+          MaterialPageRoute<SubmittedProject>(
+            builder: (_) => const NewProjectPage(),
+          ),
+        );
     if (mounted && project != null) {
       _projectBloc.add(const FetchProjectsEvent());
     }
@@ -427,12 +427,13 @@ class _MePageState extends State<MePage> {
             ),
             const SizedBox(height: 12),
             _panel(
-                   onTap: () => context.push(AppRouter.myMoney
-              // onTap: () => Navigator.of(context).push<void>(
-              //   MaterialPageRoute<void>(
-              //     builder: (_) =>
-              //         StartWorkPage(onStartWork: widget.onStartWork),
-              //   ),
+              onTap: () => context.push(
+                AppRouter.myMoney,
+                // onTap: () => Navigator.of(context).push<void>(
+                //   MaterialPageRoute<void>(
+                //     builder: (_) =>
+                //         StartWorkPage(onStartWork: widget.onStartWork),
+                //   ),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(

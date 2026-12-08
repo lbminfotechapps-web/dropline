@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
+import 'package:dropline/features/companies/data/models/company_model.dart';
 import '../models/sub_company_model.dart';
 
 abstract class SubCompanyDatasource {
@@ -16,7 +17,11 @@ abstract class SubCompanyDatasource {
     required String projectId,
     required String tradeId,
     required String subCompanyName,
+    required String contractorType,
+    String otherTradeName = '',
   });
+
+  Future<List<CompanyModel>> getMainCompany({required String loginUserId});
 }
 
 class SubCompanyDatasourceImpl implements SubCompanyDatasource {
@@ -65,6 +70,8 @@ class SubCompanyDatasourceImpl implements SubCompanyDatasource {
     required String projectId,
     required String tradeId,
     required String subCompanyName,
+    required String contractorType,
+    String otherTradeName = '',
   }) async {
     try {
       final params = <String, String>{
@@ -73,12 +80,14 @@ class SubCompanyDatasourceImpl implements SubCompanyDatasource {
         'project_id': projectId,
         'trade_id': tradeId,
         'subcompany_name': subCompanyName,
+        'contractor_type': contractorType,
+        if (otherTradeName.isNotEmpty) 'trade_other': otherTradeName,
       };
 
       print('SUB COMPANY POST PARAMETERS: $params');
 
       final response = await dio.post(
-        ApiClient.submit_sub_company,
+        ApiClient.submitSubCompanies,
         data: FormData.fromMap(params),
       );
 
@@ -105,6 +114,50 @@ class SubCompanyDatasourceImpl implements SubCompanyDatasource {
       throw Exception(
         data['message']?.toString() ?? 'Failed to submit sub company',
       );
+    } on DioException catch (e) {
+      throw Exception(
+        e.response?.data is Map
+            ? (e.response?.data['message']?.toString() ??
+                  e.message ??
+                  'Network error')
+            : (e.message ?? 'Network error'),
+      );
+    }
+  }
+
+  @override
+  Future<List<CompanyModel>> getMainCompany({required String loginUserId}) async {
+    try {
+      final params = <String, String>{'login_user_id': loginUserId};
+
+      print('GET COMPANY POST PARAMETERS: $params');
+
+      final response = await dio.post(
+        ApiClient.getCompanies,
+        data: FormData.fromMap(params),
+      );
+
+      final dynamic decoded = response.data is String
+          ? jsonDecode(response.data as String)
+          : response.data;
+      if (decoded is! Map) {
+        throw const FormatException('Invalid sub company response');
+      }
+      final data = Map<String, dynamic>.from(decoded);
+
+      if (data['status'] == true) {
+        final result = data['result'];
+
+        if (result is List) {
+          return result.map((item) => CompanyModel.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          )).toList();
+        }
+
+        throw Exception('Get companys not found');
+      }
+
+      throw Exception(data['message']?.toString() ?? 'Failed to get  company');
     } on DioException catch (e) {
       throw Exception(
         e.response?.data is Map

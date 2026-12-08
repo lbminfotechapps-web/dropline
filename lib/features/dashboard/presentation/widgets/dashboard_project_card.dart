@@ -387,7 +387,9 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                     child: InkWell(
                       onTap: _isSubmitting
                           ? null
-                          : (_showAddProject ? _closeAddProject : _openAddProject),
+                          : (_showAddProject
+                                ? _closeAddProject
+                                : _openAddProject),
                       borderRadius: BorderRadius.circular(12),
                       child: SizedBox(
                         width: 42,
@@ -512,7 +514,9 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(13),
-            borderSide: BorderSide(color: context.accentColor(AppColors.primary)),
+            borderSide: BorderSide(
+              color: context.accentColor(AppColors.primary),
+            ),
           ),
         ),
       ),
@@ -668,7 +672,9 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
       builder: (context, state) {
         if (state.dashboardStatus == DashboardStatus.loading) {
           return Center(
-            child: CircularProgressIndicator(color: context.accentColor(AppColors.primary)),
+            child: CircularProgressIndicator(
+              color: context.accentColor(AppColors.primary),
+            ),
           );
         }
 
@@ -818,7 +824,9 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
             },
             icon: const Icon(Icons.refresh_rounded),
             label: const Text('Retry'),
-            style: TextButton.styleFrom(foregroundColor: context.accentColor(AppColors.primary)),
+            style: TextButton.styleFrom(
+              foregroundColor: context.accentColor(AppColors.primary),
+            ),
           ),
         ],
       ),
