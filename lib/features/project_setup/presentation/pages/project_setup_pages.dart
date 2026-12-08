@@ -1,6 +1,7 @@
-import 'package:dropline/core/theme/appcolors.dart';
+﻿import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/features/companies/presentation/start_work.dart';
+import 'package:dropline/features/project_setup/presentation/pages/area_labels.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:dropline/core/router/app_router.dart';
@@ -173,14 +174,16 @@ class ProjectSetupPage extends StatelessWidget {
                             'Areas',
                             'Set up the places where work happens',
                             onAreas ??
-                                () => context.push<Map<String, dynamic>>(
-                                  Uri(
-                                    path: AppRouter.areas,
-                                    queryParameters: {
-                                      'projectName': projectName,
-                                    },
-                                  ).toString(),
-                                ),
+                                () => Navigator.push(context, MaterialPageRoute(builder: (context)=> AreaLabels()))
+                                // context.push<Map<String, dynamic>>(
+                                //   Uri(
+                                //     path: AppRouter.areaLabels,
+                                //     queryParameters: {
+                                //       'projectName': projectName,
+                                //       'projectId': projectId,
+                                //     },
+                                //   ).toString(),
+                                // ),
                           ),
                           menuItem(
                             'Events',

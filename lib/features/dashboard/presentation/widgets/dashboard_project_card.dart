@@ -126,7 +126,7 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
                       children: [
                         Text(
                           project?.projectName ?? 'Select project',
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context
                               .themedText(AppTextStyles.bodyLarge)
@@ -713,21 +713,26 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  project.projectName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: context.foregroundColor(AppColors.textPrimary),
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      project.projectName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: context.foregroundColor(AppColors.textPrimary),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    _ProjectTypeBadge(label: project.typeLabel),
+                  ],
                 ),
               ),
 
-              const SizedBox(width: 12),
-
-              _ProjectTypeBadge(label: project.typeLabel),
               const SizedBox(width: 12),
 
               Text(
