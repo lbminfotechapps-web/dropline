@@ -126,7 +126,7 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
                       children: [
                         Text(
                           project?.projectName ?? 'Select project',
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context
                               .themedText(AppTextStyles.bodyLarge)
