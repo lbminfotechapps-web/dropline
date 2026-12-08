@@ -142,11 +142,13 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
                         ),
                         if (project != null) ...[
                           Text(
-                            project.typeLabel,
+                            project.projectType,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: context
                                 .themedText(AppTextStyles.bodySmall)
                                 .copyWith(
-                                  fontSize: 13,
+                                  fontSize: 11,
                                   color: context.mutedColor(
                                     const Color(0xFFADC6D9),
                                   ),
@@ -713,21 +715,32 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  project.projectName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: context.foregroundColor(AppColors.textPrimary),
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      project.projectName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: context.foregroundColor(AppColors.textPrimary),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    Text(
+                      project.projectType,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: context.mutedColor(AppColors.textSecondary),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-
-              const SizedBox(width: 12),
-
-              _ProjectTypeBadge(label: project.typeLabel),
               const SizedBox(width: 12),
 
               Text(
@@ -778,36 +791,6 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
             style: TextButton.styleFrom(foregroundColor: context.accentColor(AppColors.primary)),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ProjectTypeBadge extends StatelessWidget {
-  const _ProjectTypeBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = label == 'Business'
-        ? const Color(0xFF86DCAA)
-        : const Color(0xFF91C8FF);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-        ),
       ),
     );
   }

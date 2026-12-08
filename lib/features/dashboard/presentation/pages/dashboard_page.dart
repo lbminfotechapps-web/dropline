@@ -316,16 +316,6 @@ class _DashboardPageState extends State<DashboardPage> {
 
     setState(() => _isPreparingPunchIn = true);
     try {
-      // final confirmed = await showDialog<bool>(
-      //   context: context,
-      //   builder: (dialogContext) => ClockInConfirmationDialog(
-      //     workspace: project.typeLabel,
-      //     projectName: project.projectName,
-      //     clockInTime: _displayClockInTime,
-      //   ),
-      // );
-      // if (!mounted || confirmed != true) return;
-
       final login = await sl<SecureStorage>().readLoginResponse();
       if (!mounted) return;
       if (login == null ||
