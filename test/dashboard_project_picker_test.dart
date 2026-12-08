@@ -10,6 +10,9 @@ import 'package:dropline/features/dashboard/domain/entity/project_entity.dart';
 import 'package:dropline/features/dashboard/domain/usecase/dashboard_usecase.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:dropline/features/dashboard/presentation/widgets/dashboard_project_card.dart';
+import 'package:dropline/features/newproject/domain/entity/project_submission.dart';
+import 'package:dropline/features/newproject/domain/repository/project_repo.dart';
+import 'package:dropline/features/newproject/domain/usecase/submit_project_usecase.dart';
 import 'package:dropline/features/newproject/presentation/pages/new_project.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -28,6 +31,35 @@ class _Projects extends Fake implements DashboardUsecase {
       }),
     ],
   );
+}
+
+class _SignedInStorage extends SecureStorage {
+  _SignedInStorage() : super(const FlutterSecureStorage());
+
+  @override
+  Future<String> getUserId() async => '1';
+}
+
+class _ProjectSubmissions implements ProjectRepo {
+  final requests = <ProjectSubmission>[];
+
+  @override
+  Future<ProjectSubmissionResponse> addProject(ProjectSubmission request) async {
+    requests.add(request);
+    return ProjectSubmissionResponse(
+      status: true,
+      message: 'Project inserted successfully.',
+      result: [
+        SubmittedProject(
+          projectId: '5',
+          projectName: request.projectName,
+          projectType: request.projectType,
+          companyId: '0',
+          companyName: '',
+        ),
+      ],
+    );
+  }
 }
 
 void main() {
@@ -94,6 +126,11 @@ void main() {
   testWidgets('Picker labels project types and retains newly added projects', (
     tester,
   ) async {
+    final submissions = _ProjectSubmissions();
+    sl.registerSingleton<SecureStorage>(_SignedInStorage());
+    sl.registerSingleton(SubmitProjectUsecase(submissions));
+    addTearDown(() => sl.unregister<SecureStorage>());
+    addTearDown(() => sl.unregister<SubmitProjectUsecase>());
     final bloc = DashboardBloc(_Projects());
     addTearDown(bloc.close);
     ProjectEntity? selected;
@@ -122,6 +159,13 @@ void main() {
     await tester.enterText(find.byType(TextField), 'New site');
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
+    final request = submissions.requests.single;
+    expect(request.userId, '1');
+    expect(request.projectType, 'Personal');
+    expect(request.projectName, 'New site');
+    expect(request.companyId, isEmpty);
+    expect(request.newCompanyName, isEmpty);
+    expect(selected?.projectId, '5');
     expect(selected?.projectName, 'New site');
     expect(selected?.typeLabel, 'Personal');
     await tester.tap(find.text('Select project'));

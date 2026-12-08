@@ -1,48 +1,35 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
-import 'package:dropline/core/api_constant/dio_client.dart';
-import 'package:flutter/material.dart';
+
+import '../../domain/entity/project_submission.dart';
+import '../model/project_submission_model.dart';
 
 class ProjectDatasource {
-  final DioClient dioClient;
+  ProjectDatasource(this._dio);
 
-  ProjectDatasource(this.dioClient);
-  Future<void> addProject(
-    String userId,
-    String projectType,
-    String projectName,
-    String companyId,
-    String companyName,
+  final Dio _dio;
+
+  Future<ProjectSubmissionResponse> addProject(
+    ProjectSubmission request,
   ) async {
-    try {
-      debugPrint('add project request');
+    final response = await _dio.post<dynamic>(
+      ApiClient.submitProject,
+      data: FormData.fromMap({
+        'login_user_id': request.userId,
+        'project_type': request.projectType,
+        'project_name': request.projectName,
+        'company_id': request.companyId,
+        'new_company_name': request.newCompanyName,
+      }),
+    );
 
-      final response = await dioClient.client.post(
-        ApiClient.submitProject,
-        data: FormData.fromMap({
-          'login_user_id': userId,
-          'project_type': projectType,
-          'project_name': projectName,
-          'company_id': companyId,
-          'new_company_name': companyName,
-        }),
-      );
-
-      debugPrint('add project response: ${response.data}');
-
-      debugPrint('Status code: ${response.statusCode}');
-    } on DioException catch (e) {
-      debugPrint('Dio error: ${e.message}');
-
-      debugPrint('Response: ${e.response?.data}');
-
-      debugPrint('Status: ${e.response?.statusCode}');
-
-      throw Exception('Failed to add project: ${e.message}');
-    } catch (e) {
-      debugPrint('add project error: $e');
-
-      throw Exception('Failed to add project: $e');
+    final data = response.data;
+    final json = data is String ? jsonDecode(data) : data;
+    if (json is! Map) {
+      throw const FormatException('Invalid project submission response');
     }
+    return parseProjectSubmission(json);
   }
 }

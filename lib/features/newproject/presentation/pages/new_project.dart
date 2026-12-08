@@ -1,7 +1,12 @@
+import 'package:dropline/core/di/global_di.dart';
+import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
+
+import '../../domain/entity/project_submission.dart';
+import '../../domain/usecase/submit_project_usecase.dart';
 
 class NewProjectPage extends StatefulWidget {
   const NewProjectPage({super.key, this.showProjectTypeSelector = true});
@@ -19,9 +24,10 @@ class _NewProjectPageState extends State<NewProjectPage> {
   static const _muted = Color(0xFF8EB5C9);
   static const _primaryAccent = AppColors.primary;
   final _formKey = GlobalKey<FormState>();
-  final _project = TextEditingController(text: 'Laxmi Gauri');
-  final _company = TextEditingController(text: 'Apex Build');
+  final _project = TextEditingController();
+  final _company = TextEditingController();
   bool _business = true;
+  bool _isSubmitting = false;
   final _companyFocus = FocusNode();
 
   @override
@@ -30,6 +36,63 @@ class _NewProjectPageState extends State<NewProjectPage> {
     _company.dispose();
     _companyFocus.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_isSubmitting || !_formKey.currentState!.validate()) return;
+
+    final projectName = _project.text.trim();
+    final projectType = _business ? 'Business' : 'Personal';
+    final companyName = _business ? _company.text.trim() : '';
+    FocusScope.of(context).unfocus();
+    setState(() => _isSubmitting = true);
+
+    try {
+      final userId = await sl<SecureStorage>().getUserId();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (userId.trim().isEmpty) {
+        _showError('Sign in to create a project.');
+        return;
+      }
+
+      final response = await sl<SubmitProjectUsecase>()(
+        ProjectSubmission(
+          userId: userId,
+          projectType: projectType,
+          projectName: projectName,
+          newCompanyName: companyName,
+        ),
+      );
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+
+      if (!response.status) {
+        _showError(
+          response.message.isEmpty
+              ? 'Could not create project.'
+              : response.message,
+        );
+        return;
+      }
+      if (response.result.isEmpty ||
+          response.result.first.projectId.trim().isEmpty) {
+        _showError('The server did not return the new project ID.');
+        return;
+      }
+
+      Navigator.of(context).pop(response.result.first);
+    } catch (_) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        _showError('Could not create project. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -65,8 +128,12 @@ class _NewProjectPageState extends State<NewProjectPage> {
               FocusNode? focus,
             }) => TextFormField(
               controller: controller,
+              readOnly: _isSubmitting,
               focusNode: focus,
-              style: TextStyle(color: context.foregroundColor(const Color(0xFFE4EFF5)), fontSize: 7 * s),
+              style: TextStyle(
+                color: context.foregroundColor(const Color(0xFFE4EFF5)),
+                fontSize: 7 * s,
+              ),
               validator: (value) =>
                   value == null || value.trim().isEmpty ? 'Required' : null,
               decoration: InputDecoration(
@@ -122,7 +189,9 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                                   ),
                                             side: BorderSide(
                                               color: _business == business
-                                                  ? context.accentColor(_primaryAccent)
+                                                  ? context.accentColor(
+                                                      _primaryAccent,
+                                                    )
                                                   : context.borderColor(
                                                       _border,
                                                     ),
@@ -132,9 +201,11 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                                   BorderRadius.circular(6 * s),
                                             ),
                                           ),
-                                          onPressed: () => setState(
-                                            () => _business = business,
-                                          ),
+                                          onPressed: _isSubmitting
+                                              ? null
+                                              : () => setState(
+                                                  () => _business = business,
+                                                ),
                                           child: label(
                                             business ? 'Business' : 'Personal',
                                             color: _business == business
@@ -178,7 +249,9 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                   ),
                                   child: label(
                                     'Create a new company',
-                                    color: context.foregroundColor(const Color(0xFFE4EFF5)),
+                                    color: context.foregroundColor(
+                                      const Color(0xFFE4EFF5),
+                                    ),
                                     size: 7,
                                   ),
                                 ),
@@ -190,14 +263,20 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                 child: OutlinedButton(
                                   style: OutlinedButton.styleFrom(
                                     padding: EdgeInsets.zero,
-                                    side: BorderSide(color: context.accentColor(_primaryAccent)),
+                                    side: BorderSide(
+                                      color: context.accentColor(
+                                        _primaryAccent,
+                                      ),
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(
                                         6 * s,
                                       ),
                                     ),
                                   ),
-                                  onPressed: _companyFocus.requestFocus,
+                                  onPressed: _isSubmitting
+                                      ? null
+                                      : _companyFocus.requestFocus,
                                   child: label(
                                     '+ New',
                                     color: _primaryAccent,
@@ -245,21 +324,11 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                 borderRadius: BorderRadius.circular(6 * s),
                               ),
                             ),
-                            onPressed: () {
-                              if (_formKey.currentState!.validate()) {
-                                Navigator.of(context).pop({
-                                  'name': _project.text.trim(),
-                                  'category': _business
-                                      ? 'Business'
-                                      : 'Personal',
-                                  'company': _business
-                                      ? _company.text.trim()
-                                      : null,
-                                });
-                              }
-                            },
+                            onPressed: _isSubmitting ? null : _submit,
                             child: label(
-                              'Create project',
+                              _isSubmitting
+                                  ? 'Creating project…'
+                                  : 'Create project',
                               size: 7,
                               color: _background,
                               bold: true,

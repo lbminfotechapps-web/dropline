@@ -1,9 +1,5 @@
+import '../entity/project_submission.dart';
+
 abstract class ProjectRepo {
-  Future<void> addProject(
-    String userId,
-    String projectType,
-    String projectName,
-    String companyId,
-    String companyName,
-  );
+  Future<ProjectSubmissionResponse> addProject(ProjectSubmission request);
 }

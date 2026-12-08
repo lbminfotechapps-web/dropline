@@ -9,6 +9,7 @@ import 'package:dropline/features/event/data/datasources/location_draft_local_da
 import 'package:dropline/features/event/data/services/event_submission_preview_service.dart';
 import 'package:dropline/features/event/domain/repositories/location_repository_factory.dart';
 import 'package:dropline/features/event/domain/repositories/location_selection_repository.dart';
+import 'package:dropline/core/di/new_project_di.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
@@ -47,6 +48,7 @@ Future<void> initGlobalDi() async {
     );
   }
   initLoginDi(sl);
+  initNewProjectDi(sl);
   await initProjectDi(sl);
   await initDashboardDi(sl);
   await initSubCompanyDi(sl);
