@@ -15,7 +15,7 @@ import 'package:dropline/features/profile/presentation/pages/profile.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_setup_pages.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_overview_page.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_home_page.dart';
-import 'package:dropline/features/areas/presentation/pages/area_main_pages.dart';
+import 'package:dropline/features/project_setup/presentation/pages/area_labels.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/features/me/presentation/pages/me.dart';
 import 'package:dropline/features/auth/presentation/pages/loginpage.dart';
@@ -116,9 +116,10 @@ class AppRouter {
         path: areaLabels,
         builder: (context, state) {
           final data = state.extra as Map<String, dynamic>?;
-          return AreaMainPage(
+          return AreaLabels(
             projectName:
                 state.uri.queryParameters['projectName'] ?? 'Laxmi Gauri',
+            projectId: state.uri.queryParameters['projectId'] ?? '',
             initialLabels: (data?['labels'] as List?)?.cast<String>(),
             initialAboutAreas: data?['aboutAreas'] as String?,
             returnResult: state.uri.queryParameters['edit'] == 'true',
@@ -130,6 +131,7 @@ class AppRouter {
         builder: (context, state) {
           final data = state.extra as Map<String, dynamic>?;
           return AreaEditablePage(
+            projectId: state.uri.queryParameters['projectId'],
             projectName:
                 state.uri.queryParameters['projectName'] ?? 'Laxmi Gauri',
             labels:
@@ -493,3 +495,4 @@ class AppRouter {
     ],
   );
 }
+

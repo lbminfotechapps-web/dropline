@@ -4,9 +4,7 @@ import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:dropline/core/router/app_router.dart';
-import 'package:dropline/core/theme/app_text_styles.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AreaEditablePage extends StatefulWidget {
@@ -55,6 +53,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   static const _muted = Color(0xFF9FC1D5);
   static const _white = Color(0xFFF0F4FC);
   static const _primaryAccent = AppColors.primary;
+  static const _levelNames = ['Main area', 'Sub-area', 'Smaller area', 'Smallest area'];
 
   final List<_AreaNode> _roots = [];
   final List<_AreaNode?> _selected = List<_AreaNode?>.filled(4, null);
@@ -82,7 +81,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       return value.isEmpty ? defaults[i] : value;
     });
     _about = widget.aboutAreas;
-    _storageKey = 'area_setup_v2_${widget.projectId ?? widget.projectName}';
+    _storageKey = 'area_setup_v2_${widget.projectId == null || widget.projectId!.isEmpty ? widget.projectName : widget.projectId}';
     _load();
   }
 
@@ -269,60 +268,13 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     return true;
   }
 
-  Future<void> _editItem(_AreaNode node) async {
-    if (_step > 0) {
-      if (identical(node, _editingEntry) || !_saveEntryEdit()) return;
-      setState(() {
-        _editingEntry = node;
-        _editName.text = node.name;
-      });
-      return;
-    }
-    final controller = TextEditingController(text: node.name);
-    final newName = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: context.surfaceColor(_surface),
-        title: Text(
-          'Rename',
-          style: TextStyle(color: context.foregroundColor(_white)),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: TextStyle(color: context.foregroundColor(_white)),
-          decoration: InputDecoration(
-            labelText: 'Name',
-            labelStyle: TextStyle(color: context.mutedColor(_muted)),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: Text(
-              'Save',
-              style: TextStyle(color: context.accentColor(_primaryAccent)),
-            ),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (!mounted || newName == null || newName.isEmpty) return;
-    final error = _nameError(node, newName);
-    if (error != null) {
-      setState(() => _error = error);
-      return;
-    }
-    setState(() => node.name = newName);
-    _save();
+  void _editItem(_AreaNode node) {
+    if (identical(node, _editingEntry) || !_saveEntryEdit()) return;
+    setState(() {
+      _editingEntry = node;
+      _editName.text = node.name;
+    });
   }
-
   Future<void> _deleteItem(_AreaNode node) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -387,35 +339,6 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     super.dispose();
   }
 
-  String get _title {
-    switch (_step) {
-      case 0:
-        return '${_labels[0]}s';
-      case 1:
-        return '${_labels[1]}s';
-      case 2:
-        return '${_labels[2]}s & areas';
-      default:
-        return '${_labels[3]}s';
-    }
-  }
-
-  String get _fieldTitle {
-    switch (_step) {
-      case 0:
-        return '${_labels[0]} names';
-      case 1:
-        return '${_labels[1]} names or numbers';
-      case 2:
-        return '${_labels[2]} or other area names';
-      default:
-        return '${_labels[3]} names';
-    }
-  }
-
-  String get _listTitle =>
-      _step == 2 ? '${_labels[2]}s and other areas' : _title;
-
   InputDecoration _decoration(String hint) => InputDecoration(
     hintText: hint,
     hintStyle: TextStyle(color: context.mutedColor(_muted), fontSize: 15),
@@ -459,7 +382,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   );
 
   Widget _entryTile(_AreaNode node) => InkWell(
-    onTap: () => _choose(node),
+    onTap: _step < 3 ? () => _choose(node) : null,
     onLongPress: () => _showItemActions(node),
     borderRadius: BorderRadius.circular(12),
     child: Container(
@@ -471,12 +394,11 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
         border: Border.all(color: context.borderColor(_border)),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(
-        node.name,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: context.foregroundColor(_white), fontSize: 14),
-      ),
+      child: Row(children: [
+        Expanded(child: Text(node.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: context.foregroundColor(_white), fontSize: 14))),
+        if (_step < 3) Icon(Icons.chevron_right, color: context.foregroundColor(_white)),
+      ]),
     ),
   );
 
@@ -523,7 +445,9 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: context.backgroundColor(_bg),
     appBar: CustomAppBar(
-      title: widget.projectName,
+      title: 'Areas',
+      subtitle: widget.projectName,
+      onBackPressed: _goBack,
       actions: [
         TextButton(
           onPressed: _loading ? null : _finish,
@@ -547,56 +471,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
             )
           : Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 12, 24, 12),
-                  child: Row(
-                    children: [
-                      if (_step > 0)
-                        IconButton(
-                          onPressed: _goBack,
-                          icon: Icon(
-                            Icons.chevron_left,
-                            color: context.foregroundColor(_white),
-                            size: 30,
-                          ),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(minWidth: 34),
-                        ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Areas',
-                              style: TextStyle(
-                                color: context.foregroundColor(_white),
-                                fontWeight: FontWeight.w600,
-                                fontSize: 23,
-                              ),
-                            ),
-                            // const SizedBox(height: 3),
-                            // Text(
-                            //   [
-                            //     widget.projectName,
-                            //     ..._selected
-                            //         .take(_step)
-                            //         .whereType<_AreaNode>()
-                            //         .map((e) => e.name),
-                            //   ].join(' · '),
-                            //   maxLines: 2,
-                            //   overflow: TextOverflow.ellipsis,
-                            //   style: TextStyle(
-                            //     color: context.mutedColor(_muted),
-                            //     fontSize: 12,
-                            //   ),
-                            // ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Divider(color: context.borderColor(_border), height: 1),
+
                 Expanded(
                   child: ReorderableListView.builder(
                     scrollController: _scroll,
@@ -655,11 +530,10 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                               ),
                             ] else ...[
                               Expanded(child: _entryTile(entry)),
-                              if (_step > 0)
-                                TextButton(
-                                  onPressed: () => _editItem(entry),
-                                  child: const Text('Edit'),
-                                ),
+                              TextButton(
+                                onPressed: () => _editItem(entry),
+                                child: const Text('Edit'),
+                              ),
                             ],
                           ],
                           ),
@@ -669,11 +543,26 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                     header: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (_step > 0) ...[
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(color: context.surfaceColor(_surface), borderRadius: BorderRadius.circular(8)),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              for (var i = 0; i < _step; i++)
+                                Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: RichText(text: TextSpan(
+                                  style: TextStyle(color: context.mutedColor(_muted), fontSize: 14),
+                                  children: [TextSpan(text: '${_levelNames[i]}: '), TextSpan(text: _selected[i]?.name ?? '', style: TextStyle(color: context.foregroundColor(_white), fontWeight: FontWeight.w600))],
+                                ))),
+                            ]),
+                          ),
+                          const SizedBox(height: 22),
+                        ],
                         Text(
-                          _fieldTitle,
+                          '${_levelNames[_step]}: ${_labels[_step]}',
                           style: TextStyle(
                             color: context.foregroundColor(_white),
-                            fontSize: 14,
+                            fontSize: 18,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -685,15 +574,15 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                               Expanded(
                                 child: TextField(
                                   controller: _input,
-                                  minLines: 3,
-                                  maxLines: 4,
+                                  minLines: 1,
+                                  maxLines: 1,
                                   textCapitalization: TextCapitalization.words,
                                   style: TextStyle(
                                     color: context.foregroundColor(_white),
                                   ),
                                   decoration: _decoration(
                                     _step == 0
-                                        ? 'Building A, Building B'
+                                        ? '${_labels[0]} A, ${_labels[0]} B'
                                         : _step == 1
                                         ? 'Ground, First, Roof, Parking'
                                         : _step == 2
@@ -723,13 +612,6 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                               ),
                             ),
                           ),
-                        Text(
-                          'Separate names with commas or new lines.',
-                          style: TextStyle(
-                            color: context.mutedColor(_muted),
-                            fontSize: 12,
-                          ),
-                        ),
                         if (_notice != null)
                           Padding(
                             padding: const EdgeInsets.only(top: 7),
@@ -742,28 +624,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                             ),
                           ),
                         const SizedBox(height: 22),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _listTitle,
-                                style: TextStyle(
-                                  color: context.foregroundColor(_white),
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              '${_items(_step).length}',
-                              style: TextStyle(
-                                color: context.mutedColor(_muted),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
+
                       ],
                     ),
                     footer: Column(
@@ -771,7 +632,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                       children: [
                         if (_items(_step).isEmpty)
                           Text(
-                            'No entries yet. Add names above, or tap Done to finish here.',
+                            'No entries yet. Add names above to get started.',
                             style: TextStyle(
                               color: context.mutedColor(_muted),
                               fontSize: 13,
@@ -779,7 +640,9 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                           ),
                         const SizedBox(height: 24),
                         Text(
-                          'Tap an entry to continue into it. Long-press to rename or delete.',
+                          _step < 3
+                              ? 'Tap an entry to continue. Long-press to rename or delete.'
+                              : 'Long-press an entry to rename or delete.',
                           style: TextStyle(
                             color: context.mutedColor(_muted),
                             fontSize: 12,

@@ -1,5 +1,6 @@
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
+import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -330,27 +331,10 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
 
     return Scaffold(
       backgroundColor: _background,
-      appBar: AppBar(
-        toolbarHeight: 56,
-        leadingWidth: 36,
-        titleSpacing: 2,
-        foregroundColor: _text,
+      appBar: CustomAppBar(
+        title: 'Add company',
+        subtitle: widget.projectName,
         backgroundColor: _background,
-        surfaceTintColor: Colors.transparent,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Add company',
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
-            ),
-            if (widget.projectName.isNotEmpty)
-              Text(
-                widget.projectName,
-                style: TextStyle(fontSize: 10, color: _muted),
-              ),
-          ],
-        ),
       ),
       body: SafeArea(
         minimum: const EdgeInsets.fromLTRB(12, 0, 12, 16),
