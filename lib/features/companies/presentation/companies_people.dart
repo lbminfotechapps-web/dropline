@@ -1,11 +1,13 @@
-import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/theme/appcolors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'bloc/find_company_bloc.dart';
-import 'share_invitation.dart';
+import 'company_team_invitation.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'add_compnies.dart';
+import '../domain/entities/sub_company_entity.dart';
+import 'invite_company_admin.dart';
 import 'invite_people.dart';
 
 class CompaniesPeoplePage extends StatefulWidget {
@@ -29,14 +31,32 @@ class CompaniesPeoplePage extends StatefulWidget {
 }
 
 class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
-  static const _background = Color(0xFF092A3B);
-  static const _surface = Color(0xFF0D3042);
-  static const _border = Color(0xFF31576B);
-  static const _muted = Color(0xFF8EB5C9);
-  static const _text = Color(0xFFF0F4FC);
-  static const _primaryAccent = AppColors.primary;
+  Color get _background => context.backgroundColor(AppColors.background);
+  Color get _surface => context.surfaceColor(AppColors.surface);
+  Color get _field => context.surfaceColor(AppColors.inputBackground);
+  Color get _border => context.borderColor(AppColors.border);
+  Color get _muted => context.mutedColor(AppColors.textSecondary);
+  Color get _text => context.foregroundColor(AppColors.textPrimary);
+  Color get _accent => context.accentColor(AppColors.primary);
+  Color get _onAccent => WhiteAppTheme.isEnabled(context)
+      ? Theme.of(context).colorScheme.onPrimary
+      : AppColors.primaryText;
 
   bool _showCompanies = true;
+  String _query = '';
+  String _peopleCompanyId = '';
+  final _invitedMembers = <String, List<CompanyTeamMember>>{};
+
+  SubCompanyEntity? get _peopleCompany {
+    for (final company in _companiesBloc.state.companies) {
+      if (company.id == _peopleCompanyId && company.id.isNotEmpty) {
+        return company;
+      }
+    }
+    return null;
+  }
+
+  final _searchController = TextEditingController();
   late final FindCompanyBloc _companiesBloc;
 
   @override
@@ -57,292 +77,518 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
 
   @override
   void dispose() {
+    _searchController.dispose();
     _companiesBloc.close();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.backgroundColor(_background),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final s = constraints.maxWidth / 210;
-            Text label(
-              String value, {
-              double size = 7,
-              Color? color,
-              bool bold = false,
-            }) => Text(
-              value,
-              style: TextStyle(
-                color: color ?? context.foregroundColor(_text),
-                fontSize: size * s,
-                fontWeight: bold ? FontWeight.w500 : FontWeight.w500,
-                letterSpacing: .15 * s,
-              ),
-            );
-            ButtonStyle buttonStyle({bool selected = false}) =>
-                OutlinedButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  backgroundColor: selected
-                      ? _primaryAccent
-                      : context.surfaceColor(_surface),
-                  side: BorderSide(
-                    color: selected ? context.accentColor(_primaryAccent) : context.borderColor(_border),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(7 * s),
-                  ),
-                );
+  Future<void> _addCompany() async {
+    await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => AddCompaniesPage(
+          projectId: widget.projectId,
+          companyId: widget.companyId,
+          projectName: widget.projectName,
+          companyName: widget.companyName,
+        ),
+      ),
+    );
+    if (mounted) _loadCompanies();
+  }
 
-            return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(10 * s, 9 * s, 10 * s, 16 * s),
+  void _invitePeople() {
+    final company = _peopleCompany;
+    if (company == null && _peopleCompanyId.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Select an available company to invite people.'),
+        ),
+      );
+      return;
+    }
+    final onInvitePeople = widget.onInvitePeople;
+    if (company == null && onInvitePeople != null) {
+      onInvitePeople();
+      return;
+    }
+    final id = company?.id ?? '';
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => InvitePeoplePage(
+          companyId: company?.companyId ?? widget.companyId,
+          projectId: company?.projectId ?? widget.projectId,
+          subCompanyId: id,
+          companyName: company?.subCompanyName ?? widget.companyName,
+          projectName: widget.projectName,
+          onInvited: (members) {
+            if (!mounted) return;
+            setState(() => (_invitedMembers[id] ??= []).addAll(members));
+          },
+        ),
+      ),
+    );
+  }
+
+  void _showPeople([SubCompanyEntity? company]) {
+    setState(() {
+      _peopleCompanyId = company?.id ?? '';
+      _showCompanies = false;
+    });
+  }
+
+  void _viewInvite(CompanyTeamMember member, SubCompanyEntity? company) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CompanyTeamInvitationPage(
+          companyId: company?.companyId ?? widget.companyId,
+          projectId: company?.projectId ?? widget.projectId,
+          subCompanyId: company?.id ?? '',
+          companyName: company?.subCompanyName ?? widget.companyName,
+          projectName: widget.projectName,
+          members: [member],
+        ),
+      ),
+    );
+  }
+
+  void _inviteAdmin(SubCompanyEntity company) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => InviteCompanyAdminPage(
+          companyId: company.companyId,
+          projectId: company.projectId,
+          subCompanyId: company.id,
+          companyName: company.subCompanyName,
+          projectName: company.projectName,
+        ),
+      ),
+    );
+  }
+
+  Text _label(
+    String value, {
+    double size = 11,
+    Color? color,
+    FontWeight weight = FontWeight.w400,
+  }) => Text(
+    value,
+    style: TextStyle(fontSize: size, color: color ?? _text, fontWeight: weight),
+  );
+
+  Widget _tabs() => Container(
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(
+      color: _field,
+      border: Border.all(color: _border),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Row(
+      children: [
+        for (final companies in [true, false])
+          Expanded(
+            child: Semantics(
+              selected: _showCompanies == companies,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 46),
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  backgroundColor: _showCompanies == companies
+                      ? _surface
+                      : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                ),
+                onPressed: () => setState(() => _showCompanies = companies),
+                child: _label(
+                  companies ? 'Companies' : 'People',
+                  color: _showCompanies == companies ? _accent : _muted,
+                  weight: _showCompanies == companies
+                      ? FontWeight.w600
+                      : FontWeight.w400,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _companyCard({
+    required String name,
+    required String description,
+    String id = '',
+    VoidCallback? onInviteAdmin,
+    VoidCallback? onPeople,
+  }) => Container(
+    margin: const EdgeInsets.only(bottom: 9),
+    padding: const EdgeInsets.fromLTRB(10, 11, 10, 12),
+    decoration: BoxDecoration(
+      color: _surface,
+      border: Border.all(color: _border),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 30,
+              height: 32,
+              decoration: BoxDecoration(
+                color: _field,
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 21 * s,
-                        height: 22 * s,
-                        child: OutlinedButton(
-                          style: buttonStyle(),
-                          onPressed: () => Navigator.of(context).maybePop(),
-                          child: Icon(
-                            Icons.chevron_left,
-                            color: context.mutedColor(_muted),
-                            size: 13 * s,
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: 7 * s),
-                      Expanded(
-                        child: label(
-                          'Sub Companies & people',
-                          size: 12,
-                          bold: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 10 * s),
-                  label(
-                    '${widget.projectName} · ${widget.companyName}',
-                    size: 6.5,
-                    color: context.mutedColor(_muted),
-                  ),
-                  SizedBox(height: 11 * s),
-                  Row(
-                    children: [true, false]
-                        .map(
-                          (companies) => Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                right: companies ? 4 * s : 0,
-                              ),
-                              child: SizedBox(
-                                height: 20 * s,
-                                child: OutlinedButton(
-                                  style: buttonStyle(
-                                    selected: _showCompanies == companies,
-                                  ),
-                                  onPressed: () => setState(
-                                    () => _showCompanies = companies,
-                                  ),
-                                  child: label(
-                                    companies
-                                        ? 'Sub Companies'
-                                        : 'Owner’s team',
-                                    size: 6.5,
-                                    bold: true,
-                                    color: _showCompanies == companies
-                                        ? context.backgroundColor(_background)
-                                        : context.mutedColor(_muted),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                  SizedBox(height: 7 * s),
-                  if (_showCompanies) ...[
-                    BlocBuilder<FindCompanyBloc, FindCompanyState>(
-                      bloc: _companiesBloc,
-                      builder: (context, state) {
-                        if (state.loading) {
-                          return const Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Center(child: CircularProgressIndicator()),
-                          );
-                        }
-                        if (state.error != null) {
-                          return Column(
-                            children: [
-                              label(
-                                state.error!,
-                                color: context.mutedColor(_muted),
-                              ),
-                              TextButton(
-                                onPressed: _loadCompanies,
-                                child: const Text('Retry'),
-                              ),
-                            ],
-                          );
-                        }
-                        if (state.companies.isEmpty) {
-                          return Padding(
-                            padding: EdgeInsets.symmetric(vertical: 10 * s),
-                            child: label(
-                              'No sub companies found',
-                              color: context.mutedColor(_muted),
-                            ),
-                          );
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final company in state.companies)
-                              Card(
-                                color: context.surfaceColor(_surface),
-                                margin: EdgeInsets.only(bottom: 5 * s),
-                                shape: RoundedRectangleBorder(
-                                  side: BorderSide(
-                                    color: context.borderColor(_border),
-                                  ),
-                                  borderRadius: BorderRadius.circular(7 * s),
-                                ),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(7 * s),
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<String>(
-                                      builder: (_) => ShareInvitationPage(
-                                        subCompany: company,
-                                        companyName: company.subCompanyName,
-                                        projectName: company.projectName,
-                                        ownerCompanyName: company.companyName,
-                                        companyId: company.subCompanyNo,
-                                        trade: company.tradeName,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 7 * s,
-                                      vertical: 6 * s,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              label(
-                                                company.subCompanyName,
-                                                size: 8,
-                                                bold: true,
-                                              ),
-                                              SizedBox(height: 2 * s),
-                                              label(
-                                                '${company.subCompanyNo} · ${company.tradeName}',
-                                                size: 6.5,
-                                                color: context.mutedColor(
-                                                  _muted,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        Icon(
-                                          Icons.chevron_right,
-                                          color: context.mutedColor(_muted),
-                                          size: 13 * s,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        );
-                      },
-                    ),
-                    SizedBox(
-                      height: 28 * s,
-                      child: OutlinedButton(
-                        style: buttonStyle(),
-                        onPressed: () async {
-                          await context.push(
-                            Uri(
-                              path: '/findcompany',
-                              queryParameters: {
-                                'projectId': widget.projectId,
-                                'companyId': widget.companyId,
-                                'projectName': widget.projectName,
-                              },
-                            ).toString(),
-                          );
-                          if (mounted) _loadCompanies();
-                        },
-                        //_addCompany,
-                        child: label('+ Add sub company', bold: true),
-                      ),
-                    ),
-                  ] else ...[
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 7 * s,
-                        vertical: 6 * s,
-                      ),
-                      decoration: BoxDecoration(
-                        color: context.surfaceColor(_surface),
-                        border: Border.all(color: context.borderColor(_border)),
-                        borderRadius: BorderRadius.circular(7 * s),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          label('Suresh', size: 8, bold: true),
-                          SizedBox(height: 2 * s),
-                          label(
-                            'Company owner · Joined',
-                            size: 6.5,
-                            color: context.mutedColor(_muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: 6 * s),
-                    SizedBox(
-                      height: 28 * s,
-                      child: OutlinedButton(
-                        style: buttonStyle(),
-                        onPressed:
-                            widget.onInvitePeople ??
-                            () => Navigator.of(context).push<void>(
-                              MaterialPageRoute<void>(
-                                builder: (_) => InvitePeoplePage(
-                                  companyId: widget.companyId,
-                                  projectId: widget.projectId,
-                                  companyName: widget.companyName,
-                                  projectName: widget.projectName,
-                                ),
-                              ),
-                            ),
-                        child: label('+ Invite people', size: 8, bold: true),
-                      ),
-                    ),
+                  _label(name, size: 13, weight: FontWeight.w600),
+                  if (id.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    _label(id, size: 9, color: _muted),
                   ],
                 ],
               ),
-            );
-          },
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _label(description, size: 10, color: _muted),
+        if (onInviteAdmin != null || onPeople != null) ...[
+          const SizedBox(height: 7),
+          Divider(height: 1, color: _border),
+          const SizedBox(height: 3),
+          if (onInviteAdmin != null) _cardAction('Invite admin', onInviteAdmin),
+          if (onPeople != null) _cardAction('People', onPeople),
+        ],
+      ],
+    ),
+  );
+
+  Widget _cardAction(String label, VoidCallback onPressed) => TextButton(
+    style: TextButton.styleFrom(
+      minimumSize: const Size(0, 30),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    ),
+    onPressed: onPressed,
+    child: _label(label, size: 10, color: _accent),
+  );
+
+  Widget _companyList(FindCompanyState state) {
+    bool matches(String value) => value.toLowerCase().contains(_query);
+    final showOwner =
+        widget.companyName.trim().isNotEmpty && matches(widget.companyName);
+    final companies = state.companies
+        .where(
+          (company) =>
+              matches(company.subCompanyName) || matches(company.subCompanyNo),
+        )
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _label('Project companies', weight: FontWeight.w600),
+            if (!state.loading && state.error == null)
+              _label(
+                '${companies.length + (showOwner ? 1 : 0)}',
+                size: 10,
+                color: _muted,
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (showOwner)
+          _companyCard(
+            name: widget.companyName,
+            description: 'Main contractor · Project owner’s company',
+            onPeople: _showPeople,
+          ),
+        if (state.loading)
+          const Center(child: CircularProgressIndicator())
+        else if (state.error != null) ...[
+          _label(state.error!, color: _muted),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _cardAction('Retry', _loadCompanies),
+          ),
+        ] else if (companies.isEmpty && !showOwner)
+          _label(
+            _query.isEmpty
+                ? 'No project companies found'
+                : 'No matching companies',
+            color: _muted,
+          )
+        else
+          for (final company in companies)
+            _companyCard(
+              name: company.subCompanyName,
+              id: company.subCompanyNo,
+              description: company.companyName.trim().isEmpty
+                  ? 'Subcontractor'
+                  : 'Subcontractor · Works under ${company.companyName}',
+              onInviteAdmin: () => _inviteAdmin(company),
+              onPeople: () => _showPeople(company),
+            ),
+        Padding(
+          padding: const EdgeInsets.only(left: 5, top: 3),
+          child: Text(
+            'One company ID across all projects.',
+            style: TextStyle(fontSize: 10, color: _muted),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _peopleList(FindCompanyState state, OutlineInputBorder border) {
+    final companies = <String, SubCompanyEntity>{
+      for (final company in state.companies)
+        if (company.id.isNotEmpty) company.id: company,
+    };
+    final company = companies[_peopleCompanyId];
+    final members = _invitedMembers[company?.id ?? ''] ?? [];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _label('Company', weight: FontWeight.w600),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          key: ValueKey(company?.id ?? ''),
+          initialValue: company?.id ?? '',
+          isExpanded: true,
+          dropdownColor: _surface,
+          style: TextStyle(fontSize: 13, color: _text),
+          items: [
+            DropdownMenuItem(
+              value: '',
+              child: Text(
+                '${widget.companyName} · Your company',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            for (final entry in companies.entries)
+              DropdownMenuItem(
+                value: entry.key,
+                child: Text(
+                  entry.value.subCompanyName,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: (id) => _showPeople(companies[id]),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: _surface,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 9,
+            ),
+            border: border,
+            enabledBorder: border,
+          ),
+        ),
+        if (state.error != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _cardAction('Retry loading companies', _loadCompanies),
+          ),
+        const SizedBox(height: 15),
+        if (company != null) ...[
+          Row(
+            children: [
+              Expanded(
+                child: _label(
+                  '${company.subCompanyName} team',
+                  weight: FontWeight.w600,
+                ),
+              ),
+              if (members.isNotEmpty)
+                _label('${members.length}', size: 10, color: _muted),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+        for (final member in members) _personCard(member, company),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(5, 12, 5, 0),
+          child: _label(
+            'Access starts after the invitation is accepted.',
+            size: 10,
+            color: _muted,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _personCard(CompanyTeamMember member, SubCompanyEntity? company) {
+    final initials = member.name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .take(2)
+        .map((word) => word.characters.first.toUpperCase())
+        .join();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+      decoration: BoxDecoration(
+        color: _surface,
+        border: Border.all(color: _border),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 15,
+            backgroundColor: context.selectedColor(AppColors.inputBackground),
+            child: _label(initials, size: 9, color: _accent),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _label(member.name, size: 12, weight: FontWeight.w600),
+                const SizedBox(height: 3),
+                _label(member.role, size: 10, color: _muted),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.circle,
+                    size: 5,
+                    color: context.mutedColor(AppColors.primary),
+                  ),
+                  const SizedBox(width: 4),
+                  _label('Invited', size: 9, color: _muted),
+                ],
+              ),
+              _cardAction('View invite', () => _viewInvite(member, company)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final searchBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(9),
+      borderSide: BorderSide(color: _border),
+    );
+
+    return Scaffold(
+      backgroundColor: _background,
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _showCompanies ? 'Companies & people' : 'People',
+              style: TextStyle(
+                fontSize: _showCompanies ? 16 : 21,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (!_showCompanies && widget.projectName.isNotEmpty)
+              _label(widget.projectName, size: 10, color: _muted),
+          ],
+        ),
+        toolbarHeight: 48,
+        foregroundColor: _text,
+        backgroundColor: _background,
+        surfaceTintColor: Colors.transparent,
+      ),
+      body: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(15, 0, 15, 10),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 12),
+                _tabs(),
+                const SizedBox(height: 15),
+                Expanded(
+                  child: ListView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    children: [
+                      if (_showCompanies) ...[
+                        TextField(
+                          controller: _searchController,
+                          cursorColor: _accent,
+                          onChanged: (value) => setState(
+                            () => _query = value.trim().toLowerCase(),
+                          ),
+                          style: TextStyle(fontSize: 13, color: _text),
+                          decoration: InputDecoration(
+                            hintText: 'Company name or Dropline ID',
+                            hintStyle: TextStyle(fontSize: 13, color: _muted),
+                            isDense: true,
+                            filled: true,
+                            fillColor: _field,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            border: searchBorder,
+                            enabledBorder: searchBorder,
+                            focusedBorder: searchBorder.copyWith(
+                              borderSide: BorderSide(color: _accent),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 13),
+                        BlocBuilder<FindCompanyBloc, FindCompanyState>(
+                          bloc: _companiesBloc,
+                          builder: (_, state) => _companyList(state),
+                        ),
+                      ] else
+                        BlocBuilder<FindCompanyBloc, FindCompanyState>(
+                          bloc: _companiesBloc,
+                          builder: (_, state) =>
+                              _peopleList(state, searchBorder),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _accent,
+                    foregroundColor: _onAccent,
+                    minimumSize: const Size(0, 40),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onPressed: _showCompanies ? _addCompany : _invitePeople,
+                  child: Text(_showCompanies ? 'Add company' : 'Invite person'),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
