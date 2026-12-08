@@ -9,7 +9,7 @@ import 'package:dropline/features/companies/presentation/invitation_ready.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/router/app_router.dart';
 import 'package:go_router/go_router.dart';
-import 'package:dropline/features/newproject/presentation/pages/new_project.dart';
+
 import 'package:dropline/core/di/global_di.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../bloc/project_bloc.dart';
@@ -255,11 +255,11 @@ class _MePageState extends State<MePage> {
   }
 
   void _newProject() {
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<Map<String, Object?>>(
-        builder: (_) => const NewProjectPage(),
-      ),
-    );
+    // Navigator.of(context, rootNavigator: true).push(
+    //   MaterialPageRoute<Map<String, Object?>>(
+    //     builder: (_) => const NewProjectPage(),
+    //   ),
+    // );
   }
 
   Widget _buildProjects() => BlocBuilder<ProjectBloc, ProjectState>(

@@ -5,7 +5,7 @@ import 'package:dropline/features/dashboard/domain/entity/project_entity.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_state.dart';
-import 'package:dropline/features/newproject/presentation/pages/new_project.dart';
+
 import 'package:flutter/material.dart';
 import 'package:dropline/core/theme/app_text_styles.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -493,22 +493,22 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
     }
 
     _projectFocusNode.unfocus();
-    final result = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute(
-        builder: (_) => const NewProjectPage(showProjectTypeSelector: false),
-      ),
-    );
-    if (!mounted || result == null) return;
+    // final result = await Navigator.of(context).push<Map<String, dynamic>>(
+    //   MaterialPageRoute(
+    //     builder: (_) => const NewProjectPage(showProjectTypeSelector: false),
+    //   ),
+    // );
+    // if (!mounted || result == null) return;
 
-    final name = result['name']?.toString().trim() ?? '';
-    if (name.isEmpty) return;
-    final project = ProjectEntity(
-      projectId: '',
-      projectName: name,
-      projectType: result['category']?.toString() ?? 'Business',
-    );
-    widget.manualProjects.add(project);
-    _selectProject(project);
+    // final name = result['name']?.toString().trim() ?? '';
+    // if (name.isEmpty) return;
+    // final project = ProjectEntity(
+    //   projectId: '',
+    //   projectName: name,
+    //   projectType: result['category']?.toString() ?? 'Business',
+    // );
+    // widget.manualProjects.add(project);
+    // _selectProject(project);
   }
 
   Widget _buildProjectTypeTab(String type) {

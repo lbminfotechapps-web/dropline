@@ -1,3 +1,5 @@
+import 'package:dropline/features/companies/data/models/company_model.dart';
+
 import '../../domain/entities/sub_company_entity.dart';
 import '../../domain/repository/sub_company_repo.dart';
 import '../datasource/sub_company_datasource.dart';
@@ -25,6 +27,8 @@ class SubCompanyRepoImp implements SubCompanyRepo {
     required String projectId,
     required String tradeId,
     required String subCompanyName,
+    required String contractorType,
+    String otherTradeName = '',
   }) {
     return datasource.submitSubCompany(
       loginUserId: loginUserId,
@@ -32,6 +36,13 @@ class SubCompanyRepoImp implements SubCompanyRepo {
       projectId: projectId,
       tradeId: tradeId,
       subCompanyName: subCompanyName,
+      contractorType: contractorType,
+      otherTradeName: otherTradeName,
     );
+  }
+
+  @override
+  Future<List<CompanyModel>> getMainCompany({required String loginUserId}) {
+    return datasource.getMainCompany(loginUserId: loginUserId);
   }
 }
