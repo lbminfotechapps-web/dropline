@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/usecase/submit_sub_company_usecase.dart';
@@ -9,6 +11,7 @@ class SubCompanyBloc extends Bloc<SubCompanyEvent, SubCompanyState> {
 
   SubCompanyBloc(this.submitSubCompanyUsecase) : super(SubCompanyInitial()) {
     on<SubmitSubCompanyEvent>(_submitSubCompany);
+    on<GetCompanyEvent>(_getCompany);
   }
 
   Future<void> _submitSubCompany(
@@ -24,9 +27,28 @@ class SubCompanyBloc extends Bloc<SubCompanyEvent, SubCompanyState> {
         projectId: event.projectId,
         tradeId: event.tradeId,
         subCompanyName: event.subCompanyName,
+        contractorType: event.contractType,
+        otherTradeName: event.otherTradeName,
       );
 
       emit(SubCompanySuccess(result));
+    } catch (e) {
+      emit(SubCompanyError(e.toString().replaceFirst('Exception: ', '')));
+    }
+  }
+
+  FutureOr<void> _getCompany(
+    GetCompanyEvent event,
+    Emitter<SubCompanyState> emit,
+  ) async {
+    emit(SubCompanyLoading());
+
+    try {
+      final result = await submitSubCompanyUsecase.getMainCompany(
+        loginUserId: event.loginUserId,
+      );
+
+      emit(GetCompanySuccess(result));
     } catch (e) {
       emit(SubCompanyError(e.toString().replaceFirst('Exception: ', '')));
     }

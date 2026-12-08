@@ -7,11 +7,10 @@ class ApiClient {
   static const String submit_company_admin_owner =
       '/submit_company_admin_owner';
   static const String getSubCompany = '/get_sub_company';
-  //static const String baseUrl =
-  //  "http://192.168.1.253:85/dropline/MobileApi/App";
-  static const String baseUrl = "https://lbmsites.in/dropline/MobileApi/App";
-  // static const String baseUrl =
-  //     "http://192.168.1.253:85/dropline/MobileApi/App";
+
+  // static const String baseUrl = "https://lbmsites.in/dropline/MobileApi/App";
+  static const String baseUrl =
+      "http://192.168.1.253:85/dropline/MobileApi/App";
 
   static const String login = '/login';
 
@@ -24,7 +23,10 @@ class ApiClient {
 
   static const String submitProject = "/submit_project";
   static const String get_trade = "/get_trade";
-  static const String submit_sub_company = "/submit_sub_company";
+  // static const String submit_sub_company = "/submit_sub_company";
   static const String get_role_task_define = "/get_role_task_define";
   static const String get_role = '/get_role';
+
+  static const String submitSubCompanies = '/submit_sub_company';
+  static const String getCompanies = '/get_company';
 }

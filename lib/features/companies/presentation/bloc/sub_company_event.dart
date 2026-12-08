@@ -13,6 +13,8 @@ class SubmitSubCompanyEvent extends SubCompanyEvent {
   final String projectId;
   final String tradeId;
   final String subCompanyName;
+  final String contractType;
+  final String otherTradeName;
 
   const SubmitSubCompanyEvent({
     required this.loginUserId,
@@ -20,6 +22,8 @@ class SubmitSubCompanyEvent extends SubCompanyEvent {
     required this.projectId,
     required this.tradeId,
     required this.subCompanyName,
+    required this.contractType,
+    this.otherTradeName = '',
   });
 
   @override
@@ -29,5 +33,16 @@ class SubmitSubCompanyEvent extends SubCompanyEvent {
     projectId,
     tradeId,
     subCompanyName,
+    contractType,
+    otherTradeName,
   ];
+}
+
+class GetCompanyEvent extends SubCompanyEvent {
+  final String loginUserId;
+
+  const GetCompanyEvent({required this.loginUserId});
+
+  @override
+  List<Object?> get props => [loginUserId];
 }
