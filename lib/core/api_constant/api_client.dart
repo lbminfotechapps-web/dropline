@@ -28,4 +28,6 @@ class ApiClient {
 
   static const String submitSubCompanies = '/submit_sub_company';
   static const String getCompanies = '/get_company';
+
+  static const String submitProjectArea = '/submit_project_area';
 }

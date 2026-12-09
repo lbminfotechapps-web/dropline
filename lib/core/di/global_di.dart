@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/dio_client.dart';
+import 'package:dropline/core/di/area_di.dart';
 import 'package:dropline/core/di/dashboard_di.dart';
 import 'package:dropline/core/di/login_di.dart';
 import 'package:dropline/core/di/project_list_di.dart';
@@ -52,4 +53,5 @@ Future<void> initGlobalDi() async {
   await initProjectDi(sl);
   await initDashboardDi(sl);
   await initSubCompanyDi(sl);
+    await initAreaDi(sl);
 }
