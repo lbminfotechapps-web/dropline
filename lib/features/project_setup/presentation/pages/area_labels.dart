@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/router/app_router.dart';
+import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
@@ -15,8 +17,14 @@ class AreaLabels extends StatefulWidget {
     this.projectId = '',
     this.initialLabels,
     this.initialAboutAreas,
+    this.companyId = '',
+    this.companyName = '',
     this.returnResult = false,
   });
+
+  final String companyId;
+
+  final String companyName;
   final String projectName, projectId;
   final List<String>? initialLabels;
   final String? initialAboutAreas;
@@ -150,6 +158,7 @@ class _AreaLabelsState extends State<AreaLabels> {
       'labels': List<String>.of(labels),
       'aboutAreas': widget.initialAboutAreas ?? '',
     };
+    final userId = await sl<SecureStorage>().getUserId();
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(keyName);
@@ -182,7 +191,8 @@ class _AreaLabelsState extends State<AreaLabels> {
           path: AppRouter.areas,
           queryParameters: {
             'projectName': widget.projectName,
-            if (widget.projectId.isNotEmpty) 'projectId': widget.projectId,
+            'projectId': widget.projectId,
+            'loginUserId': userId,
           },
         ).toString(),
         extra: result,
@@ -362,8 +372,8 @@ class _AreaLabelsState extends State<AreaLabels> {
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: const Color(0xFF092A3B),
-                          shape:  RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
                           ),
                         ),
                         child: Text(
