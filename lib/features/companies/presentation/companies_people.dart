@@ -247,7 +247,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _label(name, size: 13, weight: FontWeight.w600),
+                  // _label(name, size: 13, weight: FontWeight.w600),
                   if (id.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     _label(id, size: 9, color: _muted),

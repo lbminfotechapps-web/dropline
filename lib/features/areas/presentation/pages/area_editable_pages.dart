@@ -1,23 +1,29 @@
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
+import 'package:dropline/features/areas/presentation/bloc/areabloc.dart';
+import 'package:dropline/features/areas/presentation/bloc/areaevent.dart';
+import 'package:dropline/features/areas/presentation/bloc/areastate.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AreaEditablePage extends StatefulWidget {
   const AreaEditablePage({
     super.key,
+    required this.loginUserId,
+    required this.projectId,
     this.projectName = 'Laxmi Gauri',
-    this.projectId,
     this.labels = const ['Building', 'Level', 'Apartment', 'Room'],
     this.aboutAreas = '',
   });
 
+  final String loginUserId;
+  final String projectId;
   final String projectName;
-  final String? projectId;
   final List<String> labels;
   final String aboutAreas;
 
@@ -53,8 +59,13 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   static const _muted = Color(0xFF9FC1D5);
   static const _white = Color(0xFFF0F4FC);
   static const _primaryAccent = AppColors.primary;
-  static const _levelNames = ['Main area', 'Sub-area', 'Smaller area', 'Smallest area'];
-
+  static const _levelNames = [
+    'Main area',
+    'Sub-area',
+    'Smaller area',
+    'Smallest area',
+  ];
+  bool _submitting = false;
   final List<_AreaNode> _roots = [];
   final List<_AreaNode?> _selected = List<_AreaNode?>.filled(4, null);
   final _input = TextEditingController();
@@ -81,8 +92,30 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       return value.isEmpty ? defaults[i] : value;
     });
     _about = widget.aboutAreas;
-    _storageKey = 'area_setup_v2_${widget.projectId == null || widget.projectId!.isEmpty ? widget.projectName : widget.projectId}';
+    _storageKey =
+        'area_setup_v2_${widget.projectId.isEmpty ? widget.projectName : widget.projectId}';
     _load();
+  }
+
+  Map<String, dynamic> _buildAreaDetails() {
+    return {
+      'buildings': _roots.map((building) {
+        return {
+          'building_name': building.name,
+          'levels': building.children.map((level) {
+            return {
+              'level_name': level.name,
+              'apartments': level.children.map((apartment) {
+                return {
+                  'apartment_name': apartment.name,
+                  'rooms': apartment.children.map((room) => room.name).toList(),
+                };
+              }).toList(),
+            };
+          }).toList(),
+        };
+      }).toList(),
+    };
   }
 
   Future<void> _load() async {
@@ -136,6 +169,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   }
 
   Map<String, dynamic> _snapshot() => {
+    'projectId': widget.projectId,
     'projectName': widget.projectName,
     'labels': _labels,
     'aboutAreas': _about,
@@ -149,7 +183,9 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     final encoded = jsonEncode(_snapshot());
     _pendingSave = _pendingSave.catchError((_) {}).then((_) async {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_storageKey, encoded);
+      if (!await prefs.setString(_storageKey, encoded)) {
+        throw StateError('Could not save area setup');
+      }
     });
     return _pendingSave;
   }
@@ -275,6 +311,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       _editName.text = node.name;
     });
   }
+
   Future<void> _deleteItem(_AreaNode node) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -315,18 +352,78 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   }
 
   Future<void> _finish() async {
+    if (_loading || _submitting) return;
+
+    // Save an item that is currently being edited.
     if (!_saveEntryEdit()) return;
-    FocusScope.of(context).unfocus();
-    try {
-      await _save();
-      if (!mounted) return;
-      Navigator.of(context).pop(_snapshot());
-    } catch (_) {
-      if (!mounted) return;
+
+    // Add any names typed into the input but not yet added.
+    if (_input.text.trim().isNotEmpty) {
+      _addNames();
+
+      // _addNames leaves the input unchanged if validation fails.
+      if (_input.text.trim().isNotEmpty) return;
+    }
+
+    if (_roots.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Please add at least one ${_labels[0]}.')),
+      );
+      return;
+    }
+
+    if (widget.loginUserId.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Could not save setup locally. Try again.'),
+          content: Text('Login user ID not found. Please log in again.'),
         ),
+      );
+      return;
+    }
+
+    if (widget.projectId.trim().isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Project ID not found.')));
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+
+    // Set this before awaiting to prevent multiple submissions.
+    setState(() {
+      _submitting = true;
+    });
+
+    try {
+      // Keep the latest hierarchy as a local draft as well.
+      await _save();
+
+      if (!mounted) return;
+
+      final requestData = <String, dynamic>{
+        'login_user_id': widget.loginUserId,
+        'project_id': widget.projectId,
+
+        'main_area': _labels[0],
+        'sub_area': _labels[1],
+        'smaller_area': _labels[2],
+        'smallest_area': _labels[3],
+        'area_det_arr': _buildAreaDetails(),
+      };
+
+      debugPrint('[Area Save & Exit] Request: ${jsonEncode(requestData)}');
+
+      context.read<Areabloc>().add(StoreAreaEvent(jsonData: requestData));
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _submitting = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not prepare the area data: $error')),
       );
     }
   }
@@ -394,11 +491,23 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
         border: Border.all(color: context.borderColor(_border)),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(children: [
-        Expanded(child: Text(node.name, maxLines: 2, overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: context.foregroundColor(_white), fontSize: 14))),
-        if (_step < 3) Icon(Icons.chevron_right, color: context.foregroundColor(_white)),
-      ]),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              node.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: context.foregroundColor(_white),
+                fontSize: 14,
+              ),
+            ),
+          ),
+          if (_step < 3)
+            Icon(Icons.chevron_right, color: context.foregroundColor(_white)),
+        ],
+      ),
     ),
   );
 
@@ -442,218 +551,315 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.backgroundColor(_bg),
-    appBar: CustomAppBar(
-      title: 'Areas',
-      subtitle: widget.projectName,
-      onBackPressed: _goBack,
-      actions: [
-        TextButton(
-          onPressed: _loading ? null : _finish,
-          child: Text(
-            'Save & Exit',
-            style: TextStyle(
-              color: context.accentColor(_primaryAccent),
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    return BlocListener<Areabloc, Areastate>(
+      listener: (context, state) {
+        if (!_submitting) return;
+        if (state.status == Areastatus.success) {
+          setState(() {
+            _submitting = false;
+          });
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Area saved successfully.')),
+          );
+
+          // Return the existing local snapshot to the previous screen.
+          Navigator.of(context).pop(_snapshot());
+        } else if (state.status == Areastatus.failure) {
+          setState(() {
+            _submitting = false;
+          });
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                state.errorMessage ?? 'Failed to save area. Please try again.',
+              ),
+            ),
+          );
+        }
+      },
+      child: PopScope(
+        canPop: !_submitting,
+        child: Scaffold(
+          backgroundColor: context.backgroundColor(_bg),
+          appBar: CustomAppBar(
+            title: 'Areas',
+            subtitle: widget.projectName,
+            onBackPressed: () {
+              if (!_submitting) {
+                _goBack();
+              }
+            },
+            actions: [
+              TextButton(
+                onPressed: _loading || _submitting ? null : _finish,
+                child: _submitting
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: context.accentColor(_primaryAccent),
+                        ),
+                      )
+                    : Text(
+                        'Save & Exit',
+                        style: TextStyle(
+                          color: context.accentColor(_primaryAccent),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+              ),
+            ],
+          ),
+          body: AbsorbPointer(
+            absorbing: _submitting,
+            child: SafeArea(
+              child: _loading
+                  ? Center(
+                      child: CircularProgressIndicator(
+                        color: context.accentColor(_primaryAccent),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        Expanded(
+                          child: ReorderableListView.builder(
+                            scrollController: _scroll,
+                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+                            buildDefaultDragHandles: false,
+                            itemCount: _items(_step).length,
+                            onReorderItem: _reorderEntries,
+                            proxyDecorator: (child, index, animation) =>
+                                Material(
+                                  type: MaterialType.transparency,
+                                  child: child,
+                                ),
+                            itemBuilder: (context, index) {
+                              final entries = _items(_step);
+                              final entry = entries[index];
+                              return Padding(
+                                key: ObjectKey(entry),
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: ReorderableDelayedDragStartListener(
+                                  index: index,
+                                  enabled:
+                                      entries.length > 1 &&
+                                      !identical(_editingEntry, entry),
+                                  child: Row(
+                                    children: [
+                                      if (entries.length > 1)
+                                        ReorderableDragStartListener(
+                                          index: index,
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(12),
+                                            child: Icon(
+                                              Icons.drag_indicator,
+                                              color: context.mutedColor(_muted),
+                                            ),
+                                          ),
+                                        ),
+                                      if (identical(_editingEntry, entry)) ...[
+                                        Expanded(
+                                          child: TextField(
+                                            controller: _editName,
+                                            autofocus: true,
+                                            textInputAction:
+                                                TextInputAction.done,
+                                            onSubmitted: (_) =>
+                                                _saveEntryEdit(),
+                                            style: TextStyle(
+                                              color: context.foregroundColor(
+                                                _white,
+                                              ),
+                                            ),
+                                            decoration: _decoration(
+                                              'Name',
+                                            ).copyWith(errorText: _editError),
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: _saveEntryEdit,
+                                          child: const Text('Save'),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Cancel edit',
+                                          onPressed: () =>
+                                              setState(_cancelEntryEdit),
+                                          icon: const Icon(Icons.close),
+                                        ),
+                                      ] else ...[
+                                        Expanded(child: _entryTile(entry)),
+                                        TextButton(
+                                          onPressed: () => _editItem(entry),
+                                          child: const Text('Edit'),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                            header: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (_step > 0) ...[
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: context.surfaceColor(_surface),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        for (var i = 0; i < _step; i++)
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 2,
+                                            ),
+                                            child: RichText(
+                                              text: TextSpan(
+                                                style: TextStyle(
+                                                  color: context.mutedColor(
+                                                    _muted,
+                                                  ),
+                                                  fontSize: 14,
+                                                ),
+                                                children: [
+                                                  TextSpan(
+                                                    text: '${_levelNames[i]}: ',
+                                                  ),
+                                                  TextSpan(
+                                                    text:
+                                                        _selected[i]?.name ??
+                                                        '',
+                                                    style: TextStyle(
+                                                      color: context
+                                                          .foregroundColor(
+                                                            _white,
+                                                          ),
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 22),
+                                ],
+                                Text(
+                                  '${_levelNames[_step]}: ${_labels[_step]}',
+                                  style: TextStyle(
+                                    color: context.foregroundColor(_white),
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 9),
+                                IntrinsicHeight(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(
+                                        child: TextField(
+                                          controller: _input,
+                                          minLines: 1,
+                                          maxLines: 1,
+                                          textCapitalization:
+                                              TextCapitalization.words,
+                                          style: TextStyle(
+                                            color: context.foregroundColor(
+                                              _white,
+                                            ),
+                                          ),
+                                          decoration: _decoration(
+                                            _step == 0
+                                                ? '${_labels[0]} A, ${_labels[0]} B'
+                                                : _step == 1
+                                                ? 'Ground, First, Roof, Parking'
+                                                : _step == 2
+                                                ? 'Apt A, Penthouse, East Corridor'
+                                                : 'Kitchen, Bedroom, Bathroom',
+                                          ),
+                                          onChanged: (_) {
+                                            if (_error != null)
+                                              setState(() => _error = null);
+                                          },
+                                        ),
+                                      ),
+                                      const SizedBox(width: 7),
+                                      _addButton(_addNames),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                if (_error != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Text(
+                                      _error!,
+                                      style: const TextStyle(
+                                        color: Colors.redAccent,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                if (_notice != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 7),
+                                    child: Text(
+                                      _notice!,
+                                      style: TextStyle(
+                                        color: context.mutedColor(_muted),
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(height: 22),
+                              ],
+                            ),
+                            footer: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (_items(_step).isEmpty)
+                                  Text(
+                                    'No entries yet. Add names above to get started.',
+                                    style: TextStyle(
+                                      color: context.mutedColor(_muted),
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                const SizedBox(height: 24),
+                                Text(
+                                  _step < 3
+                                      ? 'Tap an entry to continue. Long-press to rename or delete.'
+                                      : 'Long-press an entry to rename or delete.',
+                                  style: TextStyle(
+                                    color: context.mutedColor(_muted),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
         ),
-      ],
-    ),
-    body: SafeArea(
-      child: _loading
-          ? Center(
-              child: CircularProgressIndicator(
-                color: context.accentColor(_primaryAccent),
-              ),
-            )
-          : Column(
-              children: [
-
-                Expanded(
-                  child: ReorderableListView.builder(
-                    scrollController: _scroll,
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-                    buildDefaultDragHandles: false,
-                    itemCount: _items(_step).length,
-                    onReorderItem: _reorderEntries,
-                    proxyDecorator: (child, index, animation) =>
-                        Material(type: MaterialType.transparency, child: child),
-                    itemBuilder: (context, index) {
-                      final entries = _items(_step);
-                      final entry = entries[index];
-                      return Padding(
-                        key: ObjectKey(entry),
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: ReorderableDelayedDragStartListener(
-                          index: index,
-                          enabled: entries.length > 1 &&
-                              !identical(_editingEntry, entry),
-                          child: Row(
-                          children: [
-                            if (entries.length > 1)
-                              ReorderableDragStartListener(
-                                index: index,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(12),
-                                  child: Icon(
-                                    Icons.drag_indicator,
-                                    color: context.mutedColor(_muted),
-                                  ),
-                                ),
-                              ),
-                            if (identical(_editingEntry, entry)) ...[
-                              Expanded(
-                                child: TextField(
-                                  controller: _editName,
-                                  autofocus: true,
-                                  textInputAction: TextInputAction.done,
-                                  onSubmitted: (_) => _saveEntryEdit(),
-                                  style: TextStyle(
-                                    color: context.foregroundColor(_white),
-                                  ),
-                                  decoration: _decoration(
-                                    'Name',
-                                  ).copyWith(errorText: _editError),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: _saveEntryEdit,
-                                child: const Text('Save'),
-                              ),
-                              IconButton(
-                                tooltip: 'Cancel edit',
-                                onPressed: () => setState(_cancelEntryEdit),
-                                icon: const Icon(Icons.close),
-                              ),
-                            ] else ...[
-                              Expanded(child: _entryTile(entry)),
-                              TextButton(
-                                onPressed: () => _editItem(entry),
-                                child: const Text('Edit'),
-                              ),
-                            ],
-                          ],
-                          ),
-                        ),
-                      );
-                    },
-                    header: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_step > 0) ...[
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(color: context.surfaceColor(_surface), borderRadius: BorderRadius.circular(8)),
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              for (var i = 0; i < _step; i++)
-                                Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: RichText(text: TextSpan(
-                                  style: TextStyle(color: context.mutedColor(_muted), fontSize: 14),
-                                  children: [TextSpan(text: '${_levelNames[i]}: '), TextSpan(text: _selected[i]?.name ?? '', style: TextStyle(color: context.foregroundColor(_white), fontWeight: FontWeight.w600))],
-                                ))),
-                            ]),
-                          ),
-                          const SizedBox(height: 22),
-                        ],
-                        Text(
-                          '${_levelNames[_step]}: ${_labels[_step]}',
-                          style: TextStyle(
-                            color: context.foregroundColor(_white),
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 9),
-                        IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _input,
-                                  minLines: 1,
-                                  maxLines: 1,
-                                  textCapitalization: TextCapitalization.words,
-                                  style: TextStyle(
-                                    color: context.foregroundColor(_white),
-                                  ),
-                                  decoration: _decoration(
-                                    _step == 0
-                                        ? '${_labels[0]} A, ${_labels[0]} B'
-                                        : _step == 1
-                                        ? 'Ground, First, Roof, Parking'
-                                        : _step == 2
-                                        ? 'Apt A, Penthouse, East Corridor'
-                                        : 'Kitchen, Bedroom, Bathroom',
-                                  ),
-                                  onChanged: (_) {
-                                    if (_error != null)
-                                      setState(() => _error = null);
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              _addButton(_addNames),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        if (_error != null)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: Text(
-                              _error!,
-                              style: const TextStyle(
-                                color: Colors.redAccent,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        if (_notice != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 7),
-                            child: Text(
-                              _notice!,
-                              style: TextStyle(
-                                color: context.mutedColor(_muted),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 22),
-
-                      ],
-                    ),
-                    footer: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_items(_step).isEmpty)
-                          Text(
-                            'No entries yet. Add names above to get started.',
-                            style: TextStyle(
-                              color: context.mutedColor(_muted),
-                              fontSize: 13,
-                            ),
-                          ),
-                        const SizedBox(height: 24),
-                        Text(
-                          _step < 3
-                              ? 'Tap an entry to continue. Long-press to rename or delete.'
-                              : 'Long-press an entry to rename or delete.',
-                          style: TextStyle(
-                            color: context.mutedColor(_muted),
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-    ),
-  );
+      ),
+    );
+  }
 }
