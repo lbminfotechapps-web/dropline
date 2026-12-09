@@ -4,6 +4,7 @@ import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
+import 'package:dropline/features/companies/domain/usecase/submit_sub_company_usecase.dart';
 
 import '../../domain/entity/project_submission.dart';
 import '../../domain/usecase/submit_project_usecase.dart';
@@ -27,8 +28,52 @@ class _NewProjectPageState extends State<NewProjectPage> {
   final _project = TextEditingController();
   final _company = TextEditingController();
   bool _business = true;
+  bool _showNewCompany = false;
   bool _isSubmitting = false;
   final _companyFocus = FocusNode();
+  Map<String, String> _companies = {};
+  String? _selectedCompanyId;
+  bool _loadingCompanies = true;
+  String? _companyLoadError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCompanies();
+  }
+
+  Future<void> _loadCompanies() async {
+    try {
+      final userId = (await sl<SecureStorage>().getUserId()).trim();
+      if (!mounted) return;
+      if (userId.isEmpty) {
+        setState(() {
+          _loadingCompanies = false;
+          _companyLoadError = 'Sign in to load companies';
+        });
+        return;
+      }
+      final companies = await sl<SubmitSubCompanyUsecase>().getMainCompany(
+        loginUserId: userId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _companies = {
+          for (final company in companies)
+            if (company.companyId.trim().isNotEmpty &&
+                company.companyName.trim().isNotEmpty)
+              company.companyId.trim(): company.companyName.trim(),
+        };
+        _loadingCompanies = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingCompanies = false;
+        _companyLoadError = 'Could not load companies';
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -40,10 +85,19 @@ class _NewProjectPageState extends State<NewProjectPage> {
 
   Future<void> _submit() async {
     if (_isSubmitting || !_formKey.currentState!.validate()) return;
+    if (_business && !_showNewCompany && _selectedCompanyId == null) {
+      _showError('Select a company or tap + New.');
+      return;
+    }
 
     final projectName = _project.text.trim();
     final projectType = _business ? 'Business' : 'Personal';
-    final companyName = _business ? _company.text.trim() : '';
+    final companyName = _business && _showNewCompany
+        ? _company.text.trim()
+        : '';
+    final companyId = _business && !_showNewCompany
+        ? _selectedCompanyId ?? ''
+        : '';
     FocusScope.of(context).unfocus();
     setState(() => _isSubmitting = true);
 
@@ -60,6 +114,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
           userId: userId,
           projectType: projectType,
           projectName: projectName,
+          companyId: companyId,
           newCompanyName: companyName,
         ),
       );
@@ -125,6 +180,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
             );
             Widget field(
               TextEditingController controller, {
+              required String hint,
               FocusNode? focus,
             }) => TextFormField(
               controller: controller,
@@ -137,6 +193,8 @@ class _NewProjectPageState extends State<NewProjectPage> {
               validator: (value) =>
                   value == null || value.trim().isEmpty ? 'Required' : null,
               decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: TextStyle(color: context.mutedColor(_muted)),
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(
                   horizontal: 6 * s,
@@ -226,7 +284,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                         ],
                         label('Project name', bold: true),
                         SizedBox(height: 3 * s),
-                        field(_project),
+                        field(_project, hint: 'Enter project name'),
                         if (_business) ...[
                           SizedBox(height: 15 * s),
                           label('Your company', bold: true),
@@ -247,12 +305,47 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                     ),
                                     borderRadius: BorderRadius.circular(5 * s),
                                   ),
-                                  child: label(
-                                    'Create a new company',
-                                    color: context.foregroundColor(
-                                      const Color(0xFFE4EFF5),
+                                  child: DropdownButtonHideUnderline(
+                                    child: DropdownButton<String>(
+                                      isExpanded: true,
+                                      value: _selectedCompanyId,
+                                      dropdownColor: context.surfaceColor(
+                                        _surface,
+                                      ),
+                                      hint: label(
+                                        _loadingCompanies
+                                            ? 'Loading companies…'
+                                            : _companyLoadError ??
+                                                  (_companies.isEmpty
+                                                      ? 'No companies found'
+                                                      : 'Select a company'),
+                                        size: 7,
+                                      ),
+                                      items: [
+                                        for (final company
+                                            in _companies.entries)
+                                          DropdownMenuItem(
+                                            value: company.key,
+                                            child: Text(
+                                              company.value,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 7 * s,
+                                                color: context.foregroundColor(
+                                                  const Color(0xFFE4EFF5),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                      onChanged:
+                                          _isSubmitting || _companies.isEmpty
+                                          ? null
+                                          : (companyId) => setState(() {
+                                              _selectedCompanyId = companyId;
+                                              _showNewCompany = false;
+                                            }),
                                     ),
-                                    size: 7,
                                   ),
                                 ),
                               ),
@@ -276,7 +369,13 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                   ),
                                   onPressed: _isSubmitting
                                       ? null
-                                      : _companyFocus.requestFocus,
+                                      : () {
+                                          setState(() {
+                                            _showNewCompany = true;
+                                            _selectedCompanyId = null;
+                                          });
+                                          _companyFocus.requestFocus();
+                                        },
                                   child: label(
                                     '+ New',
                                     color: _primaryAccent,
@@ -286,10 +385,29 @@ class _NewProjectPageState extends State<NewProjectPage> {
                               ),
                             ],
                           ),
-                          SizedBox(height: 10 * s),
-                          label('New company name', bold: true),
-                          SizedBox(height: 3 * s),
-                          field(_company, focus: _companyFocus),
+                          if (_companyLoadError != null)
+                            TextButton(
+                              onPressed: _isSubmitting
+                                  ? null
+                                  : () {
+                                      setState(() {
+                                        _loadingCompanies = true;
+                                        _companyLoadError = null;
+                                      });
+                                      _loadCompanies();
+                                    },
+                              child: const Text('Retry loading companies'),
+                            ),
+                          if (_showNewCompany) ...[
+                            SizedBox(height: 10 * s),
+                            label('New company name', bold: true),
+                            SizedBox(height: 3 * s),
+                            field(
+                              _company,
+                              hint: 'Enter new company name',
+                              focus: _companyFocus,
+                            ),
+                          ],
                           SizedBox(height: 16 * s),
                           Container(
                             padding: EdgeInsets.symmetric(
@@ -307,9 +425,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                             ),
                           ),
                           SizedBox(height: 24 * s),
-                          label(
-                            'An existing company can be selected by its name or\nDropline ID.',
-                          ),
+                          label('Select an existing company or tap + New.'),
                         ],
                         SizedBox(height: 30 * s),
                         const Spacer(),

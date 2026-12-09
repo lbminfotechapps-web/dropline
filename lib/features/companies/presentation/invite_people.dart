@@ -2,7 +2,9 @@ import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
+import '../domain/entities/company_admin_entity.dart';
 import '../domain/entities/multiple_company_admin_entity.dart';
+import '../domain/usecase/submit_company_admin_usecase.dart';
 import 'bloc/multiple_company_admin_cubit.dart';
 import 'dart:convert';
 
@@ -68,31 +70,52 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
           ? widget.projectId
           : await storage.getPunchProjectId();
       if (!mounted) return;
-      await _submitCubit.submit(
-        MultipleCompanyAdminRequest(
-          loginUserId: userId,
-          companyId: widget.companyId,
-          projectId: projectId,
-          subCompanyId: widget.subCompanyId,
-          people: _people
-              .map(
-                (person) => CompanyAdminPerson(
-                  name: person.name.text.trim(),
-                  mobile: person.mobile,
-                  roleId: person.roleId!,
-                  tasks: person.permissions,
-                ),
-              )
-              .toList(),
-        ),
-      );
+      final String message;
+      if (_people.length == 1) {
+        final person = _people.single;
+        await sl<SubmitCompanyAdminUsecase>()(
+          CompanyAdminRequest(
+            loginUserId: userId,
+            companyId: widget.companyId,
+            projectId: projectId,
+            subCompanyId: widget.subCompanyId,
+            fld_subcom_admin_det_id: '',
+            name: person.name.text.trim(),
+            mobile: person.mobile,
+            roleId: person.roleId!,
+            tasks: person.permissions,
+          ),
+        );
+        message = 'Invitation sent.';
+      } else {
+        await _submitCubit.submit(
+          MultipleCompanyAdminRequest(
+            loginUserId: userId,
+            companyId: widget.companyId,
+            projectId: projectId,
+            subCompanyId: widget.subCompanyId,
+            people: _people
+                .map(
+                  (person) => CompanyAdminPerson(
+                    name: person.name.text.trim(),
+                    mobile: person.mobile,
+                    roleId: person.roleId!,
+                    tasks: person.permissions,
+                  ),
+                )
+                .toList(),
+          ),
+        );
+        if (!mounted) return;
+        final state = _submitCubit.state;
+        if (state.error != null) throw Exception(state.error);
+        if (state.result == null) return;
+        message = state.result!.message;
+      }
       if (!mounted) return;
-      final state = _submitCubit.state;
-      if (state.error != null) throw Exception(state.error);
-      if (state.result == null) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(state.result!.message)));
+      ).showSnackBar(SnackBar(content: Text(message)));
       final members = _people
           .map(
             (person) => CompanyTeamMember(

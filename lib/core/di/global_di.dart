@@ -7,9 +7,12 @@ import 'package:dropline/core/di/project_list_di.dart';
 import 'package:dropline/core/di/sub_company_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/features/event/data/datasources/location_draft_local_data_source.dart';
+import 'package:dropline/features/event/data/repositories/remote_event_submission_repository.dart';
 import 'package:dropline/features/event/data/services/event_submission_preview_service.dart';
 import 'package:dropline/features/event/domain/repositories/location_repository_factory.dart';
 import 'package:dropline/features/event/domain/repositories/location_selection_repository.dart';
+import 'package:dropline/features/event/domain/repositories/event_submission_repository.dart';
+import 'package:dropline/features/event/domain/usecases/save_event_usecase.dart';
 import 'package:dropline/core/di/new_project_di.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
@@ -23,6 +26,12 @@ Future<void> initGlobalDi() async {
   );
   sl.registerLazySingleton<SecureStorage>(
     () => SecureStorage(sl<FlutterSecureStorage>()),
+  );
+  sl.registerLazySingleton<EventSubmissionRepository>(
+    () => RemoteEventSubmissionRepository(sl<Dio>()),
+  );
+  sl.registerLazySingleton(
+    () => SaveEventUsecase(sl<EventSubmissionRepository>()),
   );
 
   if (!sl.isRegistered<LocationDraftLocalDataSource>()) {
