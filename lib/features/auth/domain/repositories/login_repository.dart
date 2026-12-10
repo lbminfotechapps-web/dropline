@@ -8,4 +8,9 @@ abstract class LoginRepository {
     required String fcmToken,
     required String otp,
   });
+  Future<LoginResponseModel> loginVerify({
+    required String mobileNumber,
+
+    required String otp,
+  });
 }

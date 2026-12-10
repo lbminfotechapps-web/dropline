@@ -7,9 +7,9 @@ abstract class DashboardEvent extends Equatable {
   List<Object?> get props => [];
 }
 
-class GetProjectList extends DashboardEvent {
-  const GetProjectList();
-}
+// class GetProjectList extends DashboardEvent {
+//   const GetProjectList();
+// }
 
 class PunchInEvent extends DashboardEvent {
   final String loginUserId;

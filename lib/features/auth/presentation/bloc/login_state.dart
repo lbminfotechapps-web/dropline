@@ -1,7 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:dropline/features/auth/data/model/login_response_model.dart';
 
-enum LoginStatus { initial, loading, success, failure }
+enum LoginStatus { initial, loading, otpSent, success, failure }
 
 class LoginState extends Equatable {
   final LoginStatus status;

@@ -188,7 +188,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'New site');
     await tester.tap(find.text('Add'));
+    await tester.pump();
+    expect(selected, isNull);
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     final request = submissions.requests.single;
     expect(request.userId, '1');
     expect(request.projectType, 'Personal');
@@ -204,5 +207,6 @@ void main() {
     expect(find.text('Office'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

@@ -1,5 +1,4 @@
 import 'package:dropline/features/certificate/data/certificate_model.dart';
-
 abstract class CertificateRepository {
   Future<void> storeCertificateData(Map<String, dynamic> jsonData);
 

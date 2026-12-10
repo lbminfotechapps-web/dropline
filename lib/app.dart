@@ -108,7 +108,7 @@ class _MyAppState extends State<MyApp> {
         providers: [
           BlocProvider<DashboardBloc>(
             create: (_) => sl<DashboardBloc>()
-              ..add(const GetProjectList()),
+         
           ),
           BlocProvider<Areabloc>(
             create: (_) => sl<Areabloc>(),

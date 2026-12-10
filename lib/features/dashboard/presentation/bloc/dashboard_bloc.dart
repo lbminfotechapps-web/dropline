@@ -11,58 +11,58 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
   final DashboardUsecase dashboardUsecase;
 
   DashboardBloc(this.dashboardUsecase) : super(const DashboardState()) {
-    on<GetProjectList>(_onGetProjectList);
+    // on<GetProjectList>(_onGetProjectList);
     on<PunchInEvent>(_onPunchIn);
   }
 
-  Future<void> _onGetProjectList(
-    GetProjectList event,
-    Emitter<DashboardState> emit,
-  ) async {
-    // STEP 1: Loading
-    emit(
-      state.copyWith(
-        dashboardStatus: DashboardStatus.loading,
-        errorMessage: '',
-      ),
-    );
+  // Future<void> _onGetProjectList(
+  //   GetProjectList event,
+  //   Emitter<DashboardState> emit,
+  // ) async {
+  //   // STEP 1: Loading
+  //   emit(
+  //     state.copyWith(
+  //       dashboardStatus: DashboardStatus.loading,
+  //       errorMessage: '',
+  //     ),
+  //   );
 
-    try {
-      final response = await dashboardUsecase.getProjects();
+  //   try {
+  //     final response = await dashboardUsecase.getProjects();
 
-      if (response.status) {
-        emit(
-          state.copyWith(
-            dashboardStatus: DashboardStatus.success,
-            projectList: response.result,
-            errorMessage: '',
-          ),
-        );
+  //     if (response.status) {
+  //       emit(
+  //         state.copyWith(
+  //           dashboardStatus: DashboardStatus.success,
+  //           projectList: response.result,
+  //           errorMessage: '',
+  //         ),
+  //       );
 
-        debugPrint('Projects loaded: ${response.result.length}');
-      } else {
-        emit(
-          state.copyWith(
-            dashboardStatus: DashboardStatus.failure,
-            projectList: [],
-            errorMessage: response.message.isNotEmpty
-                ? response.message
-                : 'Failed to load projects',
-          ),
-        );
-      }
-    } catch (e) {
-      debugPrint('Dashboard BLoC Error: $e');
+  //       debugPrint('Projects loaded: ${response.result.length}');
+  //     } else {
+  //       emit(
+  //         state.copyWith(
+  //           dashboardStatus: DashboardStatus.failure,
+  //           projectList: [],
+  //           errorMessage: response.message.isNotEmpty
+  //               ? response.message
+  //               : 'Failed to load projects',
+  //         ),
+  //       );
+  //     }
+  //   } catch (e) {
+  //     debugPrint('Dashboard BLoC Error: $e');
 
-      emit(
-        state.copyWith(
-          dashboardStatus: DashboardStatus.failure,
-          projectList: [],
-          errorMessage: e.toString().replaceFirst('Exception: ', ''),
-        ),
-      );
-    }
-  }
+  //     emit(
+  //       state.copyWith(
+  //         dashboardStatus: DashboardStatus.failure,
+  //         projectList: [],
+  //         errorMessage: e.toString().replaceFirst('Exception: ', ''),
+  //       ),
+  //     );
+  //   }
+  // }
 
   Future<void> _onPunchIn(
     PunchInEvent event,

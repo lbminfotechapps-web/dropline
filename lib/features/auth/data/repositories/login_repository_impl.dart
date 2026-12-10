@@ -26,6 +26,26 @@ class LoginRepositoryImpl implements LoginRepository {
       fcmToken: fcmToken,
       otp: otp,
     );
+    // if (response.status) {
+    //   await secureStorage.saveLoginResponse(response);
+    // }
+    return response;
+  }
+
+  @override
+  Future<LoginResponseModel> loginVerify({
+    required String mobileNumber,
+    required String otp,
+  }) async {
+    final response = await remoteDataSource.loginVerify(
+      mobileNumber: mobileNumber,
+
+      otp: otp,
+    );
+    if (response.status &&
+        (response.result.isEmpty || response.result.first.userId.trim().isEmpty)) {
+      throw Exception('Verification did not return a valid user.');
+    }
     if (response.status) {
       await secureStorage.saveLoginResponse(response);
     }

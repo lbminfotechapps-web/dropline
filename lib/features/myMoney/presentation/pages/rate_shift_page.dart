@@ -1,10 +1,22 @@
+import 'dart:convert';
+
 import 'package:dropline/features/myMoney/presentation/pages/rate_shift_storage.dart';
+import 'package:dropline/features/myMoney/presentation/bloc/myworkbloc.dart';
+import 'package:dropline/features/myMoney/presentation/bloc/myworkevent.dart';
+import 'package:dropline/features/myMoney/presentation/bloc/myworkstate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/app_text_styles.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
+import 'package:dropline/core/di/global_di.dart';
+import 'package:dropline/core/secure_storage/secure_storage.dart';
+import 'package:dropline/features/me/presentation/bloc/project_bloc.dart';
+import 'package:dropline/features/me/presentation/bloc/project_event.dart';
+import 'package:dropline/features/me/presentation/bloc/project_state.dart';
+import 'package:dropline/features/me/domain/entities/project_entity.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 class RateShiftPage extends StatefulWidget {
   const RateShiftPage({super.key});
@@ -27,21 +39,45 @@ class _RateShiftPageState extends State<RateShiftPage> {
     text: '0',
   );
 
-  final List<String> _projects = [
-    'Home renovation',
-    'Office renovation',
-    'Building project',
-  ];
-
-  String _selectedProject = 'Home renovation';
+  late final ProjectBloc _projectBloc;
+  late final Myworkbloc _myWorkBloc;
+  bool _saving = false;
+  String? _selectedProjectId;
+  String? _projectLoadError;
   String _rateType = 'Day';
 
-  final List<ShiftData> _shifts = [ShiftData()];
+  final List<ShiftData> _shifts = [ShiftData(initialDays: {0, 1, 2, 3, 4})];
 
   final List<String> _weekDays = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+  final List<String> _fullWeekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+  @override
+  void initState() {
+    super.initState();
+    _projectBloc = sl<ProjectBloc>();
+    _myWorkBloc = sl<Myworkbloc>();
+    _loadProjects();
+  }
+
+  Future<void> _loadProjects() async {
+    setState(() => _projectLoadError = null);
+    try {
+      final userId = (await sl<SecureStorage>().getUserId()).trim();
+      if (!mounted) return;
+      if (userId.isEmpty) {
+        setState(() => _projectLoadError = 'Sign in to load projects.');
+        return;
+      }
+      _projectBloc.add(FetchProjectsEvent(userId));
+    } catch (_) {
+      if (mounted) setState(() => _projectLoadError = 'Could not load projects.');
+    }
+  }
 
   @override
   void dispose() {
+    _projectBloc.close();
+    _myWorkBloc.close();
     _rateController.dispose();
 
     for (final shift in _shifts) {
@@ -131,7 +167,19 @@ class _RateShiftPageState extends State<RateShiftPage> {
   // ==========================================
 
   Widget _buildProjectDropdown() {
-    return Container(
+    return BlocBuilder<ProjectBloc, ProjectState>(
+      bloc: _projectBloc,
+      builder: (context, state) {
+        final projects = {
+          if (state is ProjectLoaded)
+            for (final project in state.projects)
+              if (project.projectId.trim().isNotEmpty) project.projectId: project,
+        };
+        final error = _projectLoadError ?? (state is ProjectError ? state.message : null);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+    Container(
       height: 54,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
@@ -141,27 +189,40 @@ class _RateShiftPageState extends State<RateShiftPage> {
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
-          value: _selectedProject,
+          value: projects.containsKey(_selectedProjectId) ? _selectedProjectId : null,
+          hint: Text(error != null
+              ? 'Unable to load projects'
+              : state is ProjectInitial || state is ProjectLoading
+              ? 'Loading projects...'
+              : projects.isEmpty ? 'No projects available' : 'Select project'),
           isExpanded: true,
           dropdownColor: inputColor,
           borderRadius: BorderRadius.circular(12),
           icon: Icon(Icons.keyboard_arrow_down_rounded, color: mutedColor),
           style: AppTextStyles.bodyMedium.copyWith(color: textColor),
-          items: _projects.map((project) {
+          items: projects.values.map((project) {
             return DropdownMenuItem<String>(
-              value: project,
-              child: Text(project),
+              value: project.projectId,
+              child: Text(project.projectName, overflow: TextOverflow.ellipsis),
             );
           }).toList(),
-          onChanged: (value) {
+          onChanged: projects.isEmpty ? null : (value) {
             if (value != null) {
               setState(() {
-                _selectedProject = value;
+                _selectedProjectId = value;
               });
             }
           },
         ),
       ),
+    ),
+    if (error != null) ...[
+      Text(error, style: TextStyle(color: mutedColor)),
+      TextButton(onPressed: _loadProjects, child: const Text('Retry')),
+    ],
+          ],
+        );
+      },
     );
   }
 
@@ -462,12 +523,20 @@ class _RateShiftPageState extends State<RateShiftPage> {
     return Row(
       children: List.generate(_weekDays.length, (index) {
         final bool selected = shift.selectedDays.contains(index);
+        final bool disabled = _shifts.any(
+          (other) => !identical(other, shift) && other.selectedDays.contains(index),
+        );
 
         return Expanded(
           child: Padding(
             padding: EdgeInsets.only(right: index == 6 ? 0 : 5),
-            child: GestureDetector(
-              onTap: () {
+            child: Semantics(
+              button: true,
+              enabled: !disabled,
+              selected: selected,
+              label: _fullWeekDays[index],
+              child: GestureDetector(
+              onTap: disabled ? null : () {
                 setState(() {
                   if (selected) {
                     shift.selectedDays.remove(index);
@@ -476,7 +545,10 @@ class _RateShiftPageState extends State<RateShiftPage> {
                   }
                 });
               },
-              child: AnimatedContainer(
+              child: AnimatedOpacity(
+                opacity: disabled ? 0.35 : 1,
+                duration: const Duration(milliseconds: 150),
+                child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 height: 43,
                 alignment: Alignment.center,
@@ -494,7 +566,9 @@ class _RateShiftPageState extends State<RateShiftPage> {
                     color: selected ? selectedTextColor : mutedColor,
                   ),
                 ),
+                ),
               ),
+            ),
             ),
           ),
         );
@@ -512,9 +586,15 @@ class _RateShiftPageState extends State<RateShiftPage> {
     var minute = initialTime.minute;
     final hourController = FixedExtentScrollController(initialItem: hour);
     final minuteController = FixedExtentScrollController(initialItem: minute);
+    final dialogInputColor = inputColor;
+    final dialogTextColor = textColor;
+    final dialogCardColor = cardColor;
+    final dialogMutedColor = mutedColor;
+    final dialogPrimaryColor = primaryColor;
+    final navigator = Navigator.of(context, rootNavigator: true);
     TimeOfDay? picked;
     try {
-      picked = await showDialog<TimeOfDay>(
+      final route = DialogRoute<TimeOfDay>(
         context: context,
         builder: (dialogContext) {
           Widget wheel(
@@ -526,7 +606,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
               height: 112,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: inputColor,
+                color: dialogInputColor,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: ListWheelScrollView.useDelegate(
@@ -545,7 +625,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
                       child: Text(
                         value.toString().padLeft(2, '0'),
                         style: AppTextStyles.headingSmall.copyWith(
-                          color: textColor,
+                          color: dialogTextColor,
                         ),
                       ),
                     ),
@@ -555,10 +635,10 @@ class _RateShiftPageState extends State<RateShiftPage> {
             ),
           );
           return AlertDialog(
-            backgroundColor: cardColor,
+            backgroundColor: dialogCardColor,
             title: Text(
               'Select Time',
-              style: AppTextStyles.titleSmall.copyWith(color: textColor),
+              style: AppTextStyles.titleSmall.copyWith(color: dialogTextColor),
             ),
             content: SizedBox(
               width: 264,
@@ -573,7 +653,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
                         child: Text(
                           ':',
                           style: AppTextStyles.headingMedium.copyWith(
-                            color: textColor,
+                            color: dialogTextColor,
                           ),
                         ),
                       ),
@@ -588,7 +668,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
                           child: Text(
                             'Hour',
                             style: AppTextStyles.labelSmall.copyWith(
-                              color: mutedColor,
+                              color: dialogMutedColor,
                             ),
                           ),
                         ),
@@ -599,7 +679,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
                           child: Text(
                             'Minute',
                             style: AppTextStyles.labelSmall.copyWith(
-                              color: mutedColor,
+                              color: dialogMutedColor,
                             ),
                           ),
                         ),
@@ -615,7 +695,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
                 child: Text(
                   'Cancel',
                   style: AppTextStyles.labelMedium.copyWith(
-                    color: primaryColor,
+                    color: dialogPrimaryColor,
                   ),
                 ),
               ),
@@ -627,7 +707,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
                 child: Text(
                   'OK',
                   style: AppTextStyles.labelMedium.copyWith(
-                    color: primaryColor,
+                    color: dialogPrimaryColor,
                   ),
                 ),
               ),
@@ -635,6 +715,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
           );
         },
       );
+      picked = await navigator.push(route);
+      await route.completed;
     } finally {
       hourController.dispose();
       minuteController.dispose();
@@ -658,6 +740,13 @@ class _RateShiftPageState extends State<RateShiftPage> {
     final minute = time.minute.toString().padLeft(2, '0');
 
     return '$hour:$minute';
+  }
+
+  String _formatApiTime(TimeOfDay time) {
+    final hour = (time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod)
+        .toString().padLeft(2, '0');
+    final minute = time.minute.toString().padLeft(2, '0');
+    return '$hour:$minute ${time.period == DayPeriod.am ? 'AM' : 'PM'}';
   }
 
   // ==========================================
@@ -715,7 +804,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
       child: SizedBox(
         height: 54,
         child: ElevatedButton(
-          onPressed: _saveRateAndShift,
+          onPressed: _saving ? null : _saveRateAndShift,
           style: ElevatedButton.styleFrom(
             backgroundColor: primaryColor,
             foregroundColor: selectedTextColor,
@@ -740,7 +829,20 @@ class _RateShiftPageState extends State<RateShiftPage> {
   // ==========================================
 
   Future<void> _saveRateAndShift() async {
+    if (_saving) return;
     FocusScope.of(context).unfocus();
+
+    final state = _projectBloc.state;
+    final Iterable<ProjectEntity> matches = state is ProjectLoaded
+        ? state.projects.where((project) => project.projectId == _selectedProjectId)
+        : const <ProjectEntity>[];
+    if (matches.isEmpty) {
+      _showMessage('Please select a project');
+      return;
+    }
+    final selectedProject = matches.first.projectName;
+    final selectedProjectId = matches.first.projectId;
+    final rateType = _rateType;
 
     final rate = double.tryParse(_rateController.text.trim());
 
@@ -781,16 +883,21 @@ class _RateShiftPageState extends State<RateShiftPage> {
       }
     }
 
-    final existing = await RateShiftStorage.getProjectRateShift(
-      _selectedProject,
-    );
+    final apiShifts = _shifts.map((shift) {
+      final days = shift.selectedDays.toList()..sort();
+      return {
+        'start_time': _formatApiTime(shift.startTime),
+        'end_time': _formatApiTime(shift.finishTime),
+        'break_time': (int.tryParse(shift.breakController.text) ?? 0).toString(),
+        'unpaid_break_time': (int.tryParse(shift.unpaidBreakController.text) ?? 0).toString(),
+        'days': days.map((day) => _fullWeekDays[day]).join(','),
+      };
+    }).toList();
 
     final Map<String, dynamic> payload = {
-      'project': _selectedProject,
+      'project': selectedProject,
       'rate': rate,
-      'rateType': _rateType,
-      'effectiveFrom':
-          existing?['effectiveFrom'] ?? DateTime.now().toIso8601String(),
+      'rateType': rateType,
       'updatedAt': DateTime.now().toIso8601String(),
 
       'shifts': _shifts.map((shift) {
@@ -809,40 +916,74 @@ class _RateShiftPageState extends State<RateShiftPage> {
       }).toList(),
     };
 
+    setState(() => _saving = true);
     try {
-      await RateShiftStorage.saveRateShift(payload);
+      final userId = (await sl<SecureStorage>().getUserId()).trim();
+      if (!mounted) return;
+      if (userId.isEmpty) {
+        _showMessage('Sign in to save rate and shift');
+        return;
+      }
+      final result = _myWorkBloc.stream.firstWhere(
+        (state) => state.status == Myworkstatus.success || state.status == Myworkstatus.failure,
+      );
+      _myWorkBloc.add(StoreMyWorkEvent(jsonData: {
+        'login_user_id': userId,
+        'project_id': selectedProjectId,
+        'shift_arr': jsonEncode(apiShifts),
+        'rate': rate.toString(),
+        'day_type': rateType,
+      }));
+      final response = await result;
+      if (!mounted) return;
+      if (response.status == Myworkstatus.failure) {
+        _showMessage(response.errorMessage ?? 'Unable to save rate and shift');
+        return;
+      }
 
-      debugPrint('========= RATE & SHIFT =========');
-      debugPrint(payload.toString());
-      debugPrint('================================');
+      var cacheFailed = false;
+      try {
+        final existing = await RateShiftStorage.getProjectRateShift(selectedProject);
+        payload['effectiveFrom'] = existing?['effectiveFrom'] ?? DateTime.now().toIso8601String();
+        await RateShiftStorage.saveRateShift(payload);
+      } catch (_) {
+        cacheFailed = true;
+      }
 
       if (!mounted) return;
 
-      await showDialog<void>(
+      final dialogCardColor = cardColor;
+      final dialogPrimaryColor = primaryColor;
+      final dialogTextColor = textColor;
+      final dialogSelectedTextColor = selectedTextColor;
+      final navigator = Navigator.of(context, rootNavigator: true);
+      final successRoute = DialogRoute<void>(
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) {
           return AlertDialog(
-            backgroundColor: cardColor,
+            backgroundColor: dialogCardColor,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
             ),
             title: Icon(
               Icons.check_circle_rounded,
-              color: primaryColor,
+              color: dialogPrimaryColor,
               size: 60,
             ),
             content: Text(
-              'Rate and shift saved successfully.',
+              cacheFailed
+                  ? 'Rate and shift saved, but the local earnings cache could not be updated.'
+                  : 'Rate and shift saved successfully.',
               textAlign: TextAlign.center,
-              style: AppTextStyles.bodyMedium.copyWith(color: textColor),
+              style: AppTextStyles.bodyMedium.copyWith(color: dialogTextColor),
             ),
             actionsAlignment: MainAxisAlignment.center,
             actions: [
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryColor,
-                  foregroundColor: selectedTextColor,
+                  backgroundColor: dialogPrimaryColor,
+                  foregroundColor: dialogSelectedTextColor,
                 ),
                 onPressed: () {
                   Navigator.pop(dialogContext);
@@ -850,7 +991,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
                 child: Text(
                   'OK',
                   style: AppTextStyles.buttonSmall.copyWith(
-                    color: selectedTextColor,
+                    color: dialogSelectedTextColor,
                   ),
                 ),
               ),
@@ -858,6 +999,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
           );
         },
       );
+      await navigator.push(successRoute);
+      await successRoute.completed;
 
       if (!mounted) return;
 
@@ -866,6 +1009,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
       if (!mounted) return;
 
       _showMessage('Unable to save rate and shift');
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -890,6 +1035,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
 // ==========================================
 
 class ShiftData {
+  ShiftData({Set<int>? initialDays}) : selectedDays = {...?initialDays};
   TimeOfDay startTime = const TimeOfDay(hour: 9, minute: 0);
 
   TimeOfDay finishTime = const TimeOfDay(hour: 18, minute: 0);
@@ -902,8 +1048,7 @@ class ShiftData {
     text: '0',
   );
 
-  // Monday to Friday selected by default.
-  final Set<int> selectedDays = {0, 1, 2, 3, 4};
+  final Set<int> selectedDays;
 
   void dispose() {
     breakController.dispose();

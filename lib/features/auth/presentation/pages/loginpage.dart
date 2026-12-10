@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/utility/showcase_once.dart';
 import 'package:dropline/core/di/global_di.dart';
@@ -33,6 +35,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _agreed = false;
   late final LoginBloc _loginBloc;
   bool _isNavigating = false;
+  bool _otpSent = false;
+  Timer? _otpDebounce;
 
   @override
   void initState() {
@@ -200,6 +204,34 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _onIdentityChanged() {
+    _otpDebounce?.cancel();
+    for (final controller in _codeControllers) {
+      controller.clear();
+    }
+    setState(() => _otpSent = false);
+    if (_nameController.text.trim().isNotEmpty &&
+        _mobileController.text.length == 10) {
+      _otpDebounce = Timer(const Duration(milliseconds: 600), _requestOtp);
+    }
+  }
+
+  void _requestOtp() {
+    _otpDebounce?.cancel();
+    if (!mounted || _isNavigating || _otpSent) return;
+    if (_nameController.text.trim().isEmpty || _mobileController.text.length != 10) {
+      setState(() => _validationAttempted = true);
+      return;
+    }
+    setState(() => _isNavigating = true);
+    FocusScope.of(context).unfocus();
+    _loginBloc.add(SubmitLoginEvent(
+      name: _nameController.text.trim(),
+      mobileNumber: _mobileController.text.trim(),
+      mobileInfo: 'Motorola 50 Pro',
+    ));
+  }
+
   void _continueLogin() {
     if (_isNavigating) return;
     setState(() => _validationAttempted = true);
@@ -211,18 +243,15 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() => _isNavigating = true);
     FocusScope.of(context).unfocus();
-    _loginBloc.add(
-      SubmitLoginEvent(
-        name: _nameController.text.trim(),
-        mobileNumber: _mobileController.text.trim(),
-        mobileInfo: "Motorola 50 Pro",
-        otp: _codeControllers.map((controller) => controller.text).join(),
-      ),
-    );
+    _loginBloc.add(LoginVerifyEvent(
+      mobileNumber: _mobileController.text.trim(),
+      otp: _codeControllers.map((controller) => controller.text).join(),
+    ));
   }
 
   @override
   void dispose() {
+    _otpDebounce?.cancel();
     _showcaseView.unregister();
     _loginBloc.close();
     _nameController.dispose();
@@ -241,7 +270,17 @@ class _LoginScreenState extends State<LoginScreen> {
     return BlocListener<LoginBloc, LoginState>(
       bloc: _loginBloc,
       listener: (context, state) {
-        if (state.status == LoginStatus.success) {
+        if (state.status == LoginStatus.otpSent) {
+          final otp = state.response?.otp.trim() ?? '';
+          for (var i = 0; i < _codeControllers.length; i++) {
+            _codeControllers[i].text = RegExp(r'^\d{4}$').hasMatch(otp) ? otp[i] : '';
+          }
+          setState(() {
+            _otpSent = true;
+            _isNavigating = false;
+            _validationAttempted = false;
+          });
+        } else if (state.status == LoginStatus.success) {
           AppToast.success('Signed in successfully.');
           context.go(AppRouter.dashboard);
         } else if (state.status == LoginStatus.failure) {
@@ -345,9 +384,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               isMobile: true,
                             ),
 
-                            if (_mobileController.text.length == 10) ...[
+                            if (_otpSent) ...[
                               const SizedBox(height: 22),
-                              _buildLabel('4-digit PIN'),
+                              _buildLabel('4-digit OTP'),
                               const SizedBox(height: 9),
                               _buildPinFields(),
                             ],
@@ -473,22 +512,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       LengthLimitingTextInputFormatter(10),
                     ]
                   : null,
-              onChanged: isMobile
-                  ? (value) {
-                      for (final pin in _codeControllers) {
-                        pin.clear();
-                      }
-                      setState(() {});
-                      if (value.length == 10) {
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (!mounted || _mobileController.text.length != 10) {
-                            return;
-                          }
-                          _codeFocusNodes.first.requestFocus();
-                        });
-                      }
-                    }
-                  : (_) => setState(() {}),
+              onChanged: (_) => _onIdentityChanged(),
               style: TextStyle(
                 color: context.foregroundColor(AppColors.textPrimary),
                 fontSize: 14,
@@ -548,8 +572,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     : TextInputAction.next,
                 textAlign: TextAlign.center,
                 textAlignVertical: TextAlignVertical.center,
-                obscureText: true,
-                obscuringCharacter: '•',
                 inputFormatters: [
                   FilteringTextInputFormatter.digitsOnly,
                   LengthLimitingTextInputFormatter(1),
@@ -673,7 +695,7 @@ class _LoginScreenState extends State<LoginScreen> {
       height: 52,
       width: double.infinity,
       child: ElevatedButton(
-        onPressed: _isNavigating ? null : _continueLogin,
+        onPressed: _isNavigating ? null : (_otpSent ? _continueLogin : _requestOtp),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.primaryText,
@@ -695,15 +717,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   color: AppColors.primaryText,
                 ),
               )
-            : const Row(
+            : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    'Sign in',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                    _otpSent ? 'Verify & sign in' : 'Send OTP',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                   ),
-                  SizedBox(width: 10),
-                  Icon(Icons.arrow_forward_rounded, size: 21),
+                  const SizedBox(width: 10),
+                  const Icon(Icons.arrow_forward_rounded, size: 21),
                 ],
               ),
       ),

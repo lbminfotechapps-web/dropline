@@ -25,3 +25,14 @@ class SubmitLoginEvent extends LoginEvent {
   @override
   List<Object?> get props => [name, mobileNumber, mobileInfo, fcmToken, otp];
 }
+
+class LoginVerifyEvent extends LoginEvent {
+  final String mobileNumber;
+
+  final String otp;
+
+  const LoginVerifyEvent({required this.mobileNumber, this.otp = ''});
+
+  @override
+  List<Object?> get props => [mobileNumber, otp];
+}
