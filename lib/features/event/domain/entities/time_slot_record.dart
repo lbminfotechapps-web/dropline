@@ -10,6 +10,7 @@ class TimeSlotRecord {
     required this.eventChoiceId,
     this.name = '',
     this.note = '',
+    this.areaEventDetails = '',
     this.fileUrl,
   });
 
@@ -21,6 +22,7 @@ class TimeSlotRecord {
   final String eventChoiceId;
   final String name;
   final String note;
+  final String areaEventDetails;
   final Uri? fileUrl;
 }
 

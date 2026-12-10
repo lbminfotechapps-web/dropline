@@ -1,8 +1,10 @@
+import 'package:dropline/features/profile/data/models/profile_update_model.dart';
 import 'package:dropline/features/profile/data/repositories/shared_preferences_profile_cache.dart';
 import 'package:dropline/features/profile/domain/entities/profile_details.dart';
 import 'package:dropline/features/profile/domain/entities/profile_option.dart';
 import 'package:dropline/features/profile/domain/entities/profile_update.dart';
 import 'package:dropline/features/profile/domain/entities/saved_profile.dart';
+import 'package:dropline/features/profile/domain/entities/user_profile.dart';
 import 'package:dropline/features/profile/domain/repositories/profile_repository.dart';
 import 'package:dropline/features/profile/domain/usecases/update_user_profile.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +19,7 @@ SavedProfile _profile(String name) => SavedProfile(
     kinRelationship: 'Friend',
     kinPhoneNumber: '1234',
     jobTradeId: '4',
+    healthSupport: 'Request a private conversation',
   ),
   countryName: 'Australia',
   jobTradeName: 'Carpenter',
@@ -24,6 +27,10 @@ SavedProfile _profile(String name) => SavedProfile(
 );
 
 class _ProfileRepository implements ProfileRepository {
+  @override
+  Future<UserProfile> getUserProfile(String userId) =>
+      throw UnimplementedError();
+
   final submittedNames = <String>[];
   bool failUpdate = false;
 
@@ -63,6 +70,11 @@ void main() {
       expect(restored?.countryName, 'Australia');
       expect(restored?.jobTradeName, 'Carpenter');
       expect(restored?.addressCountryName, 'Canada');
+      expect(restored?.update.healthSupport, 'Request a private conversation');
+      expect(
+        ProfileUpdateModel.toFields(restored!.update)['health_support'],
+        'Request a private conversation',
+      );
       expect(await cache.read('user-2'), isNull);
     },
   );

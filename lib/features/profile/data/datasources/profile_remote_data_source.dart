@@ -19,6 +19,22 @@ class ProfileRemoteDataSource {
     return _options(await _post(ApiClient.getJobTrade, const {}));
   }
 
+  Future<Map<String, dynamic>> getUserProfile(String userId) async {
+    final body = await _post(ApiClient.getUserProfile, {
+      'login_user_id': userId,
+    });
+    final result = body['result'];
+    if (result is! List) {
+      throw const FormatException('Invalid user profile response.');
+    }
+    for (final row in result) {
+      if (row is Map && row['fld_user_id']?.toString().trim() == userId) {
+        return Map<String, dynamic>.from(row);
+      }
+    }
+    throw StateError('No profile was found for this account.');
+  }
+
   Future<String> updateProfile(Map<String, String> fields) async {
     final body = await _post(ApiClient.updateUserProfile, fields);
     final result = body['result'];

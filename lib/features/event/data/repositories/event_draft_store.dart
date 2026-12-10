@@ -16,6 +16,7 @@ class EventDraftRecord {
     this.scope,
     this.projectId,
     this.remoteUrl,
+    this.areaEventDetails = '',
   });
   final String projectName;
   final DateTime date;
@@ -24,6 +25,7 @@ class EventDraftRecord {
   final String? scope;
   final String? projectId;
   final Uri? remoteUrl;
+  final String areaEventDetails;
 
   bool get isRemote => projectId != null;
 

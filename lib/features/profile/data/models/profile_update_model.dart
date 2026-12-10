@@ -22,6 +22,8 @@ class ProfileUpdateModel {
       'kin_relationship': update.kinRelationship,
       'kin_phone_number': update.kinPhoneNumber,
       'job_trade_id': update.jobTradeId,
+      if (update.healthSupport.isNotEmpty)
+        'health_support': update.healthSupport,
     };
   }
 
@@ -48,6 +50,7 @@ class ProfileUpdateModel {
       kinRelationship: value('kin_relationship'),
       kinPhoneNumber: value('kin_phone_number'),
       jobTradeId: value('job_trade_id'),
+      healthSupport: value('health_support'),
     );
   }
 }

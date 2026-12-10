@@ -9,6 +9,7 @@ class ProfileUpdate {
     required this.kinRelationship,
     required this.kinPhoneNumber,
     required this.jobTradeId,
+    this.healthSupport = '',
   });
 
   final String userId;
@@ -18,4 +19,5 @@ class ProfileUpdate {
   final String kinRelationship;
   final String kinPhoneNumber;
   final String jobTradeId;
+  final String healthSupport;
 }

@@ -224,6 +224,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
             date: record.date,
             projectId: record.projectId,
             remoteUrl: record.fileUrl,
+            areaEventDetails: record.areaEventDetails,
             item: EventDraftItem(
               id: record.id,
               type: switch (record.type) {
@@ -1160,35 +1161,35 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
 
                   Container(
                     width: double.infinity,
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.35,
+                    ),
                     color: _background,
-                    padding: EdgeInsets.symmetric(horizontal: 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _verticalDetail(
-                          'Project Name',
-                          _recordProjectName(record),
-                        ),
-                        if (!record.isRemote) ...[
-                          SizedBox(height: 10),
-                          _verticalDetail('Area', record.item.area),
-                          SizedBox(height: 10),
-                          _verticalDetail('Event', record.item.event),
-                        ] else ...[
-                          if (record.item.category.isNotEmpty) ...[
-                            SizedBox(height: 10),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _verticalDetail(
+                            'Project Name',
+                            _recordProjectName(record),
+                          ),
+                          if (!record.isRemote) ...[
+                            const SizedBox(height: 10),
+                            _verticalDetail('Area', record.item.area),
+                            const SizedBox(height: 10),
+                            _verticalDetail('Event', record.item.event),
+                          ] else if (record.areaEventDetails.isNotEmpty) ...[
+                            const SizedBox(height: 10),
                             _verticalDetail(
-                              'Category ID',
-                              record.item.category,
+                              'Area / Event',
+                              record.areaEventDetails,
+                              maxLines: null,
                             ),
                           ],
-                          if (record.item.event.isNotEmpty) ...[
-                            SizedBox(height: 10),
-                            _verticalDetail('Event type ID', record.item.event),
-                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ],
@@ -1218,7 +1219,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     );
   }
 
-  Widget _verticalDetail(String label, String value) {
+  Widget _verticalDetail(String label, String value, {int? maxLines = 2}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1236,8 +1237,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
         Expanded(
           child: Text(
             value.trim().isEmpty ? 'N/A' : value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            maxLines: maxLines,
+            overflow: maxLines == null ? null : TextOverflow.ellipsis,
             style: TextStyle(
               color: context.foregroundColor(Colors.white),
               fontSize: 11,
