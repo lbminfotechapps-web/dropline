@@ -58,12 +58,17 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
     setState(() => _isOpening = true);
 
     try {
-      final selectedProject = await showModalBottomSheet<ProjectEntity>(
-        context: context,
+      final navigator = Navigator.of(context);
+      final route = ModalBottomSheetRoute<ProjectEntity>(
         isScrollControlled: true,
         useSafeArea: true,
+        capturedThemes: InheritedTheme.capture(
+          from: context,
+          to: navigator.context,
+        ),
         backgroundColor: context.surfaceColor(AppColors.sheetBackground),
-        barrierColor: AppColors.black.withValues(alpha: 0.65),
+        modalBarrierColor: AppColors.black.withValues(alpha: 0.65),
+        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -74,6 +79,8 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
           );
         },
       );
+      final selectedProject = await navigator.push(route);
+      await route.completed;
 
       if (!mounted) return;
 
@@ -277,6 +284,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
       _isSubmitting = true;
       _submissionError = null;
     });
+    var sheetClosing = false;
     try {
       final userId = await sl<SecureStorage>().getUserId();
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
@@ -308,13 +316,14 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
         return;
       }
 
+      sheetClosing = true;
       _selectSubmittedProject(response.result.first);
     } catch (_) {
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         _showSubmissionError('Could not create project. Please try again.');
       }
     } finally {
-      if (mounted) setState(() => _isSubmitting = false);
+      if (mounted && !sheetClosing) setState(() => _isSubmitting = false);
     }
   }
 

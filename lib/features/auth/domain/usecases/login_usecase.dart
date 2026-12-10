@@ -22,4 +22,12 @@ class LoginUseCase {
       otp: otp,
     );
   }
+
+  Future<LoginResponseModel> loginVerify({
+    required String mobileNumber,
+
+    required String otp,
+  }) {
+    return repository.loginVerify(mobileNumber: mobileNumber, otp: otp);
+  }
 }

@@ -1,4 +1,4 @@
-import 'package:dropline/core/secure_storage/secure_storage.dart';
+﻿import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/features/auth/data/datasource/login_remote_data_source.dart';
 import 'package:dropline/features/auth/data/model/login_response_model.dart';
 import 'package:dropline/features/auth/data/repositories/login_repository_impl.dart';
@@ -10,30 +10,22 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakeRemote implements LoginRemoteDataSource {
-  final bool accepted;
-  FakeRemote(this.accepted);
+  String? verifiedOtp;
 
   @override
-  Future<LoginResponseModel> login({
-    required String name,
-    required String mobileNumber,
-    required String mobileInfo,
-    required String fcmToken,
-    required String otp,
-  }) async => LoginResponseModel(
-    status: accepted,
-    message: accepted ? 'Welcome' : 'Invalid login',
-    result: [],
-    otp: otp,
-  );
-}
-
-class FailingStorage extends SecureStorage {
-  FailingStorage() : super.withStorage(const FlutterSecureStorage());
+  Future<LoginResponseModel> login({required String name, required String mobileNumber, required String mobileInfo, required String fcmToken, required String otp}) async =>
+      const LoginResponseModel(status: true, message: 'OTP sent', result: [], otp: '4919');
 
   @override
-  Future<void> saveLoginResponse(LoginResponseModel response) async {
-    throw Exception('Storage unavailable');
+  Future<LoginResponseModel> loginVerify({required String mobileNumber, required String otp}) async {
+    verifiedOtp = otp;
+    return LoginResponseModel(
+      status: otp == '4919', message: '', otp: '',
+      result: otp == '4919' ? [const LoginUserModel(
+        userId: '3', name: 'Test', email: '', mobileNo: '0712345678',
+        status: '', address: '', mobileInfo: '', fcmId: '', menuId: '',
+      )] : [],
+    );
   }
 }
 
@@ -41,41 +33,31 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-  for (final accepted in [true, false]) {
-    test(
-      'Login accepted=$accepted persists only successful response',
-      () async {
-        final storage = SecureStorage.withStorage(const FlutterSecureStorage());
-        final bloc = LoginBloc(
-          LoginUseCase(LoginRepositoryImpl(FakeRemote(accepted), storage)),
-        );
-        addTearDown(bloc.close);
-        final completed = bloc.stream.firstWhere(
-          (state) => state.status != LoginStatus.loading,
-        );
-        bloc.add(
-          const SubmitLoginEvent(name: 'Test', mobileNumber: '0712345678'),
-        );
-        final state = await completed;
-        expect(
-          state.status,
-          accepted ? LoginStatus.success : LoginStatus.failure,
-        );
-        final saved = await storage.readLoginResponse();
-        expect(saved?.toJson(), accepted ? state.response!.toJson() : null);
-      },
-    );
-  }
-
-  test('Storage failure prevents login success', () async {
-    final bloc = LoginBloc(
-      LoginUseCase(LoginRepositoryImpl(FakeRemote(true), FailingStorage())),
-    );
+  test('OTP request does not sign in; verification saves the session', () async {
+    final remote = FakeRemote();
+    final storage = SecureStorage.withStorage(const FlutterSecureStorage());
+    final bloc = LoginBloc(LoginUseCase(LoginRepositoryImpl(remote, storage)));
     addTearDown(bloc.close);
-    final completed = bloc.stream.firstWhere(
-      (state) => state.status == LoginStatus.failure,
-    );
+
+    final sent = bloc.stream.firstWhere((state) => state.status == LoginStatus.otpSent);
     bloc.add(const SubmitLoginEvent(name: 'Test', mobileNumber: '0712345678'));
-    expect((await completed).message, 'Storage unavailable');
+    expect((await sent).response!.otp, '4919');
+    expect(await storage.readLoginResponse(), isNull);
+
+    final verified = bloc.stream.firstWhere((state) => state.status == LoginStatus.success);
+    bloc.add(const LoginVerifyEvent(mobileNumber: '0712345678', otp: '4919'));
+    await verified;
+    expect(remote.verifiedOtp, '4919');
+    expect(await storage.getUserId(), '3');
+  });
+
+  test('incorrect OTP does not save a session', () async {
+    final storage = SecureStorage.withStorage(const FlutterSecureStorage());
+    final bloc = LoginBloc(LoginUseCase(LoginRepositoryImpl(FakeRemote(), storage)));
+    addTearDown(bloc.close);
+    final failed = bloc.stream.firstWhere((state) => state.status == LoginStatus.failure);
+    bloc.add(const LoginVerifyEvent(mobileNumber: '0712345678', otp: '0000'));
+    await failed;
+    expect(await storage.readLoginResponse(), isNull);
   });
 }

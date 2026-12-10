@@ -3,16 +3,42 @@ import 'package:dropline/features/auth/presentation/pages/loginpage.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dropline/features/auth/data/model/login_response_model.dart';
+import 'package:dropline/features/auth/domain/repositories/login_repository.dart';
+import 'package:dropline/features/auth/domain/usecases/login_usecase.dart';
+import 'package:dropline/features/auth/presentation/bloc/login_bloc.dart';
+
+class _LoginRepository implements LoginRepository {
+  @override
+  Future<LoginResponseModel> login({required String name, required String mobileNumber, required String mobileInfo, required String fcmToken, required String otp}) async =>
+      const LoginResponseModel(status: true, message: 'OTP sent', result: [], otp: '4919');
+
+  @override
+  Future<LoginResponseModel> loginVerify({required String mobileNumber, required String otp}) async =>
+      const LoginResponseModel(status: false, message: 'Invalid OTP', result: [], otp: '');
+}
 
 void main() {
-  setUp(() async => initGlobalDi());
+  setUp(() async {
+    await initGlobalDi();
+    sl.unregister<LoginBloc>();
+    sl.registerFactory<LoginBloc>(() => LoginBloc(LoginUseCase(_LoginRepository())));
+  });
   tearDown(() async => sl.reset());
   testWidgets('Deleting OTP digits moves focus to the previous box', (
     tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+    await tester.enterText(find.byType(TextField).first, 'Test');
     await tester.enterText(find.byType(TextField).at(1), '0712345678');
+    await tester.pump(const Duration(milliseconds: 700));
     await tester.pumpAndSettle();
+
+    expect(
+      List.generate(4, (i) => tester.widget<TextField>(find.byType(TextField).at(i + 2)).controller!.text).join(),
+      '4919',
+    );
+    expect(find.text('Verify & sign in'), findsOneWidget);
 
     for (var i = 0; i < 4; i++) {
       await tester.enterText(find.byType(TextField).at(i + 2), '${i + 1}');
@@ -21,6 +47,10 @@ void main() {
 
     for (var i = 3; i >= 0; i--) {
       final field = tester.widget<TextField>(find.byType(TextField).at(i + 2));
+      if (i == 3) {
+        await tester.tap(find.byType(TextField).at(i + 2));
+        await tester.pump();
+      }
       expect(field.focusNode!.hasFocus, isTrue);
       // Send an edit through the active keyboard connection without tapping
       // another box, as a software keyboard does when deleting a digit.
@@ -52,6 +82,7 @@ void main() {
           home: const LoginScreen(),
         ),
       );
+      await tester.enterText(find.byType(TextField).first, 'Test');
       final link = find.text('Terms & Conditions');
       await tester.ensureVisible(link);
       await tester.tap(link);
@@ -92,11 +123,13 @@ void main() {
       expect(tester.getSize(title).height, titleHeight);
       expect(tester.takeException(), isNull);
       expect(find.byType(TextField), findsNWidgets(2));
+      await tester.enterText(find.byType(TextField).first, 'Test');
       final mobile = find.byType(TextField).at(1);
       await tester.enterText(mobile, '071234567');
       await tester.pump();
       expect(find.byType(TextField), findsNWidgets(2));
       await tester.enterText(mobile, '0712345678');
+      await tester.pump(const Duration(milliseconds: 700));
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsNWidgets(6));
       final scrollable = find.byType(Scrollable).first;
@@ -111,7 +144,7 @@ void main() {
       final position = tester.state<ScrollableState>(scrollable).position;
       position.jumpTo(position.maxScrollExtent);
       await tester.pumpAndSettle();
-      final action = find.text('SLIDE TO SIGN IN');
+      final action = find.text('Verify & sign in');
       expect(action.hitTestable(), findsOneWidget);
       expect(tester.getBottomRight(action).dy, lessThan(size.height - 300));
       expect(tester.takeException(), isNull);

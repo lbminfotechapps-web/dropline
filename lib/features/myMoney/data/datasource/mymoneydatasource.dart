@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
 import 'package:dropline/core/api_constant/dio_client.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:dropline/features/myMoney/data/model/shift_details_model.dart';
+import 'package:flutter/foundation.dart';
 
 class Mymoneydatasource {
   final DioClient dioClient;
@@ -13,25 +14,16 @@ class Mymoneydatasource {
   Future<void> storeShiftData(Map<String, dynamic> formData) async {
     try {
       final requestData = FormData.fromMap(formData);
-      assert(() {
+      if (kDebugMode) {
+        debugPrint('POST ${ApiClient.submitProjectShift}');
         for (final field in requestData.fields) {
-          debugPrint('Shift form ${field.key}: ${field.value}');
+          debugPrint('${field.key}: ${field.value}');
         }
-        for (final file in requestData.files) {
-          debugPrint(
-            'Shift form ${file.key}: filename=${file.value.filename}, '
-            'size=${file.value.length}, contentType=${file.value.contentType}',
-          );
-        }
-        return true;
-      }());
+      }
       final response = await dioClient.client.post(
         ApiClient.submitProjectShift,
         data: requestData,
       );
-
-      print('Shift add API URL: ${response.requestOptions.uri}');
-      print('Shift response: ${response.data}');
 
       final dynamic data = response.data;
       final dynamic decoded = data is String ? jsonDecode(data) : data;
@@ -48,10 +40,6 @@ class Mymoneydatasource {
         );
       }
     } on DioException catch (e) {
-      print('Shift API error: ${e.message}');
-      print('Response: ${e.response?.data}');
-      print('HTTP status: ${e.response?.statusCode}');
-
       final responseData = e.response?.data;
 
       final errorMessage = responseData is Map
@@ -62,38 +50,51 @@ class Mymoneydatasource {
     }
   }
 
-  // Future<List<CertificateModel>> getCertificateList(
-  //   String userId,
-  //   String type,
-  // ) async {
-  //   final response = await dioClient.client.post(
-  //     ApiClient.getCertificate,
-  //     data: FormData.fromMap({'login_user_id': userId, 'type': type}),
-  //   );
+  Future<ShiftDetailsResponseModel> getShiftDetails(
+    String userId,
+    String projectId,
+    String type,
+    String fromDate,
+    String toDate,
+  ) async {
+    final response = await dioClient.client.post(
+      ApiClient.getProjectShift,
+      data: FormData.fromMap({
+        'login_user_id': userId,
+        'project_id': projectId,
+        'type': type,
+        'from_date': fromDate,
+        'to_date': toDate,
+      }),
+    );
 
-  //   debugPrint('Certificate STATUS CODE: ${response.statusCode}');
-  //   debugPrint('Certificate RESPONSE: ${response.data}');
-  //   debugPrint('UserId: $userId');
-  //   debugPrint('type: $type');
-  //   print('Certificate get API URL: ${response.requestOptions.uri}');
-  //   final data = response.data is String
-  //       ? jsonDecode(response.data)
-  //       : response.data;
+    debugPrint('Shift GET URL: ${response.requestOptions.uri}');
+    debugPrint('Shift STATUS CODE: ${response.statusCode}');
+    debugPrint('Shift RESPONSE: ${response.data}');
+    debugPrint('User ID: $userId');
+    debugPrint('Project ID: $projectId');
+    debugPrint('type: $type');
+    debugPrint('from_date: $fromDate');
+    debugPrint('to_date: $toDate');
 
-  //   if (data is Map && data['status'] == false) {
-  //     throw Exception(
-  //       data['message']?.toString() ?? 'Failed to load certificates',
-  //     );
-  //   }
-  //   final result = data is Map ? data['result'] : data;
-  //   if (result is! List) {
-  //     throw const FormatException('Invalid certificate list response');
-  //   }
-  //   return result
-  //       .map(
-  //         (item) =>
-  //             CertificateModel.fromJson(Map<String, dynamic>.from(item as Map)),
-  //       )
-  //       .toList();
-  // }
+    final dynamic data = response.data is String
+        ? jsonDecode(response.data as String)
+        : response.data;
+
+    if (data is! Map) {
+      throw const FormatException('Invalid shift details response');
+    }
+
+    final json = Map<String, dynamic>.from(data);
+
+    if (json['status'] == false) {
+      final message = json['message']?.toString().trim() ?? '';
+
+      throw Exception(
+        message.isEmpty ? 'Failed to load shift details' : message,
+      );
+    }
+
+    return ShiftDetailsResponseModel.fromJson(json);
+  }
 }

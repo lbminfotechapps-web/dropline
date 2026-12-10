@@ -25,11 +25,20 @@ import 'package:dropline/features/event/domain/usecases/save_event_usecase.dart'
 import 'package:dropline/core/di/new_project_di.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
+import 'package:dropline/features/myMoney/data/datasource/mymoneydatasource.dart';
+import 'package:dropline/features/myMoney/data/datasource/myworkmoneyrepoimp.dart';
+import 'package:dropline/features/myMoney/domain/repository/myworkmoneyrepo.dart';
+import 'package:dropline/features/myMoney/domain/usecase/myworkmoneyusecase.dart';
+import 'package:dropline/features/myMoney/presentation/bloc/myworkbloc.dart';
 
 final sl = GetIt.instance;
 
 Future<void> initGlobalDi() async {
   sl.registerLazySingleton<Dio>(() => DioClient().client);
+  sl.registerLazySingleton<Mymoneydatasource>(() => Mymoneydatasource(DioClient()));
+  sl.registerLazySingleton<Myworkmoneyrepo>(() => Myworkmoneyrepoimp(sl<Mymoneydatasource>()));
+  sl.registerLazySingleton<Myworkmoneyusecase>(() => Myworkmoneyusecase(myworkmoneyrepo: sl<Myworkmoneyrepo>()));
+  sl.registerFactory<Myworkbloc>(() => Myworkbloc(myworkmoneyusecase: sl<Myworkmoneyusecase>()));
   sl.registerLazySingleton<TimeSlotRecordsRepository>(
     () => RemoteTimeSlotRecordsRepository(sl<Dio>()),
   );

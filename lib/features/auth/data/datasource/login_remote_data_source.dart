@@ -14,6 +14,12 @@ abstract class LoginRemoteDataSource {
     required String fcmToken,
     required String otp,
   });
+
+  Future<LoginResponseModel> loginVerify({
+    required String mobileNumber,
+
+    required String otp,
+  });
 }
 
 class LoginRemoteDataSourceImpl implements LoginRemoteDataSource {
@@ -38,11 +44,9 @@ class LoginRemoteDataSourceImpl implements LoginRemoteDataSource {
         'otp': otp,
       };
       if (kDebugMode) {
-        debugPrint('LOGIN REQUEST: ${jsonEncode({
-          ...requestData,
-          'fcm_token': fcmToken.isEmpty ? '(empty)' : '[redacted]',
-          'otp': otp.isEmpty ? '(empty)' : '[redacted]',
-        })}');
+        debugPrint(
+          'LOGIN REQUEST: ${jsonEncode({...requestData, 'fcm_token': fcmToken.isEmpty ? '(empty)' : '[redacted]', 'otp': otp.isEmpty ? '(empty)' : '[redacted]'})}',
+        );
       }
       final response = await dio.post(
         ApiClient.login,
@@ -51,7 +55,54 @@ class LoginRemoteDataSourceImpl implements LoginRemoteDataSource {
       );
 
       if (kDebugMode) {
-        debugPrint('LOGIN RESPONSE (${response.statusCode}): ${response.data}');
+        debugPrint('OTP request response status: ${response.statusCode}');
+      }
+
+      final data = response.data is String
+          ? jsonDecode(response.data as String)
+          : response.data;
+
+      if (data is! Map) {
+        throw Exception('Invalid server response');
+      }
+
+      return LoginResponseModel.fromJson(Map<String, dynamic>.from(data));
+    } on DioException catch (e) {
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout) {
+        throw Exception('Connection timed out. Please try again.');
+      }
+
+      if (e.type == DioExceptionType.connectionError) {
+        throw Exception('Cannot connect to server.');
+      }
+
+      throw Exception(
+        'Login request failed: ${e.response?.statusCode ?? e.message}',
+      );
+    }
+  }
+
+  @override
+  Future<LoginResponseModel> loginVerify({
+    required String mobileNumber,
+    required String otp,
+  }) async {
+    try {
+      final requestData = {'mobile_number': mobileNumber, 'otp': otp};
+      if (kDebugMode) {
+        debugPrint(
+          'LOGIN VERIFY REQUEST: ${jsonEncode({...requestData, 'otp': '[redacted]'})}',
+        );
+      }
+      final response = await dio.post(
+        ApiClient.verifyOtp,
+        data: requestData,
+        options: Options(contentType: Headers.formUrlEncodedContentType),
+      );
+
+      if (kDebugMode) {
+        debugPrint('LOGIN VERIFY RESPONSE STATUS: ${response.statusCode}');
       }
 
       final data = response.data is String

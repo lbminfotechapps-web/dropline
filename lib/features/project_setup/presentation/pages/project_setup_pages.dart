@@ -201,74 +201,85 @@ class ProjectSetupPage extends StatelessWidget {
                             //   ).toString(),
                             // ),
                           ),
-                        menuItem(
-  'Events',
-  'Categories and events for your records',
-  onEvents ??
-      () async {
-        try {
-          // Initialize SecureStorage
-          final secureStorage = SecureStorage(
-            const FlutterSecureStorage(),
-          );
+                          menuItem(
+                            'Events',
+                            'Categories and events for your records',
+                            onEvents ??
+                                () async {
+                                  try {
+                                    // Initialize SecureStorage
+                                    final secureStorage = SecureStorage(
+                                      const FlutterSecureStorage(),
+                                    );
 
-          // Get actual logged-in user ID
-          final loginUserId =
-              (await secureStorage.getUserId()).trim();
+                                    // Get actual logged-in user ID
+                                    final loginUserId =
+                                        (await secureStorage.getUserId())
+                                            .trim();
 
-          if (!context.mounted) return;
+                                    if (!context.mounted) return;
 
-          if (loginUserId.isEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Login user ID not found'),
-              ),
-            );
-            return;
-          }
+                                    if (loginUserId.isEmpty) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Login user ID not found',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
 
-          if (projectId.trim().isEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Project ID not found'),
-              ),
-            );
-            return;
-          }
+                                    if (projectId.trim().isEmpty) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Project ID not found'),
+                                        ),
+                                      );
+                                      return;
+                                    }
 
-          // Initialize Project Event DI
-          await initProjectEventDi();
+                                    // Initialize Project Event DI
+                                    await initProjectEventDi();
 
-          if (!context.mounted) return;
+                                    if (!context.mounted) return;
 
-          // Open Project Event Page
-          Navigator.of(context).push<bool>(
-            MaterialPageRoute<bool>(
-              builder: (_) => BlocProvider<ProjectEventBloc>(
-                create: (_) => sl<ProjectEventBloc>(),
-                child: ProjectEventPage(
-                  loginUserId: loginUserId,
-                  projectId: projectId,
-                  companyId: companyId,
-                  projectName: projectName,
-                  companyName: companyName,
-                ),
-              ),
-            ),
-          );
-        } catch (e) {
-          if (!context.mounted) return;
+                                    // Open Project Event Page
+                                    Navigator.of(context).push<bool>(
+                                      MaterialPageRoute<bool>(
+                                        builder: (_) =>
+                                            BlocProvider<ProjectEventBloc>(
+                                              create: (_) =>
+                                                  sl<ProjectEventBloc>(),
+                                              child: ProjectEventPage(
+                                                loginUserId: loginUserId,
+                                                projectId: projectId,
+                                                companyId: companyId,
+                                                projectName: projectName,
+                                                companyName: companyName,
+                                              ),
+                                            ),
+                                      ),
+                                    );
+                                  } catch (e) {
+                                    if (!context.mounted) return;
 
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Unable to open events. Please try again.'),
-            ),
-          );
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Unable to open events. Please try again.',
+                                        ),
+                                      ),
+                                    );
 
-          debugPrint('Unable to open project events');
-        }
-      },
-),
+                                    debugPrint('Unable to open project events');
+                                  }
+                                },
+                          ),
                           // menuItem(
                           //   'Set HandOvers',
                           //   'Activities, references, companies and areas',

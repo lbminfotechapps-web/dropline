@@ -1,12 +1,18 @@
-import 'package:dropline/features/myMoney/data/model/earning_model.dart';
+﻿import 'package:dropline/core/di/global_di.dart';
+import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/app_theme.dart';
-import 'package:dropline/core/theme/app_text_styles.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
+import 'package:dropline/features/me/presentation/bloc/project_bloc.dart';
+import 'package:dropline/features/me/presentation/bloc/project_event.dart';
+import 'package:dropline/features/me/presentation/bloc/project_state.dart';
+import 'package:dropline/features/myMoney/domain/entity/shift_details_entity.dart';
+import 'package:dropline/features/myMoney/presentation/bloc/myworkbloc.dart';
+import 'package:dropline/features/myMoney/presentation/bloc/myworkevent.dart';
+import 'package:dropline/features/myMoney/presentation/bloc/myworkstate.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-
-import 'rate_shift_storage.dart';
 
 class EarningsPage extends StatefulWidget {
   const EarningsPage({super.key});
@@ -16,869 +22,242 @@ class EarningsPage extends StatefulWidget {
 }
 
 class _EarningsPageState extends State<EarningsPage> {
-  Color get primaryColor => context.accentColor(AppColors.primary);
-  Color get textColor => context.foregroundColor(AppColors.textPrimary);
-  Color get borderColor => context.borderColor(AppColors.border);
-  Color get lightGreen => context.selectedColor(AppColors.surface);
-  Color get secondaryText => context.mutedColor(AppColors.textSecondary);
-  Color get inputColor => context.surfaceColor(AppColors.inputBackground);
-  Color get cardColor => context.surfaceColor(AppColors.cardBackground);
-  Color get selectedTextColor =>
-      WhiteAppTheme.isEnabled(context) ? Colors.white : AppColors.primaryText;
+  late final ProjectBloc _projectBloc;
+  late final Myworkbloc _shiftBloc;
+  String _userId = '';
+  String? _projectId;
+  String? _sessionError;
+  String _filter = 'All dates';
+  DateTime? _fromDate;
+  DateTime? _toDate;
 
-  bool _isLoading = true;
-  bool _loadFailed = false;
-
-  List<Map<String, dynamic>> _savedProjects = [];
-
-  String? _selectedProject;
-  String _selectedFilter = 'All dates';
-
-  DateTime _fromDate = DateUtils.dateOnly(DateTime.now());
-  DateTime _toDate = DateUtils.dateOnly(DateTime.now());
-
-  List<EarningModel> _earnings = [];
-
-  final List<String> _weekDays = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+  Color get _background => context.backgroundColor(AppColors.background);
+  Color get _surface => context.surfaceColor(AppColors.inputBackground);
+  Color get _border => context.borderColor(AppColors.border);
+  Color get _text => context.foregroundColor(AppColors.textPrimary);
+  Color get _muted => context.mutedColor(AppColors.textSecondary);
+  Color get _accent => context.accentColor(AppColors.primary);
 
   @override
   void initState() {
     super.initState();
-    _loadSavedProjects();
+    _projectBloc = sl<ProjectBloc>();
+    _shiftBloc = sl<Myworkbloc>();
+    _loadProjects();
   }
 
-  // ==========================================
-  // LOAD SAVED RATE AND SHIFT
-  // ==========================================
-
-  Future<void> _loadSavedProjects() async {
+  Future<void> _loadProjects() async {
+    setState(() => _sessionError = null);
     try {
-      final projects = await RateShiftStorage.getAllRateShifts();
-
+      final userId = (await sl<SecureStorage>().getUserId()).trim();
       if (!mounted) return;
-
-      setState(() {
-        _savedProjects = projects;
-
-        if (projects.isNotEmpty) {
-          _selectedProject = projects.first['project'].toString();
-        }
-
-        _isLoading = false;
-        _loadFailed = false;
-      });
-
-      _applyFilter('All dates');
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        _isLoading = false;
-        _loadFailed = true;
-      });
-    }
-  }
-
-  Map<String, dynamic>? get _currentProject {
-    for (final project in _savedProjects) {
-      if (project['project'] == _selectedProject) {
-        return project;
+      if (userId.isEmpty) {
+        setState(() => _sessionError = 'Sign in to view projects.');
+        return;
       }
+      _userId = userId;
+      _projectBloc.add(FetchProjectsEvent(userId));
+    } catch (_) {
+      if (mounted) setState(() => _sessionError = 'Unable to load projects.');
     }
-
-    return null;
   }
 
-  DateTime get _effectiveDate {
-    final date = DateTime.tryParse(
-      _currentProject?['effectiveFrom']?.toString() ?? '',
-    );
-
-    return DateUtils.dateOnly(date ?? DateTime.now());
+  void _loadShifts() {
+    if (_projectId == null || _userId.isEmpty) return;
+    final format = DateFormat('yyyy-MM-dd');
+    _shiftBloc.add(GetShiftEvent(
+      _userId,
+      _projectId!,
+      _fromDate == null ? '' : format.format(_fromDate!),
+      _toDate == null ? '' : format.format(_toDate!),
+      '',
+    ));
   }
 
-  // ==========================================
-  // TOTAL EARNINGS
-  // ==========================================
-
-  double get _totalAmount {
-    return _earnings.fold<double>(0, (total, item) => total + item.amount);
-  }
-
-  double get _totalHours {
-    return _earnings.fold<double>(
-      0,
-      (total, item) => total + item.workingHours,
-    );
-  }
-
-  int get _totalDays {
-    return _earnings
-        .map((item) => DateFormat('yyyy-MM-dd').format(item.date))
-        .toSet()
-        .length;
-  }
-
-  // ==========================================
-  // DATE FILTER
-  // ==========================================
-
-  void _applyFilter(String filter) {
+  void _selectFilter(String value) {
     final today = DateUtils.dateOnly(DateTime.now());
-
     setState(() {
-      _selectedFilter = filter;
-      _toDate = today;
-
-      switch (filter) {
-        case 'This week':
-          _fromDate = DateTime(
-            today.year,
-            today.month,
-            today.day - (today.weekday - 1),
-          );
-          break;
-
-        case 'This month':
-          _fromDate = DateTime(today.year, today.month, 1);
-          break;
-
-        case 'All dates':
-          _fromDate = _effectiveDate;
-          break;
-      }
+      _filter = value;
+      _toDate = value == 'All dates' ? null : today;
+      _fromDate = switch (value) {
+        'This week' => today.subtract(Duration(days: today.weekday - 1)),
+        'This month' => DateTime(today.year, today.month),
+        _ => null,
+      };
     });
-
-    _calculateEarnings();
+    _loadShifts();
   }
 
-  // ==========================================
-  // CALCULATE EARNINGS
-  // ==========================================
-
-  void _calculateEarnings() {
-    final List<EarningModel> result = [];
-
-    final project = _currentProject;
-
-    if (project == null) {
-      setState(() {
-        _earnings = [];
-      });
-      return;
-    }
-
-    final double rate = double.tryParse(project['rate'].toString()) ?? 0;
-
-    final String rateType = project['rateType'].toString();
-
-    final List<dynamic> shifts = project['shifts'] as List? ?? [];
-
-    DateTime currentDate = _fromDate.isBefore(_effectiveDate)
-        ? _effectiveDate
-        : _fromDate;
-
-    while (!currentDate.isAfter(_toDate)) {
-      final String dayName = _weekDays[currentDate.weekday - 1];
-
-      bool dayRateApplied = false;
-
-      for (final rawShift in shifts) {
-        final shift = Map<String, dynamic>.from(rawShift);
-
-        final List<String> selectedDays = List<String>.from(
-          shift['days'] ?? [],
-        );
-
-        if (!selectedDays.contains(dayName)) {
-          continue;
-        }
-
-        final String startTime = shift['startTime'].toString();
-
-        final String finishTime = shift['finishTime'].toString();
-
-        final int startMinutes = _timeToMinutes(startTime);
-
-        final int finishMinutes = _timeToMinutes(finishTime);
-
-        int totalMinutes = finishMinutes - startMinutes;
-
-        // Overnight shift support.
-        if (totalMinutes < 0) {
-          totalMinutes += 1440;
-        }
-
-        final int breakMinutes =
-            int.tryParse(shift['breakTime'].toString()) ?? 0;
-
-        final int unpaidBreakMinutes =
-            int.tryParse(shift['unpaidBreak'].toString()) ?? 0;
-
-        final double workingHours =
-            (totalMinutes - breakMinutes).clamp(0, 1440) / 60.0;
-
-        final double payableHours =
-            (totalMinutes - unpaidBreakMinutes).clamp(0, 1440) / 60.0;
-
-        double amount = 0;
-
-        if (rateType == 'Hour') {
-          amount = payableHours * rate;
-        } else {
-          // Apply daily rate once per date,
-          // even when multiple shifts exist.
-          if (!dayRateApplied) {
-            amount = rate;
-            dayRateApplied = true;
-          }
-        }
-
-        result.add(
-          EarningModel(
-            date: currentDate,
-            project: _selectedProject!,
-            startTime: startTime,
-            finishTime: finishTime,
-            workingHours: workingHours,
-            payableHours: payableHours,
-            rate: rate,
-            amount: amount,
-            breakMinutes: breakMinutes,
-            unpaidBreakMinutes: unpaidBreakMinutes,
-            rateType: rateType,
-          ),
-        );
-      }
-
-      currentDate = DateTime(
-        currentDate.year,
-        currentDate.month,
-        currentDate.day + 1,
-      );
-    }
-
-    result.sort((a, b) => b.date.compareTo(a.date));
-
-    setState(() {
-      _earnings = result;
-    });
-  }
-
-  int _timeToMinutes(String time) {
-    final parts = time.split(':');
-
-    return int.parse(parts[0]) * 60 + int.parse(parts[1]);
-  }
-
-  String _formatTime(String time) {
-    final parts = time.split(':');
-
-    final date = DateTime(2026, 1, 1, int.parse(parts[0]), int.parse(parts[1]));
-
-    return DateFormat('h:mm a').format(date);
-  }
-
-  String _formatHours(double hours) {
-    if (hours == hours.roundToDouble()) {
-      return hours.toInt().toString();
-    }
-
-    return hours.toStringAsFixed(2);
-  }
-
-  String _currency(double amount) {
-    return '₹${amount.toStringAsFixed(2)}';
-  }
-
-  // ==========================================
-  // DATE PICKER
-  // ==========================================
-
-  Future<void> _selectDate({required bool isFromDate}) async {
+  Future<void> _selectDate(bool from) async {
     final today = DateUtils.dateOnly(DateTime.now());
-
-    final pickedDate = await showDatePicker(
+    final selected = await showDatePicker(
       context: context,
-      initialDate: isFromDate ? _fromDate : _toDate,
+      initialDate: (from ? _fromDate : _toDate) ?? today,
       firstDate: DateTime(2000),
       lastDate: today,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(context).colorScheme.copyWith(
-              primary: primaryColor,
-              onPrimary: selectedTextColor,
-              surface: cardColor,
-              onSurface: textColor,
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
-
-    if (pickedDate == null || !mounted) return;
-
+    if (!mounted || selected == null) return;
     setState(() {
-      _selectedFilter = 'Custom';
-
-      if (isFromDate) {
-        _fromDate = pickedDate;
-
-        if (_fromDate.isAfter(_toDate)) {
-          _toDate = _fromDate;
-        }
+      _filter = 'Custom';
+      if (from) {
+        _fromDate = selected;
+        _toDate ??= today;
+        if (_fromDate!.isAfter(_toDate!)) _toDate = _fromDate;
       } else {
-        _toDate = pickedDate;
-
-        if (_toDate.isBefore(_fromDate)) {
-          _fromDate = _toDate;
-        }
+        _toDate = selected;
+        _fromDate ??= selected;
+        if (_toDate!.isBefore(_fromDate!)) _fromDate = _toDate;
       }
     });
-
-    _calculateEarnings();
+    _loadShifts();
   }
 
-  // ==========================================
-  // MAIN UI
-  // ==========================================
+  @override
+  void dispose() {
+    _projectBloc.close();
+    _shiftBloc.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.backgroundColor(AppColors.background),
+      backgroundColor: _background,
       appBar: const CustomAppBar(title: 'Earnings'),
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: _isLoading
-                  ? Center(
-                      child: CircularProgressIndicator(color: primaryColor),
-                    )
-                  : _loadFailed
-                  ? Center(
-                      child: TextButton(
-                        onPressed: _loadSavedProjects,
-                        child: Text('Unable to load data. Retry'),
-                      ),
-                    )
-                  : _savedProjects.isEmpty
-                  ? _buildEmptyProjects()
-                  : _buildContent(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ==========================================
-  // HEADER
-  // ==========================================
-
-  Widget _buildContent() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildLabel('Project'),
-
-          const SizedBox(height: 10),
-
-          _buildProjectDropdown(),
-
-          const SizedBox(height: 22),
-
-          _buildFilterButtons(),
-
-          const SizedBox(height: 16),
-
-          Row(
-            children: [
-              Expanded(
-                child: _buildDateField(
-                  title: 'From',
-                  date: _fromDate,
-                  onTap: () {
-                    _selectDate(isFromDate: true);
+        child: BlocConsumer<ProjectBloc, ProjectState>(
+          bloc: _projectBloc,
+          listener: (context, state) {
+            if (state is ProjectLoaded) {
+              final projects = state.projects.where((p) => p.projectId.trim().isNotEmpty).toList();
+              if (projects.isEmpty) {
+                setState(() => _projectId = null);
+              } else {
+                if (!projects.any((p) => p.projectId == _projectId)) {
+                  _projectId = projects.first.projectId;
+                }
+                _loadShifts();
+              }
+            }
+          },
+          builder: (context, state) {
+            final error = _sessionError ?? (state is ProjectError ? state.message : null);
+            if (error != null) return _error(error, _loadProjects);
+            if (state is ProjectInitial || state is ProjectLoading) {
+              return Center(child: CircularProgressIndicator(color: _accent));
+            }
+            if (state is! ProjectLoaded || state.projects.isEmpty) {
+              return Center(child: Text('No projects available', style: TextStyle(color: _muted)));
+            }
+            final projects = {for (final p in state.projects) if (p.projectId.trim().isNotEmpty) p.projectId: p};
+            if (projects.isEmpty) return Center(child: Text('No projects available', style: TextStyle(color: _muted)));
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              children: [
+                Text('Project', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(color: _surface, border: Border.all(color: _border), borderRadius: BorderRadius.circular(12)),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: projects.containsKey(_projectId) ? _projectId : null,
+                      hint: const Text('Select project'),
+                      dropdownColor: _surface,
+                      style: TextStyle(color: _text, fontSize: 15),
+                      items: [for (final p in projects.values) DropdownMenuItem(value: p.projectId, child: Text(p.projectName, overflow: TextOverflow.ellipsis))],
+                      onChanged: (id) {
+                        if (id == null || id == _projectId) return;
+                        setState(() => _projectId = id);
+                        _loadShifts();
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Wrap(
+                  spacing: 8,
+                  children: [for (final filter in ['This week', 'This month', 'All dates'])
+                    ChoiceChip(label: Text(filter), selected: _filter == filter, onSelected: (_) => _selectFilter(filter))],
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(onPressed: () => _selectDate(true), icon: const Icon(Icons.calendar_today_outlined, size: 16), label: Text(_fromDate == null ? 'From' : DateFormat('dd-MM-yyyy').format(_fromDate!)))),
+                  const SizedBox(width: 8),
+                  Expanded(child: OutlinedButton.icon(onPressed: () => _selectDate(false), icon: const Icon(Icons.calendar_today_outlined, size: 16), label: Text(_toDate == null ? 'To' : DateFormat('dd-MM-yyyy').format(_toDate!)))),
+                ]),
+                const SizedBox(height: 20),
+                BlocBuilder<Myworkbloc, Myworkstate>(
+                  bloc: _shiftBloc,
+                  builder: (context, shiftState) {
+                    if (shiftState.status == Myworkstatus.initial || shiftState.status == Myworkstatus.loading) {
+                      return Center(child: CircularProgressIndicator(color: _accent));
+                    }
+                    if (shiftState.status == Myworkstatus.failure) {
+                      return _error(shiftState.errorMessage?.isNotEmpty == true ? shiftState.errorMessage! : 'Unable to load shifts.', _loadShifts);
+                    }
+                    final result = shiftState.shiftDetailsResponseEntity?.result;
+                    if (result == null || result.shiftMasters.isEmpty) {
+                      return Padding(padding: const EdgeInsets.all(20), child: Center(child: Text('No shifts available for this project.', style: TextStyle(color: _muted))));
+                    }
+                    return _shiftResults(result);
                   },
                 ),
-              ),
-
-              const SizedBox(width: 10),
-
-              Expanded(
-                child: _buildDateField(
-                  title: 'To',
-                  date: _toDate,
-                  onTap: () {
-                    _selectDate(isFromDate: false);
-                  },
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 20),
-
-          _buildTotalEarningsCard(),
-
-          const SizedBox(height: 20),
-
-          _buildDayByDayHeader(),
-
-          const SizedBox(height: 12),
-
-          if (_earnings.isEmpty)
-            _buildEmptyEarnings()
-          else
-            ..._earnings.map(
-              (earning) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _buildEarningCard(earning),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  // ==========================================
-  // COMMON LABEL
-  // ==========================================
-
-  Widget _buildLabel(String title) {
-    return Text(
-      title,
-      style: AppTextStyles.custom(
-        color: textColor,
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-      ),
-    );
-  }
-
-  // ==========================================
-  // PROJECT DROPDOWN
-  // ==========================================
-
-  Widget _buildProjectDropdown() {
-    return Container(
-      height: 54,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: inputColor,
-        border: Border.all(color: borderColor),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          isExpanded: true,
-          value: _selectedProject,
-          dropdownColor: inputColor,
-          borderRadius: BorderRadius.circular(12),
-          icon: Icon(Icons.keyboard_arrow_down_rounded, color: secondaryText),
-          style: AppTextStyles.custom(
-            color: textColor,
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-          ),
-          items: _savedProjects.map((project) {
-            final name = project['project'].toString();
-
-            return DropdownMenuItem<String>(value: name, child: Text(name));
-          }).toList(),
-          onChanged: (value) {
-            if (value == null) return;
-
-            setState(() {
-              _selectedProject = value;
-            });
-
-            _applyFilter('All dates');
+              ],
+            );
           },
         ),
       ),
     );
   }
 
-  // ==========================================
-  // DATE FILTER BUTTONS
-  // ==========================================
+  Widget _error(String message, VoidCallback retry) => Center(
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(message, textAlign: TextAlign.center, style: TextStyle(color: _muted)),
+      TextButton(onPressed: retry, child: const Text('Retry')),
+    ]),
+  );
 
-  Widget _buildFilterButtons() {
-    final filters = ['This week', 'This month', 'All dates'];
-
-    return Row(
-      children: List.generate(filters.length, (index) {
-        final filter = filters[index];
-
-        final bool selected = filter == _selectedFilter;
-
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(right: index == 2 ? 0 : 7),
-            child: GestureDetector(
-              onTap: () {
-                _applyFilter(filter);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                height: 43,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected ? lightGreen : inputColor,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: selected ? primaryColor : borderColor,
-                  ),
-                ),
-                child: Text(
-                  filter,
-                  style: AppTextStyles.custom(
-                    fontSize: 13,
-                    color: selected ? primaryColor : secondaryText,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      }),
-    );
-  }
-
-  // ==========================================
-  // DATE FIELD
-  // ==========================================
-
-  Widget _buildDateField({
-    required String title,
-    required DateTime date,
-    required VoidCallback onTap,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildLabel(title),
-
-        const SizedBox(height: 8),
-
-        Material(
-          color: inputColor,
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: onTap,
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 9),
-              decoration: BoxDecoration(
-                border: Border.all(color: borderColor),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      DateFormat('dd-MM-yyyy').format(date),
-                      style: AppTextStyles.custom(
-                        fontSize: 14,
-                        color: textColor,
-                      ),
-                    ),
-                  ),
-
-                  Icon(
-                    Icons.calendar_month_outlined,
-                    size: 18,
-                    color: textColor,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ==========================================
-  // TOTAL EARNINGS CARD
-  // ==========================================
-
-  Widget _buildTotalEarningsCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 23),
-      decoration: BoxDecoration(
-        color: lightGreen,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Total estimated earnings',
-            style: AppTextStyles.custom(
-              fontSize: 14,
-              color: secondaryText,
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          Text(
-            _currency(_totalAmount),
-            style: AppTextStyles.custom(
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              color: primaryColor,
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          Text(
-            '${_formatHours(_totalHours)} hours'
-            ' · $_totalDays ${_totalDays == 1 ? 'day' : 'days'}',
-            style: AppTextStyles.custom(fontSize: 14, color: secondaryText),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ==========================================
-  // DAY BY DAY HEADER
-  // ==========================================
-
-  Widget _buildDayByDayHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          'Day by day',
-          style: AppTextStyles.custom(
-            color: textColor,
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
-          ),
-        ),
-
-        Text(
-          'Scheduled shifts',
-          style: AppTextStyles.custom(color: secondaryText, fontSize: 12),
-        ),
-      ],
-    );
-  }
-
-  // ==========================================
-  // DAILY EARNING CARD
-  // ==========================================
-
-  Widget _buildEarningCard(EarningModel earning) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: inputColor,
-        border: Border.all(color: borderColor),
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                DateFormat('EEE, d MMM').format(earning.date),
-                style: AppTextStyles.custom(
-                  color: textColor,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-
-              Text(
-                _currency(earning.amount),
-                style: AppTextStyles.custom(
-                  color: primaryColor,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 18),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildTimeText('In ', _formatTime(earning.startTime)),
-
-              _buildTimeText('Out ', _formatTime(earning.finishTime)),
-            ],
-          ),
-
-          const SizedBox(height: 15),
-
-          Text(
-            '${_formatHours(earning.workingHours)} hours'
-            '${earning.rateType == 'Day' && earning.amount > 0 ? ' · 1 day' : ''}',
-            style: AppTextStyles.custom(
-              color: textColor,
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-
+  Widget _shiftResults(ShiftResultEntity result) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(color: context.selectedColor(AppColors.surface), borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Total rates', style: TextStyle(color: _muted)),
           const SizedBox(height: 8),
-
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  earning.rateType == 'Hour'
-                      ? '${_formatHours(earning.payableHours)} hrs'
-                            ' × ${_currency(earning.rate)}/hr'
-                      : earning.amount > 0
-                      ? '1 day × ${_currency(earning.rate)}/day'
-                      : 'Included in daily rate',
-                  style: AppTextStyles.custom(
-                    color: secondaryText,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-
-              Text(
-                '${earning.breakMinutes}m break',
-                style: AppTextStyles.custom(color: secondaryText, fontSize: 13),
-              ),
-            ],
-          ),
-        ],
+          Text('₹${result.totalRate.toStringAsFixed(2)}', style: TextStyle(color: _accent, fontSize: 24, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Text('${result.totalHrs} total hours · ${result.totalShiftMasters} rate ${result.totalShiftMasters == 1 ? 'group' : 'groups'}', style: TextStyle(color: _muted)),
+        ]),
       ),
-    );
-  }
+      const SizedBox(height: 20),
+      Text('Scheduled shifts', style: TextStyle(color: _text, fontSize: 17, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 12),
+      for (final master in result.shiftMasters) _masterCard(master),
+    ],
+  );
 
-  Widget _buildTimeText(String label, String value) {
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: label,
-            style: AppTextStyles.custom(color: secondaryText, fontSize: 13),
-          ),
-
-          TextSpan(
-            text: value,
-            style: AppTextStyles.custom(
-              color: textColor,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ==========================================
-  // EMPTY STATES
-  // ==========================================
-
-  Widget _buildEmptyProjects() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              height: 75,
-              width: 75,
-              decoration: BoxDecoration(
-                color: lightGreen,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: Icon(
-                Icons.account_balance_wallet_outlined,
-                color: primaryColor,
-                size: 36,
-              ),
-            ),
-
-            const SizedBox(height: 18),
-
-            Text(
-              'No earnings available',
-              style: AppTextStyles.custom(
-                fontSize: 18,
-                color: textColor,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            Text(
-              'Please add a project rate and shift '
-              'to calculate your earnings.',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.custom(fontSize: 14, color: secondaryText),
-            ),
-
-            const SizedBox(height: 20),
-
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
-                foregroundColor: inputColor,
-                elevation: 0,
-              ),
-              child: Text('Go to My money'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyEarnings() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(30),
-      decoration: BoxDecoration(
-        border: Border.all(color: borderColor),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        children: [
-          Icon(Icons.calendar_today_outlined, color: secondaryText, size: 35),
-
-          SizedBox(height: 12),
-
-          Text(
-            'No earnings for selected dates',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.custom(fontSize: 14, color: secondaryText),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _masterCard(ShiftMasterEntity master) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(color: _surface, border: Border.all(color: _border), borderRadius: BorderRadius.circular(14)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('₹${master.rate} / ${master.dayType}', style: TextStyle(color: _accent, fontSize: 16, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 4),
+      Text('${master.totalShifts} shifts · ${master.totalHrs} hours', style: TextStyle(color: _muted)),
+      for (final shift in master.shiftDetails) ...[
+        const SizedBox(height: 12),
+        Divider(color: _border, height: 1),
+        const SizedBox(height: 12),
+        Text(shift.days, style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Text('${shift.startTime} – ${shift.endTime}', style: TextStyle(color: _text)),
+        const SizedBox(height: 4),
+        Text('Break: ${shift.breakTime} min · Unpaid: ${shift.unpaidBreakTime} min', style: TextStyle(color: _muted)),
+      ],
+    ]),
+  );
 }
