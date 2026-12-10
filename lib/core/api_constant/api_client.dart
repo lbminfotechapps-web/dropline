@@ -1,4 +1,11 @@
 class ApiClient {
+
+
+//Live Base Url
+  //static const String baseUrl = "https://lbmsites.in/dropline/MobileApi/App";
+
+   // static const String baseUrl =
+   static const String baseUrl= "http://192.168.1.253:85/dropline/MobileApi/App";
   static const String submitMultipleCompanyAdminOwner =
       '/submit_multiple_company_admin_owner';
   static const String getAdminPendingInvitation =
@@ -25,6 +32,9 @@ class ApiClient {
   // static const String submit_sub_company = "/submit_sub_company";
   static const String get_role_task_define = "/get_role_task_define";
   static const String get_role = '/get_role';
+  static const String submit_event_category = '/submit_event_category';
+  static const String get_event_category ='/get_event_category';
+  static const String submit_event_data = '/submit_event_data';
 
   static const String submitSubCompanies = '/submit_sub_company';
   static const String getCompanies = '/get_company';
