@@ -239,10 +239,10 @@ class _AddEventPageState extends State<AddEventPage> {
   }
 
   Future<void> _loadProject() async {
-    if (!sl.isRegistered<GetProjectsUseCase>()) return;
+    if (_userId.isEmpty || !sl.isRegistered<GetProjectsUseCase>()) return;
     try {
       final activeId = _projectId;
-      final projects = await sl<GetProjectsUseCase>()();
+      final projects = await sl<GetProjectsUseCase>()(_userId);
       if (!mounted) return;
       final options = {
         for (final project in projects)
