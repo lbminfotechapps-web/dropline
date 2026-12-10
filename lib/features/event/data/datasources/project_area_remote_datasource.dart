@@ -24,7 +24,12 @@ class ProjectAreaRemoteDataSource {
   }) async {
     const endpoint = ApiClient.getProjectArea;
     final parameters = {'login_user_id': userId, 'project_id': projectId};
-    if (kDebugMode) debugPrint('POST $endpoint parameters: $parameters');
+    if (kDebugMode) {
+      debugPrint('POST $endpoint parameters:');
+      for (final entry in parameters.entries) {
+        debugPrint('Key: ${entry.key} | Value: ${entry.value}');
+      }
+    }
 
     final Response<dynamic> response;
     try {
@@ -50,7 +55,7 @@ class ProjectAreaRemoteDataSource {
     }
     if (kDebugMode) {
       debugPrint(
-        'POST $endpoint response (${response.statusCode}): '
+        'POST ${response.requestOptions.uri} response (${response.statusCode}): '
         '${response.data}',
       );
     }
@@ -69,6 +74,7 @@ class ProjectAreaRemoteDataSource {
 
     final areas = <EventArea>[];
     _readAreas(result, depth: 0, areas: areas);
+    if (kDebugMode) debugPrint('POST $endpoint loaded ${areas.length} areas.');
     return areas;
   }
 

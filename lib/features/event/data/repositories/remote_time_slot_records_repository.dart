@@ -1,0 +1,104 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:dropline/core/api_constant/api_client.dart';
+
+import '../../domain/entities/time_slot_record.dart';
+import '../../domain/repositories/time_slot_records_repository.dart';
+
+class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
+  const RemoteTimeSlotRecordsRepository(this._dio);
+
+  final Dio _dio;
+
+  @override
+  Future<List<TimeSlotRecord>> load(TimeSlotRecordsQuery query) async {
+    final response = await _dio.post<dynamic>(
+      ApiClient.getProjectTimeSlotFiles,
+      data: FormData.fromMap({
+        'login_user_id': query.userId,
+        'project_id': query.projectId,
+        'category_id': query.categoryId,
+        'event_id': query.eventId,
+        'date': query.date,
+        'sort_by': query.sortBy,
+        'building_id': query.buildingId,
+      }),
+    );
+    final body = response.data;
+    final data = body is String ? jsonDecode(body) : body;
+    if (data is! Map) throw const FormatException('Invalid records response.');
+    if (data['status'] != true) {
+      throw Exception(data['message'] ?? 'Unable to load records.');
+    }
+    final result = data['result'];
+    if (result is! Map || result['events'] is! List) {
+      throw const FormatException('Missing records list.');
+    }
+    return [
+      for (final event in result['events'] as List)
+        ..._parseEvent(event, result['date']),
+    ];
+  }
+
+  Iterable<TimeSlotRecord> _parseEvent(
+    dynamic event,
+    dynamic resultDate,
+  ) sync* {
+    if (event is! Map) throw const FormatException('Invalid event record.');
+    final eventId = _text(event['event_id']);
+    final projectId = _text(event['project_id']);
+    final categoryId = _text(event['category_id']);
+    final eventChoiceId = _text(event['event_category_event_id']);
+    final date = DateTime.tryParse(_text(event['date'] ?? resultDate));
+    if (eventId.isEmpty || projectId.isEmpty || date == null) {
+      throw const FormatException('Missing event ID, project ID or date.');
+    }
+
+    for (final file in _items(event['files'])) {
+      final type = switch (_text(file['type']).toUpperCase()) {
+        'IMAGE' || 'PHOTO' => TimeSlotRecordType.photo,
+        'PDF' => TimeSlotRecordType.pdf,
+        'AUDIO' || 'RECORDING' || 'VOICE' => TimeSlotRecordType.audio,
+        _ => null,
+      };
+      if (type == null) continue;
+      final url = Uri.tryParse(_text(file['file_url']));
+      yield TimeSlotRecord(
+        id: '$projectId:$eventId:file:${_text(file['file_id'])}',
+        projectId: projectId,
+        type: type,
+        date: DateTime.tryParse(_text(file['created_date'])) ?? date,
+        categoryId: categoryId,
+        eventChoiceId: eventChoiceId,
+        name: _text(file['file_name']),
+        fileUrl:
+            url != null &&
+                (url.scheme == 'http' || url.scheme == 'https') &&
+                url.host.isNotEmpty
+            ? url
+            : null,
+      );
+    }
+    for (final note in _items(event['notes'])) {
+      yield TimeSlotRecord(
+        id: '$projectId:$eventId:note:${_text(note['note_id'])}',
+        projectId: projectId,
+        type: TimeSlotRecordType.note,
+        date: DateTime.tryParse(_text(note['created_date'])) ?? date,
+        categoryId: categoryId,
+        eventChoiceId: eventChoiceId,
+        name: 'Note',
+        note: _text(note['note']),
+      );
+    }
+  }
+
+  Iterable<Map> _items(dynamic value) {
+    if (value == null) return const [];
+    if (value is! List) throw const FormatException('Invalid event items.');
+    return value.cast<Map>();
+  }
+
+  String _text(dynamic value) => value?.toString() ?? '';
+}
