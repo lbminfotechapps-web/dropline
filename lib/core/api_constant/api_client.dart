@@ -11,6 +11,9 @@ class ApiClient {
   static const String baseUrl =
       "http://192.168.1.253:85/dropline/MobileApi/App";
 
+  static const String documentBaseUrl =
+      "http://192.168.1.253:85/dropline/uploads/certificate_files/";
+
   static const String login = '/login';
 
   static const String getProject = "/get_project";
@@ -32,4 +35,7 @@ class ApiClient {
   static const String saveTimeSlotData = '/save_time_slot_data';
 
   static const String submitProjectArea = '/submit_project_area';
+  static const String submitCertificate = '/submit_certificate';
+  static const String getCertificate = '/get_certificate';
+  static const String submitProjectShift = '/submit_project_shift_det';
 }

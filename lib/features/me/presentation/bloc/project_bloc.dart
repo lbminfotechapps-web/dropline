@@ -18,7 +18,7 @@ class ProjectBloc extends Bloc<ProjectEvent, ProjectState> {
     emit(ProjectLoading());
 
     try {
-      final projects = await getProjectsUseCase();
+      final projects = await getProjectsUseCase(event.userId);
 
       emit(ProjectLoaded(projects));
     } catch (e) {

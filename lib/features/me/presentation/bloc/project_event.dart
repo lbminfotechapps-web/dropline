@@ -8,5 +8,6 @@ abstract class ProjectEvent extends Equatable {
 }
 
 class FetchProjectsEvent extends ProjectEvent {
-  const FetchProjectsEvent();
+  String userId;
+  FetchProjectsEvent(this.userId);
 }

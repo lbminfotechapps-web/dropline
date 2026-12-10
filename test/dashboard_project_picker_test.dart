@@ -10,6 +10,10 @@ import 'package:dropline/features/dashboard/domain/entity/project_entity.dart';
 import 'package:dropline/features/dashboard/domain/usecase/dashboard_usecase.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:dropline/features/dashboard/presentation/widgets/dashboard_project_card.dart';
+import 'package:dropline/features/me/domain/entities/project_entity.dart' as me;
+import 'package:dropline/features/me/domain/repositories/project_repository.dart';
+import 'package:dropline/features/me/domain/usecases/get_projects_usecase.dart';
+import 'package:dropline/features/me/presentation/bloc/project_bloc.dart';
 import 'package:dropline/features/newproject/domain/entity/project_submission.dart';
 import 'package:dropline/features/newproject/domain/repository/project_repo.dart';
 import 'package:dropline/features/newproject/domain/usecase/submit_project_usecase.dart';
@@ -40,6 +44,26 @@ class _SignedInStorage extends SecureStorage {
   Future<String> getUserId() async => '1';
 }
 
+class _ProjectRepository implements ProjectRepository {
+  @override
+  Future<List<me.ProjectEntity>> getProjects(String userId) async => [
+    const me.ProjectEntity(
+      projectId: '1',
+      projectName: 'Office',
+      projectType: 'Business',
+      companyId: '',
+      companyName: '',
+    ),
+    const me.ProjectEntity(
+      projectId: '1',
+      projectName: 'Office',
+      projectType: 'Business',
+      companyId: '',
+      companyName: '',
+    ),
+  ];
+}
+
 class _ProjectSubmissions implements ProjectRepo {
   final requests = <ProjectSubmission>[];
 
@@ -63,6 +87,12 @@ class _ProjectSubmissions implements ProjectRepo {
 }
 
 void main() {
+  setUp(() {
+    sl.registerFactory<ProjectBloc>(
+      () => ProjectBloc(GetProjectsUseCase(_ProjectRepository())),
+    );
+  });
+  tearDown(() => sl.unregister<ProjectBloc>());
   testWidgets('Dashboard switch updates the palette and saves the choice', (
     tester,
   ) async {

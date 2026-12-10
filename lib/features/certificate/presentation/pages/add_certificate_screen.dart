@@ -1,7 +1,14 @@
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dio/dio.dart';
+import 'package:dropline/core/di/global_di.dart';
+import 'package:dropline/core/secure_storage/secure_storage.dart';
+import 'package:dropline/features/certificate/presentation/bloc/certificate_bloc.dart';
+import 'package:dropline/features/certificate/presentation/bloc/certificate_event.dart';
+import 'package:dropline/features/certificate/presentation/bloc/certificate_state.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -357,7 +364,9 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
                         todayForegroundColor: WidgetStatePropertyAll(
                           AppColors.primary,
                         ),
-                        todayBorder: BorderSide(color: context.accentColor(AppColors.primary)),
+                        todayBorder: BorderSide(
+                          color: context.accentColor(AppColors.primary),
+                        ),
                       ),
                     ),
                     child: CalendarDatePicker(
@@ -430,7 +439,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
   // SAVE CERTIFICATE
   // ==================================================
 
-  void _saveCertificate() {
+  Future<void> _saveCertificate() async {
     if (_saving) return;
 
     if (!_formKey.currentState!.validate()) {
@@ -447,23 +456,43 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
       return;
     }
 
+    final expiryDate = _noExpiry
+        ? ''
+        : DateFormat('dd-MM-yyyy').format(_expiryDate!);
+    final expiryFlag = _noExpiry ? '0' : '1';
+    final certificateName = _nameController.text.trim();
+    final issuedBy = _issuedByController.text.trim();
+    final documentPath = _documentPath!;
+    final documentName = _documentName;
+
     setState(() {
       _saving = true;
     });
 
-    final certificate = CertificateFormData(
-      name: _nameController.text.trim(),
-      issuedBy: _issuedByController.text.trim(),
-      documentName: _documentName!,
-      documentPath: _documentPath!,
-      expiryDate: _noExpiry ? null : _expiryDate,
-      noExpiry: _noExpiry,
-    );
-
-    // Return data to the previous screen.
-    // Upload the document and save details through
-    // your API before treating it as persisted.
-    Navigator.pop(context, certificate);
+    try {
+      final userId = await sl<SecureStorage>().getUserId();
+      final file = await MultipartFile.fromFile(
+        documentPath,
+        filename: documentName,
+      );
+      if (!mounted) return;
+      context.read<Areabloc>().add(
+        StoreCertificateEvent(
+          jsonData: {
+            'login_user_id': userId,
+            'certificate_name': certificateName,
+            'issued_by': issuedBy,
+            'expiry_date': expiryDate,
+            'expiry_flag': expiryFlag,
+            'certificate_file': file,
+          },
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _showMessage('Could not prepare certificate: $error');
+    }
   }
 
   // ==================================================
@@ -722,60 +751,80 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.backgroundColor(AppColors.background),
-      resizeToAvoidBottomInset: true,
-      appBar: const CustomAppBar(title: 'Add certificate'),
-      body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-                  children: [
-                    _buildLabel('Certificate name'),
+    return BlocListener<Areabloc, Certificatestate>(
+      listener: (context, state) {
+        if (state.status == CertificateStatus.success) {
+          Navigator.pop(
+            context,
+            CertificateFormData(
+              name: _nameController.text.trim(),
+              issuedBy: _issuedByController.text.trim(),
+              documentName: _documentName!,
+              documentPath: _documentPath!,
+              expiryDate: _noExpiry ? null : _expiryDate,
+              noExpiry: _noExpiry,
+            ),
+          );
+        } else if (state.status == CertificateStatus.failure) {
+          setState(() => _saving = false);
+          _showMessage(state.errorMessage ?? 'Failed to save certificate');
+        }
+      },
+      child: Scaffold(
+        backgroundColor: context.backgroundColor(AppColors.background),
+        resizeToAvoidBottomInset: true,
+        appBar: const CustomAppBar(title: 'Add certificate'),
+        body: SafeArea(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                    children: [
+                      _buildLabel('Certificate name'),
 
-                    _buildTextField(
-                      controller: _nameController,
-                      hint: 'e.g. Site safety training',
-                      requiredField: true,
-                    ),
+                      _buildTextField(
+                        controller: _nameController,
+                        hint: 'e.g. Site safety training',
+                        requiredField: true,
+                      ),
 
-                    const SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
-                    _buildLabel('Issued by (optional)'),
+                      _buildLabel('Issued by (optional)'),
 
-                    _buildTextField(
-                      controller: _issuedByController,
-                      hint: 'Add issuing organisation',
-                    ),
+                      _buildTextField(
+                        controller: _issuedByController,
+                        hint: 'Add issuing organisation',
+                      ),
 
-                    const SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
-                    _buildLabel('Document'),
+                      _buildLabel('Document'),
 
-                    _buildDocumentField(),
+                      _buildDocumentField(),
 
-                    const SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
-                    _buildLabel('Expiry date'),
+                      _buildLabel('Expiry date'),
 
-                    _buildExpiryField(),
+                      _buildExpiryField(),
 
-                    const SizedBox(height: 14),
+                      const SizedBox(height: 14),
 
-                    _buildNoExpirySwitch(),
-                  ],
+                      _buildNoExpirySwitch(),
+                    ],
+                  ),
                 ),
-              ),
 
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: _buildSaveButton(),
-              ),
-            ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: _buildSaveButton(),
+                ),
+              ],
+            ),
           ),
         ),
       ),
