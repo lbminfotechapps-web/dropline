@@ -1,4 +1,12 @@
 import 'package:dio/dio.dart';
+import 'package:dropline/features/event/data/repositories/remote_time_slot_records_repository.dart';
+import 'package:dropline/features/event/domain/repositories/time_slot_records_repository.dart';
+import 'package:dropline/features/event/domain/usecases/load_time_slot_records.dart';
+import 'package:dropline/features/event/data/datasources/category_events_remote_datasource.dart';
+import 'package:dropline/features/event/data/datasources/project_area_remote_datasource.dart';
+import 'package:dropline/features/event/data/repositories/event_options_repository_impl.dart';
+import 'package:dropline/features/event/domain/repositories/event_options_repository.dart';
+import 'package:dropline/features/event/domain/usecases/load_event_options.dart';
 import 'package:dropline/core/api_constant/dio_client.dart';
 import 'package:dropline/core/di/area_di.dart';
 import 'package:dropline/core/di/dashboard_di.dart';
@@ -21,6 +29,21 @@ final sl = GetIt.instance;
 
 Future<void> initGlobalDi() async {
   sl.registerLazySingleton<Dio>(() => DioClient().client);
+  sl.registerLazySingleton<TimeSlotRecordsRepository>(
+    () => RemoteTimeSlotRecordsRepository(sl<Dio>()),
+  );
+  sl.registerLazySingleton(
+    () => LoadTimeSlotRecords(sl<TimeSlotRecordsRepository>()),
+  );
+  sl.registerLazySingleton<EventOptionsRepository>(
+    () => EventOptionsRepositoryImpl(
+      ProjectAreaRemoteDataSource(sl<Dio>()),
+      CategoryEventsRemoteDataSource(sl<Dio>()),
+    ),
+  );
+  sl.registerLazySingleton(
+    () => LoadEventOptions(sl<EventOptionsRepository>()),
+  );
   sl.registerLazySingleton<FlutterSecureStorage>(
     () => const FlutterSecureStorage(),
   );
@@ -62,5 +85,5 @@ Future<void> initGlobalDi() async {
   await initProjectDi(sl);
   await initDashboardDi(sl);
   await initSubCompanyDi(sl);
-    await initAreaDi(sl);
+  await initAreaDi(sl);
 }

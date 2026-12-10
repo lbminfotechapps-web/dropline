@@ -17,18 +17,52 @@ class EventAttachmentPreview extends StatelessWidget {
     this.fillPreview = false,
     this.fitPhotoWidth = false,
     this.alignTop = false,
-  });
+  }) : url = null;
 
-  final File file;
+  const EventAttachmentPreview.remote({
+    super.key,
+    required Uri this.url,
+    required this.item,
+  }) : file = null,
+       onEditPdf = null,
+       fillPreview = true,
+       fitPhotoWidth = false,
+       alignTop = true;
+
+  final File? file;
+  final Uri? url;
   final EventDraftItem item;
-  final VoidCallback onEditPdf;
+  final VoidCallback? onEditPdf;
   final bool fillPreview;
   final bool fitPhotoWidth;
   final bool alignTop;
 
   @override
   Widget build(BuildContext context) {
-    if (!file.existsSync()) {
+    if (url case final remoteUrl?) {
+      final source = remoteUrl.toString();
+      return switch (item.type) {
+        EventItemType.photo => InteractiveViewer(
+          child: Center(
+            child: Image.network(
+              source,
+              errorBuilder: (_, _, _) =>
+                  const Center(child: Text('Unable to open photo.')),
+            ),
+          ),
+        ),
+        EventItemType.pdf => SfPdfViewer.network(source),
+        EventItemType.audio => _AudioPreview(
+          path: source,
+          name: 'Voice note',
+          alignTop: true,
+          remote: true,
+        ),
+        EventItemType.note => const SizedBox.shrink(),
+      };
+    }
+    final file = this.file;
+    if (file == null || !file.existsSync()) {
       return const Center(child: Text('This file is no longer available.'));
     }
     switch (item.type) {
@@ -108,7 +142,11 @@ class EventAttachmentPreview extends StatelessWidget {
           ],
         );
       case EventItemType.audio:
-        return _AudioPreview(path: file.path, name: 'Voice note', alignTop: alignTop);
+        return _AudioPreview(
+          path: file.path,
+          name: 'Voice note',
+          alignTop: alignTop,
+        );
       case EventItemType.note:
         return const SizedBox.shrink();
     }
@@ -116,10 +154,16 @@ class EventAttachmentPreview extends StatelessWidget {
 }
 
 class _AudioPreview extends StatefulWidget {
-  const _AudioPreview({required this.path, required this.name, this.alignTop = false});
+  const _AudioPreview({
+    required this.path,
+    required this.name,
+    this.alignTop = false,
+    this.remote = false,
+  });
   final String path;
   final String name;
   final bool alignTop;
+  final bool remote;
 
   @override
   State<_AudioPreview> createState() => _AudioPreviewState();
@@ -138,7 +182,11 @@ class _AudioPreviewState extends State<_AudioPreview> {
 
   Future<void> _load() async {
     try {
-      await _player.setFilePath(widget.path);
+      if (widget.remote) {
+        await _player.setUrl(widget.path);
+      } else {
+        await _player.setFilePath(widget.path);
+      }
       if (mounted) setState(() => _ready = true);
     } catch (_) {
       if (mounted) setState(() => _error = 'Unable to play this recording.');

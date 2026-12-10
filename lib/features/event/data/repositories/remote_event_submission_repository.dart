@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../domain/entities/event_submission.dart';
 import '../../domain/repositories/event_submission_repository.dart';
@@ -31,6 +32,16 @@ class RemoteEventSubmissionRepository implements EventSubmissionRepository {
         filename: attachment.name,
       );
       form.files.add(MapEntry('items[]', file));
+    }
+
+    if (kDebugMode) {
+      debugPrint('POST ${ApiClient.saveTimeSlotData} parameters:');
+      for (final field in form.fields) {
+        debugPrint('Key: ${field.key} | Value: ${field.value}');
+      }
+      for (final file in form.files) {
+        debugPrint('Key: ${file.key} | Value: ${file.value.filename}');
+      }
     }
 
     final response = await _dio.post<dynamic>(
