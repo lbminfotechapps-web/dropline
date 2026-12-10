@@ -23,6 +23,9 @@ class ApiClient {
   //static const String baseUrl = "https://lbmsites.in/dropline/MobileApi/App";
 
   static const String login = '/login';
+  static const String getCountry = '/get_country';
+  static const String getJobTrade = '/get_job_trade';
+  static const String updateUserProfile = '/update_user_profile';
 
   static const String getProject = "/get_project";
   static const String get_Project = "/get_project";

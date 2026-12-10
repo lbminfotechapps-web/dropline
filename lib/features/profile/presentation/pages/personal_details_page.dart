@@ -5,19 +5,20 @@ import 'package:country_code_picker/country_code_picker.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
-// ===========================================
-// PERSONAL DETAILS DATA MODEL
-// ===========================================
-
-// ===========================================
-// PERSONAL DETAILS PAGE
-// ===========================================
+import '../../domain/entities/profile_details.dart';
+import '../../domain/entities/profile_option.dart';
 
 class PersonalDetailsPage extends StatefulWidget {
-  const PersonalDetailsPage({super.key});
+  const PersonalDetailsPage({
+    super.key,
+    this.details = const ProfileDetails(),
+    this.countries = const [],
+  });
+
+  final ProfileDetails details;
+  final List<ProfileOption> countries;
 
   @override
   State<PersonalDetailsPage> createState() => _PersonalDetailsPageState();
@@ -29,7 +30,8 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
   final TextEditingController _nameController = TextEditingController();
   late final TextEditingController _phoneController = TextEditingController();
   late final TextEditingController _emailController = TextEditingController();
-  late final TextEditingController _companyController = TextEditingController();
+  final _userTypeController = TextEditingController();
+  final _languageIdController = TextEditingController();
 
   late final TextEditingController _address1Controller =
       TextEditingController();
@@ -39,39 +41,32 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
   late final TextEditingController _regionController = TextEditingController();
   late final TextEditingController _postalController = TextEditingController();
 
-  String _language = '';
   String _phoneCountryCode = 'GB';
   String _addressCountry = '';
   String _photoPath = '';
+  String? _dialCode;
 
   bool _addressExpanded = false;
   bool _hasChanges = false;
 
   final _imagePicker = ImagePicker();
 
-  static const _languages = [
-    'English',
-    'Hindi',
-    'Marathi',
-    'Gujarati',
-    'Tamil',
-    'Other',
-  ];
-
-  // Replace these sample choices with your actual
-  // supported countries or backend country list.
-  static const _countries = [
-    'United Kingdom',
-    'India',
-    'United States',
-    'Canada',
-    'Australia',
-    'Other',
-  ];
-
   @override
   void initState() {
     super.initState();
+    final details = widget.details;
+    _nameController.text = details.fullName;
+    _phoneController.text = details.contactNumber;
+    _emailController.text = details.email;
+    _userTypeController.text = details.userType;
+    _languageIdController.text = details.languageId;
+    _address1Controller.text = details.addressLine1;
+    _address2Controller.text = details.addressLine2;
+    _cityController.text = details.townCity;
+    _regionController.text = details.stateCountryRegion;
+    _postalController.text = details.postcodeZipcode;
+    _addressCountry = details.addressCountryId;
+    _photoPath = details.photoPath;
   }
 
   @override
@@ -79,7 +74,8 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
     _nameController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
-    _companyController.dispose();
+    _userTypeController.dispose();
+    _languageIdController.dispose();
     _address1Controller.dispose();
     _address2Controller.dispose();
     _cityController.dispose();
@@ -132,6 +128,26 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
       setState(() => _addressExpanded = true);
       return;
     }
+    final phone = _phoneController.text.trim();
+    Navigator.pop(
+      context,
+      ProfileDetails(
+        fullName: _nameController.text.trim(),
+        contactNumber: phone.startsWith('+')
+            ? phone
+            : '${_dialCode ?? ''}$phone',
+        email: _emailController.text.trim(),
+        userType: _userTypeController.text.trim(),
+        languageId: _languageIdController.text.trim(),
+        addressLine1: _address1Controller.text.trim(),
+        addressLine2: _address2Controller.text.trim(),
+        townCity: _cityController.text.trim(),
+        stateCountryRegion: _regionController.text.trim(),
+        postcodeZipcode: _postalController.text.trim(),
+        addressCountryId: _addressCountry,
+        photoPath: _photoPath,
+      ),
+    );
   }
 
   @override
@@ -204,24 +220,27 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                           ),
                           searchDecoration: InputDecoration(
                             hintText: 'Search country or code',
-                            hintStyle: TextStyle(color: context.mutedColor(Colors.white70)),
-                            prefixIcon: Icon(Icons.search, color: context.foregroundColor(Colors.white)),
+                            hintStyle: TextStyle(
+                              color: context.mutedColor(Colors.white70),
+                            ),
+                            prefixIcon: Icon(
+                              Icons.search,
+                              color: context.foregroundColor(Colors.white),
+                            ),
                           ),
                           onChanged: (country) {
                             final code = country.code;
-                            if (code == null || code == _phoneCountryCode)
+                            if (code == null || code == _phoneCountryCode) {
                               return;
+                            }
                             setState(() {
                               _phoneCountryCode = code;
+                              _dialCode = country.dialCode;
                               _hasChanges = true;
                             });
                           },
                         ),
                         requiredField: true,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'[0-9 ]')),
-                          LengthLimitingTextInputFormatter(20),
-                        ],
                       ),
 
                       _buildInput(
@@ -233,23 +252,18 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                       ),
 
                       _buildInput(
-                        label: 'Company / employer (optional)',
-                        hint: 'Add company',
-                        controller: _companyController,
-                        capitalized: true,
+                        label: 'User type',
+                        hint: 'Employer',
+                        controller: _userTypeController,
+                        requiredField: true,
                       ),
 
-                      _buildDropdown(
-                        label: 'Preferred language',
-                        hint: 'Select language',
-                        value: _language,
-                        options: _languages,
-                        onChanged: (value) {
-                          setState(() {
-                            _language = value;
-                            _hasChanges = true;
-                          });
-                        },
+                      _buildInput(
+                        label: 'Preferred language ID',
+                        hint: 'Enter your language ID',
+                        controller: _languageIdController,
+                        keyboardType: TextInputType.number,
+                        requiredField: true,
                       ),
 
                       const SizedBox(height: 18),
@@ -290,11 +304,11 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                 width: 1.5,
               ),
             ),
-            child: _photoPath != null
+            child: _photoPath.isNotEmpty
                 ? Image.file(
-                    File(_photoPath!),
+                    File(_photoPath),
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Icon(
+                    errorBuilder: (_, _, _) => Icon(
                       Icons.person_outline_rounded,
                       color: context.linkColor(AppColors.iconColor),
                       size: 38,
@@ -335,7 +349,6 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
     bool validateEmail = false,
     bool capitalized = false,
     Widget? prefixIcon,
-    List<TextInputFormatter>? inputFormatters,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 19),
@@ -354,7 +367,6 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
           TextFormField(
             controller: controller,
             keyboardType: keyboardType,
-            inputFormatters: inputFormatters,
             textCapitalization: capitalized
                 ? TextCapitalization.words
                 : TextCapitalization.none,
@@ -433,7 +445,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
     required String label,
     required String hint,
     required String value,
-    required List<String> options,
+    required List<ProfileOption> options,
     required ValueChanged<String> onChanged,
   }) {
     return Padding(
@@ -451,7 +463,9 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
-            value: value.isEmpty || !options.contains(value) ? null : value,
+            initialValue: options.any((option) => option.id == value)
+                ? value
+                : null,
             isExpanded: true,
             dropdownColor: context.surfaceColor(AppColors.surface),
             icon: Icon(
@@ -471,8 +485,8 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
             ),
             items: options.map((option) {
               return DropdownMenuItem<String>(
-                value: option,
-                child: Text(option),
+                value: option.id,
+                child: Text(option.name),
               );
             }).toList(),
             onChanged: (selected) {
@@ -493,7 +507,9 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(13),
-                borderSide: BorderSide(color: context.accentColor(AppColors.primary)),
+                borderSide: BorderSide(
+                  color: context.accentColor(AppColors.primary),
+                ),
               ),
             ),
           ),
@@ -586,7 +602,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                     label: 'Address country',
                     hint: 'Select address country',
                     value: _addressCountry,
-                    options: _countries,
+                    options: widget.countries,
                     onChanged: (selected) {
                       setState(() {
                         _addressCountry = selected;
@@ -644,7 +660,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
             ),
           ),
           child: const Text(
-            'Save changes',
+            'Done',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
           ),
         ),

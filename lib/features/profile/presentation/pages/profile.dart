@@ -1,6 +1,16 @@
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:country_code_picker/country_code_picker.dart';
 import 'package:dropline/core/router/app_router.dart';
+import 'package:dropline/core/di/global_di.dart';
+import 'package:dropline/core/secure_storage/secure_storage.dart';
+
+import '../../domain/entities/profile_details.dart';
+import '../../domain/entities/profile_option.dart';
+import '../../domain/entities/profile_update.dart';
+import '../../domain/entities/saved_profile.dart';
+import '../../domain/repositories/profile_cache.dart';
+import '../../domain/usecases/load_profile_options.dart';
+import '../../domain/usecases/update_user_profile.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:flutter/material.dart';
 
@@ -15,14 +25,9 @@ class MyProfilePage extends StatefulWidget {
 }
 
 class _MyProfilePageState extends State<MyProfilePage> {
-  String? _country;
-  String? _jobTitle;
+  ProfileOption? _country;
+  ProfileOption? _jobTitle;
   String _kinPhoneCountryCode = 'GB';
-
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _addressController = TextEditingController();
 
   final _kinNameController = TextEditingController();
   final _kinPhoneController = TextEditingController();
@@ -30,33 +35,88 @@ class _MyProfilePageState extends State<MyProfilePage> {
 
   bool _hasChanges = false;
 
-  final List<String> _countries = [
-    'United Kingdom',
-    'India',
-    'United States',
-    'Canada',
-    'Australia',
-    'Other',
-  ];
+  List<ProfileOption> _countries = const [];
+  List<ProfileOption> _jobs = const [];
+  bool _loadingOptions = false;
+  bool _optionsFailed = false;
+  bool _saving = false;
+  ProfileDetails? _details;
+  bool _restoring = true;
+  String _profileUserId = '';
+  ProfileOption? _savedAddressCountry;
 
-  final List<String> _jobs = [
-    'Site Manager',
-    'Supervisor',
-    'Engineer',
-    'Electrician',
-    'Plumber',
-    'Carpenter',
-    'Painter',
-    'Labourer',
-    'Other',
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _restoreProfile();
+    _loadOptions();
+  }
+
+  Future<void> _restoreProfile() async {
+    try {
+      final userId = (await sl<SecureStorage>().getUserId()).trim();
+      if (!mounted) return;
+      _profileUserId = userId;
+      final cached = await sl<ProfileCache>().read(userId);
+      if (!mounted || cached == null) return;
+      final update = cached.update;
+      setState(() {
+        _details = update.details;
+        _country = _savedOption(update.countryId, cached.countryName);
+        _jobTitle = _savedOption(update.jobTradeId, cached.jobTradeName);
+        _savedAddressCountry = _savedOption(
+          update.details.addressCountryId,
+          cached.addressCountryName,
+        );
+        _kinNameController.text = update.kinName;
+        _kinRelationshipController.text = update.kinRelationship;
+        _kinPhoneController.text = update.kinPhoneNumber;
+      });
+    } catch (error) {
+      debugPrint('Profile cache read failed (${error.runtimeType}).');
+    } finally {
+      if (mounted) setState(() => _restoring = false);
+    }
+  }
+
+  ProfileOption? _savedOption(String id, String name) =>
+      id.isEmpty ? null : ProfileOption(id: id, name: name.isEmpty ? id : name);
+
+  List<ProfileOption> get _addressCountries {
+    final saved = _savedAddressCountry;
+    if (saved == null || _countries.any((option) => option.id == saved.id)) {
+      return _countries;
+    }
+    return [..._countries, saved];
+  }
+
+  Future<void> _loadOptions() async {
+    if (_loadingOptions) return;
+    setState(() {
+      _loadingOptions = true;
+      _optionsFailed = false;
+    });
+    try {
+      final useCase = sl<LoadProfileOptions>();
+      final results = await Future.wait([
+        useCase.countries(),
+        useCase.jobTrades(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _countries = results[0];
+        _jobs = results[1];
+      });
+    } catch (error) {
+      debugPrint('Profile options request failed (${error.runtimeType}).');
+      if (mounted) setState(() => _optionsFailed = true);
+    } finally {
+      if (mounted) setState(() => _loadingOptions = false);
+    }
+  }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _phoneController.dispose();
-    _addressController.dispose();
     _kinNameController.dispose();
     _kinPhoneController.dispose();
     _kinRelationshipController.dispose();
@@ -71,10 +131,21 @@ class _MyProfilePageState extends State<MyProfilePage> {
 
   Future<void> _showSelectionSheet({
     required String title,
-    required List<String> options,
-    required String? selected,
-    required ValueChanged<String> onSelected,
+    required List<ProfileOption> options,
+    required ProfileOption? selected,
+    required ValueChanged<ProfileOption> onSelected,
+    bool searchCountries = false,
   }) async {
+    if (_loadingOptions) return;
+    if (_optionsFailed) {
+      await _loadOptions();
+      if (!mounted || _optionsFailed) return;
+      options = searchCountries ? _countries : _jobs;
+    }
+    var matches = options;
+    var searching = false;
+    var searchFailed = false;
+    var searchVersion = 0;
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: context.surfaceColor(AppColors.sheetBackground),
@@ -83,8 +154,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetContext) {
-        return ConstrainedBox(
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.75,
           ),
@@ -114,14 +185,59 @@ class _MyProfilePageState extends State<MyProfilePage> {
                   ),
                 ),
                 const SizedBox(height: 16),
+                if (searchCountries)
+                  TextField(
+                    decoration: const InputDecoration(
+                      hintText: 'Search countries',
+                      prefixIcon: Icon(Icons.search),
+                    ),
+                    textInputAction: TextInputAction.search,
+                    onChanged: (value) async {
+                      final version = ++searchVersion;
+                      final query = value.trim();
+                      setSheetState(() {
+                        searching = query.isNotEmpty;
+                        searchFailed = false;
+                        if (query.isEmpty) matches = options;
+                      });
+                      if (query.isEmpty) return;
+                      await Future<void>.delayed(
+                        const Duration(milliseconds: 300),
+                      );
+                      if (!context.mounted || version != searchVersion) return;
+                      try {
+                        final countries = await sl<LoadProfileOptions>()
+                            .countries(countryName: query);
+                        if (!context.mounted || version != searchVersion) {
+                          return;
+                        }
+                        setSheetState(() {
+                          matches = countries;
+                          searching = false;
+                        });
+                      } catch (_) {
+                        if (!context.mounted || version != searchVersion) {
+                          return;
+                        }
+                        setSheetState(() {
+                          searchFailed = true;
+                          searching = false;
+                        });
+                      }
+                    },
+                  ),
+                if (searching) const LinearProgressIndicator(),
+                if (searchFailed) const Text('Unable to search countries.'),
+                if (!searching && !searchFailed && matches.isEmpty)
+                  const Text('No options found.'),
                 Flexible(
                   child: ListView.separated(
                     shrinkWrap: true,
-                    itemCount: options.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemCount: matches.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
-                      final option = options[index];
-                      final isSelected = selected == option;
+                      final option = matches[index];
+                      final isSelected = selected?.id == option.id;
 
                       return Material(
                         color: context.surfaceColor(AppColors.cardBackground),
@@ -149,7 +265,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    option,
+                                    option.name,
                                     style: TextStyle(
                                       color: context.foregroundColor(
                                         AppColors.textPrimary,
@@ -161,7 +277,9 @@ class _MyProfilePageState extends State<MyProfilePage> {
                                 if (isSelected)
                                   Icon(
                                     Icons.check_circle_rounded,
-                                    color: context.accentColor(AppColors.primary),
+                                    color: context.accentColor(
+                                      AppColors.primary,
+                                    ),
                                     size: 21,
                                   ),
                               ],
@@ -175,8 +293,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
               ],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -288,42 +406,48 @@ class _MyProfilePageState extends State<MyProfilePage> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: context.accentColor(AppColors.primary)),
+            borderSide: BorderSide(
+              color: context.accentColor(AppColors.primary),
+            ),
           ),
         ),
       ),
     );
   }
 
-  // void _openPersonalDetails() {
-  //   _showDetailsSheet(
-  //     title: 'Personal details',
-  //     fields: [
-  //       _inputField('Full name', _nameController),
-  //       _inputField(
-  //         'Email address',
-  //         _emailController,
-  //         keyboardType: TextInputType.emailAddress,
-  //       ),
-  //       _inputField(
-  //         'Phone number',
-  //         _phoneController,
-  //         keyboardType: TextInputType.phone,
-  //       ),
-  //       _inputField('Address', _addressController),
-  //     ],
-  //   );
-  // }
-
-  // Future<void> _openPersonalDetails() async {
-
-  //   if (!mounted || result == null) return;
-
-  //   setState(() {
-  //     _personalDetails = result;
-  //     _hasChanges = true;
-  //   });
-  // }
+  Future<void> _openPersonalDetails() async {
+    if (_loadingOptions && _details == null) return;
+    if (_optionsFailed && _details == null) {
+      await _loadOptions();
+      if (!mounted || _optionsFailed) return;
+    }
+    try {
+      final login = await sl<SecureStorage>().readLoginResponse();
+      if (!mounted) return;
+      final user = login?.result.firstOrNull;
+      final result = await context.push<ProfileDetails>(
+        AppRouter.personalDetails,
+        extra: (
+          details:
+              _details ??
+              ProfileDetails(
+                fullName: user?.name ?? '',
+                contactNumber: user?.mobileNo ?? '',
+                email: user?.email ?? '',
+                addressLine1: user?.address ?? '',
+              ),
+          countries: _addressCountries,
+        ),
+      );
+      if (!mounted || result == null) return;
+      setState(() {
+        _details = result;
+        _hasChanges = true;
+      });
+    } catch (_) {
+      if (mounted) _showMessage('Unable to open personal details.');
+    }
+  }
 
   void _openNextOfKin() {
     _showDetailsSheet(
@@ -365,7 +489,10 @@ class _MyProfilePageState extends State<MyProfilePage> {
             searchDecoration: InputDecoration(
               hintText: 'Search country or code',
               hintStyle: TextStyle(color: context.mutedColor(Colors.white70)),
-              prefixIcon: Icon(Icons.search, color: context.foregroundColor(Colors.white)),
+              prefixIcon: Icon(
+                Icons.search,
+                color: context.foregroundColor(Colors.white),
+              ),
             ),
             onChanged: (country) {
               final code = country.code;
@@ -426,7 +553,9 @@ class _MyProfilePageState extends State<MyProfilePage> {
                 onPressed: () => Navigator.pop(context),
                 child: Text(
                   'Close',
-                  style: TextStyle(color: context.accentColor(AppColors.primary)),
+                  style: TextStyle(
+                    color: context.accentColor(AppColors.primary),
+                  ),
                 ),
               ),
             ],
@@ -436,16 +565,62 @@ class _MyProfilePageState extends State<MyProfilePage> {
     );
   }
 
-  void _saveChanges() {
-    if (!_hasChanges) return;
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
 
-    // TODO: Connect your profile repository / BLoC here.
-    // Do not clear _hasChanges until the API confirms success.
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Profile changes are ready. Connect the save API.'),
-      ),
-    );
+  Future<void> _saveChanges() async {
+    if (!_hasChanges || _saving || _restoring) return;
+    final details = _details;
+    if (details == null) {
+      _showMessage('Complete your personal details first.');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final userId = (await sl<SecureStorage>().getUserId()).trim();
+      if (userId != _profileUserId) {
+        throw StateError('Your sign-in changed. Reopen Profile before saving.');
+      }
+      final addressCountry = _addressCountries
+          .where((option) => option.id == details.addressCountryId)
+          .firstOrNull;
+      final result = await sl<UpdateUserProfile>()(
+        SavedProfile(
+          update: ProfileUpdate(
+            userId: userId,
+            details: details,
+            countryId: _country?.id ?? '',
+            kinName: _kinNameController.text.trim(),
+            kinRelationship: _kinRelationshipController.text.trim(),
+            kinPhoneNumber: _kinPhoneController.text.trim(),
+            jobTradeId: _jobTitle?.id ?? '',
+          ),
+          countryName: _country?.name ?? '',
+          jobTradeName: _jobTitle?.name ?? '',
+          addressCountryName: addressCountry?.name ?? '',
+        ),
+      );
+      if (!mounted) return;
+      setState(() {
+        _hasChanges = false;
+        _savedAddressCountry = addressCountry;
+      });
+      _showMessage(
+        result.cached
+            ? result.message
+            : '${result.message} Could not save the local copy.',
+      );
+    } on StateError catch (error) {
+      if (mounted) _showMessage(error.message.toString());
+    } catch (error) {
+      debugPrint('Profile update failed (${error.runtimeType}).');
+      if (mounted) _showMessage('Unable to save your profile. Try again.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -464,22 +639,30 @@ class _MyProfilePageState extends State<MyProfilePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // _buildHeader(),
-                      // const SizedBox(height: 23),
                       Expanded(
                         child: SingleChildScrollView(
                           child: Column(
                             children: [
+                              if (_loadingOptions || _restoring)
+                                const LinearProgressIndicator(),
+                              if (_optionsFailed)
+                                TextButton(
+                                  onPressed: _loadOptions,
+                                  child: const Text(
+                                    'Unable to load countries or trades. Retry',
+                                  ),
+                                ),
                               _profileCard(
                                 title: 'Country of Work',
                                 subtitle:
-                                    _country ??
+                                    _country?.name ??
                                     'Choose where you will be working.',
                                 icon: Icons.keyboard_arrow_down_rounded,
                                 onTap: () => _showSelectionSheet(
                                   title: 'Country of Work',
                                   options: _countries,
                                   selected: _country,
+                                  searchCountries: true,
                                   onSelected: (value) {
                                     setState(() {
                                       _country = value;
@@ -493,10 +676,11 @@ class _MyProfilePageState extends State<MyProfilePage> {
 
                               _profileCard(
                                 title: 'Personal details',
-                                subtitle: 'Name, contact and address',
+                                subtitle:
+                                    _details?.fullName ??
+                                    'Name, contact and address',
                                 icon: Icons.chevron_right_rounded,
-                                onTap: () =>
-                                    context.push(AppRouter.personalDetails),
+                                onTap: _openPersonalDetails,
                               ),
 
                               const SizedBox(height: 12),
@@ -541,7 +725,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
 
                               _profileCard(
                                 title: 'Job title / trade',
-                                subtitle: _jobTitle ?? 'Select your role',
+                                subtitle: _jobTitle?.name ?? 'Select your role',
                                 icon: Icons.keyboard_arrow_down_rounded,
                                 // icon: Icons.chevron_right_rounded,
                                 onTap: () => _showSelectionSheet(
@@ -566,7 +750,9 @@ class _MyProfilePageState extends State<MyProfilePage> {
                       SizedBox(
                         height: 52,
                         child: ElevatedButton(
-                          onPressed: _hasChanges ? _saveChanges : null,
+                          onPressed: _hasChanges && !_saving && !_restoring
+                              ? _saveChanges
+                              : null,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
                             foregroundColor: AppColors.primaryText,
@@ -581,9 +767,9 @@ class _MyProfilePageState extends State<MyProfilePage> {
                               borderRadius: BorderRadius.circular(14),
                             ),
                           ),
-                          child: const Text(
-                            'Save changes',
-                            style: TextStyle(
+                          child: Text(
+                            _saving ? 'Saving…' : 'Save changes',
+                            style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w500,
                             ),
@@ -601,49 +787,6 @@ class _MyProfilePageState extends State<MyProfilePage> {
     );
   }
 
-  Widget _buildHeader() {
-    return Row(
-      children: [
-        Material(
-          color: context.surfaceColor(AppColors.surface),
-          borderRadius: BorderRadius.circular(13),
-          child: InkWell(
-            onTap: () => Navigator.of(context).maybePop(),
-            borderRadius: BorderRadius.circular(13),
-            child: Container(
-              width: 45,
-              height: 45,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(
-                  color: context.borderColor(AppColors.border),
-                ),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: context.foregroundColor(AppColors.textPrimary),
-                size: 19,
-              ),
-            ),
-          ),
-        ),
-
-        const SizedBox(width: 14),
-
-        Expanded(
-          child: Text(
-            'My profile',
-            style: TextStyle(
-              color: context.foregroundColor(AppColors.textPrimary),
-              fontSize: 24,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _profileCard({
     required String title,
     String? subtitle,
@@ -655,7 +798,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
       color: context.surfaceColor(AppColors.cardBackground),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        onTap: onTap,
+        onTap: _saving || _restoring ? null : onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
           width: double.infinity,
