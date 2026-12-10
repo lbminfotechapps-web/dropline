@@ -37,19 +37,24 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
     }
     return [
       for (final event in result['events'] as List)
-        ..._parseEvent(event, result['date']),
+        ..._parseEvent(event, result['date'], result['area_event_det']),
     ];
   }
 
   Iterable<TimeSlotRecord> _parseEvent(
     dynamic event,
     dynamic resultDate,
+    Object? resultAreaEventDetails,
   ) sync* {
     if (event is! Map) throw const FormatException('Invalid event record.');
     final eventId = _text(event['event_id']);
     final projectId = _text(event['project_id']);
     final categoryId = _text(event['category_id']);
     final eventChoiceId = _text(event['event_category_event_id']);
+    final areaEventDetails = _firstDetails(
+      event['area_event_det'],
+      _formatAreaEventDetails(resultAreaEventDetails),
+    );
     final date = DateTime.tryParse(_text(event['date'] ?? resultDate));
     if (eventId.isEmpty || projectId.isEmpty || date == null) {
       throw const FormatException('Missing event ID, project ID or date.');
@@ -72,6 +77,10 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
         categoryId: categoryId,
         eventChoiceId: eventChoiceId,
         name: _text(file['file_name']),
+        areaEventDetails: _firstDetails(
+          file['area_event_det'],
+          areaEventDetails,
+        ),
         fileUrl:
             url != null &&
                 (url.scheme == 'http' || url.scheme == 'https') &&
@@ -90,6 +99,10 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
         eventChoiceId: eventChoiceId,
         name: 'Note',
         note: _text(note['note']),
+        areaEventDetails: _firstDetails(
+          note['area_event_det'],
+          areaEventDetails,
+        ),
       );
     }
   }
@@ -98,6 +111,32 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
     if (value == null) return const [];
     if (value is! List) throw const FormatException('Invalid event items.');
     return value.cast<Map>();
+  }
+
+  String _firstDetails(Object? value, String fallback) {
+    final details = _formatAreaEventDetails(value);
+    return details.isEmpty ? fallback : details;
+  }
+
+  String _formatAreaEventDetails(Object? value) {
+    if (value is Map) {
+      return value.entries
+          .map((entry) {
+            final details = _formatAreaEventDetails(entry.value);
+            if (details.isEmpty) return '';
+            final label = entry.key.toString().replaceAll('_', ' ').trim();
+            return label.isEmpty ? details : '$label: $details';
+          })
+          .where((line) => line.isNotEmpty)
+          .join('\n');
+    }
+    if (value is List) {
+      return value
+          .map(_formatAreaEventDetails)
+          .where((line) => line.isNotEmpty)
+          .join('\n');
+    }
+    return _text(value).trim();
   }
 
   String _text(dynamic value) => value?.toString() ?? '';

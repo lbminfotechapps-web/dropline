@@ -9,6 +9,7 @@ import '../../domain/entities/profile_option.dart';
 import '../../domain/entities/profile_update.dart';
 import '../../domain/entities/saved_profile.dart';
 import '../../domain/repositories/profile_cache.dart';
+import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/load_profile_options.dart';
 import '../../domain/usecases/update_user_profile.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
@@ -28,6 +29,15 @@ class _MyProfilePageState extends State<MyProfilePage> {
   ProfileOption? _country;
   ProfileOption? _jobTitle;
   String _kinPhoneCountryCode = 'GB';
+  String _healthSupport = '';
+  late final Future<void> _healthSupportLoad;
+  bool _openingHealthSupport = false;
+
+  static const _healthSupportChoices = [
+    'Request a private conversation',
+    'No additional support needed',
+    'Prefer not to say',
+  ];
 
   final _kinNameController = TextEditingController();
   final _kinPhoneController = TextEditingController();
@@ -48,7 +58,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
   @override
   void initState() {
     super.initState();
-    _restoreProfile();
+    _healthSupportLoad = _restoreProfile().then((_) => _loadHealthSupport());
     _loadOptions();
   }
 
@@ -71,11 +81,27 @@ class _MyProfilePageState extends State<MyProfilePage> {
         _kinNameController.text = update.kinName;
         _kinRelationshipController.text = update.kinRelationship;
         _kinPhoneController.text = update.kinPhoneNumber;
+        _healthSupport = update.healthSupport;
       });
     } catch (error) {
       debugPrint('Profile cache read failed (${error.runtimeType}).');
     } finally {
       if (mounted) setState(() => _restoring = false);
+    }
+  }
+
+  Future<void> _loadHealthSupport() async {
+    if (!mounted || _profileUserId.isEmpty) return;
+    try {
+      final profile = await sl<GetUserProfile>()(_profileUserId);
+      final preference = profile.healthSupport;
+      if (mounted && preference != null) {
+        setState(() => _healthSupport = preference);
+      }
+    } catch (error) {
+      debugPrint(
+        'Profile health preference request failed (${error.runtimeType}).',
+      );
     }
   }
 
@@ -508,61 +534,127 @@ class _MyProfilePageState extends State<MyProfilePage> {
     );
   }
 
-  void _openHealthSupport() {
-    showModalBottomSheet<void>(
+  Future<void> _openHealthSupport() async {
+    if (_openingHealthSupport) return;
+    _openingHealthSupport = true;
+    await _healthSupportLoad;
+    _openingHealthSupport = false;
+    if (!mounted || _saving) return;
+    var selection = _healthSupport;
+    final result = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: context.surfaceColor(AppColors.sheetBackground),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.lock_outline_rounded,
-                color: context.accentColor(AppColors.primary),
-                size: 36,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Health & support',
-                style: TextStyle(
-                  color: context.foregroundColor(AppColors.textPrimary),
-                  fontSize: 21,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'This section is private. Health and '
-                'support details can be added when the '
-                'secure profile feature is available.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: context.mutedColor(AppColors.textSecondary),
-                  fontSize: 13,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(
-                  'Close',
-                  style: TextStyle(
-                    color: context.accentColor(AppColors.primary),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final foreground = context.foregroundColor(AppColors.textPrimary);
+          final muted = context.mutedColor(AppColors.textSecondary);
+          final border = context.borderColor(AppColors.border);
+          return SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Health & support',
+                          style: TextStyle(
+                            color: foreground,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Text('Private', style: TextStyle(color: muted)),
+                    ],
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Would you like to discuss support for working safely?',
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  RadioGroup<String>(
+                    groupValue: selection,
+                    onChanged: (value) {
+                      if (value != null) setSheetState(() => selection = value);
+                    },
+                    child: Column(
+                      children: [
+                        for (final choice in _healthSupportChoices)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Material(
+                              color: context.surfaceColor(
+                                AppColors.cardBackground,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                side: BorderSide(color: border),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: RadioListTile<String>(
+                                value: choice,
+                                activeColor: context.accentColor(
+                                  AppColors.primary,
+                                ),
+                                title: Text(
+                                  choice,
+                                  style: TextStyle(color: foreground),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'You can discuss relevant health concerns privately.',
+                    style: TextStyle(color: muted),
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: border),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'Private by default. Share a saved preference on My card only if you choose.',
+                      style: TextStyle(color: muted),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: selection.isEmpty
+                        ? null
+                        : () => Navigator.pop(sheetContext, selection),
+                    child: const Text('Done'),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
+    if (!mounted || result == null || result == _healthSupport) return;
+    setState(() {
+      _healthSupport = result;
+      _hasChanges = true;
+    });
   }
 
   void _showMessage(String message) {
@@ -580,6 +672,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
     }
     setState(() => _saving = true);
     try {
+      await _healthSupportLoad;
+      if (!mounted) return;
       final userId = (await sl<SecureStorage>().getUserId()).trim();
       if (userId != _profileUserId) {
         throw StateError('Your sign-in changed. Reopen Profile before saving.');
@@ -597,6 +691,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
             kinRelationship: _kinRelationshipController.text.trim(),
             kinPhoneNumber: _kinPhoneController.text.trim(),
             jobTradeId: _jobTitle?.id ?? '',
+            healthSupport: _healthSupport,
           ),
           countryName: _country?.name ?? '',
           jobTradeName: _jobTitle?.name ?? '',

@@ -25,6 +25,7 @@ class ApiClient {
   static const String login = '/login';
   static const String getCountry = '/get_country';
   static const String getJobTrade = '/get_job_trade';
+  static const String getUserProfile = '/get_user_profile';
   static const String updateUserProfile = '/update_user_profile';
 
   static const String getProject = "/get_project";

@@ -1,4 +1,4 @@
-import 'package:dropline/core/api_constant/api_client.dart';
+import '../services/certificate_documents.dart';
 import 'package:dropline/features/certificate/domain/entity/certificate_entity.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
@@ -12,8 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
-import 'package:dio/dio.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 enum CertificateFilter { All, Expired, Expiring }
@@ -102,16 +100,6 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     });
   }
 
-  String _documentUrl(String file) {
-    final path = file.trim();
-    if (path.isEmpty) return '';
-    final uri = Uri.tryParse(path);
-    if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
-      return path;
-    }
-    return '${ApiClient.documentBaseUrl}${path.replaceFirst(RegExp(r'^/+'), '')}';
-  }
-
   Future<void> _shareSelected() async {
     final selected = _certificates
         .where((item) => _selectedIds.contains(item.certificateId))
@@ -123,23 +111,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
         : box.localToGlobal(Offset.zero) & box.size;
     setState(() => _sharing = true);
     try {
-      final directory = await getTemporaryDirectory();
-      final files = <XFile>[];
-      final dio = Dio();
-      for (var i = 0; i < selected.length; i++) {
-        final url = _documentUrl(selected[i].certificateFile);
-        if (url.isEmpty)
-          throw Exception('A selected certificate has no document.');
-        final uri = Uri.parse(url);
-        final name = uri.pathSegments.isEmpty
-            ? 'document'
-            : uri.pathSegments.last;
-        final safeName = name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-        final path =
-            '${directory.path}/certificate_${DateTime.now().microsecondsSinceEpoch}_${i}_$safeName';
-        await dio.download(url, path);
-        files.add(XFile(path));
-      }
+      final files = await downloadCertificateDocuments(selected);
       if (!mounted) return;
       await SharePlus.instance.share(
         ShareParams(files: files, sharePositionOrigin: origin),
@@ -436,7 +408,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
       itemBuilder: (context, index) {
         final item = items[index];
         final isSelected = _selectedIds.contains(item.certificateId);
-        final documentUrl = _documentUrl(item.certificateFile);
+        final documentUrl = certificateDocumentUrl(item.certificateFile);
         final imagePath = (Uri.tryParse(documentUrl)?.path ?? '').toLowerCase();
         final isImage = RegExp(
           r'\.(jpg|jpeg|png|gif|webp)$',
