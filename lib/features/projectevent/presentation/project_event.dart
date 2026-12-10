@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-
 class ProjectEventPage extends StatefulWidget {
   const ProjectEventPage({
     super.key,
@@ -87,9 +86,15 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
 
   Future<void> load() async {
     if (!mounted) return;
-    setState(() { loading = true; loadFailed = false; });
+    setState(() {
+      loading = true;
+      loadFailed = false;
+    });
     if (widget.loginUserId.trim().isEmpty || widget.projectId.trim().isEmpty) {
-      setState(() { loading = false; loadFailed = true; });
+      setState(() {
+        loading = false;
+        loadFailed = true;
+      });
       error('Login user ID or project ID not available');
       return;
     }
@@ -100,24 +105,43 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     }
     try {
       final raw = (await SharedPreferences.getInstance()).getString(keyName);
-      final stored = raw == null ? <_EventCategory>[] : (jsonDecode(raw) as List).map(_EventCategory.fromJson).toList();
-      _cachedCategories = [...categories, ...stored.where((old) => !categories.any((c) =>
-        old.id.isNotEmpty ? c.id == old.id : c.name.trim().toLowerCase() == old.name.trim().toLowerCase()))];
+      final stored = raw == null
+          ? <_EventCategory>[]
+          : (jsonDecode(raw) as List).map(_EventCategory.fromJson).toList();
+      _cachedCategories = [
+        ...categories,
+        ...stored.where(
+          (old) => !categories.any(
+            (c) => old.id.isNotEmpty
+                ? c.id == old.id
+                : c.name.trim().toLowerCase() == old.name.trim().toLowerCase(),
+          ),
+        ),
+      ];
     } catch (_) {
       _cachedCategories = List<_EventCategory>.of(categories);
       error('Unable to read locally saved events.');
     }
     if (!mounted) return;
-    context.read<ProjectEventBloc>().add(GetEventCategoryEvent(
-      loginUserId: widget.loginUserId,
-      projectId: widget.projectId,
-    ));
+    context.read<ProjectEventBloc>().add(
+      GetEventCategoryEvent(
+        loginUserId: widget.loginUserId,
+        projectId: widget.projectId,
+      ),
+    );
   }
 
   String _localSnapshot() {
-    final inactive = _cachedCategories.where((old) => !categories.any((c) =>
-      old.id.isNotEmpty ? c.id == old.id : c.name.trim().toLowerCase() == old.name.trim().toLowerCase()));
-    return jsonEncode([...categories, ...inactive].map((c) => c.toJson()).toList());
+    final inactive = _cachedCategories.where(
+      (old) => !categories.any(
+        (c) => old.id.isNotEmpty
+            ? c.id == old.id
+            : c.name.trim().toLowerCase() == old.name.trim().toLowerCase(),
+      ),
+    );
+    return jsonEncode(
+      [...categories, ...inactive].map((c) => c.toJson()).toList(),
+    );
   }
 
   Future<void> save() {
@@ -177,7 +201,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   }
 
   void createCategory() {
-    if (isCategorySubmitting || loading || closing || loadFailed) return;
+    if (isCategorySubmitting || loading || closing) return;
 
     final name = categoryText.text.trim();
     if (name.isEmpty) {
@@ -202,11 +226,13 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => isCategorySubmitting = true);
 
-    bloc.add(SubmitEventCategoryEvent(
-      loginUserId: widget.loginUserId,
-      projectId: widget.projectId,
-      eventCategoryName: name,
-    ));
+    bloc.add(
+      SubmitEventCategoryEvent(
+        loginUserId: widget.loginUserId,
+        projectId: widget.projectId,
+        eventCategoryName: name,
+      ),
+    );
   }
 
   void projectEventListener(BuildContext context, ProjectEventState state) {
@@ -220,20 +246,39 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       setState(() => closing = false);
       error(state.message);
     } else if (state is GetEventCategoryLoading) {
-      setState(() { loading = true; loadFailed = false; });
+      setState(() {
+        loading = true;
+        loadFailed = false;
+      });
     } else if (state is GetEventCategorySuccess) {
       final previousId = current?.id;
       final desiredName = _selectAfterRefresh;
-      final byId = {for (final c in _cachedCategories) if (c.id.isNotEmpty) c.id: c.events};
-      final legacyByName = {for (final c in _cachedCategories) if (c.id.isEmpty) c.name.trim().toLowerCase(): c.events};
-      final updated = state.response.result.map((item) => _EventCategory(
-        item.eventCategoryName,
-        List<String>.of(byId[item.eventCategoryId] ?? legacyByName[item.eventCategoryName.trim().toLowerCase()] ?? const <String>[]),
-        id: item.eventCategoryId,
-      )).toList();
-      final index = updated.indexWhere((c) => desiredName != null
-          ? c.name.trim().toLowerCase() == desiredName.trim().toLowerCase()
-          : c.id == previousId);
+      final byId = {
+        for (final c in _cachedCategories)
+          if (c.id.isNotEmpty) c.id: c.events,
+      };
+      final legacyByName = {
+        for (final c in _cachedCategories)
+          if (c.id.isEmpty) c.name.trim().toLowerCase(): c.events,
+      };
+      final updated = state.response.result
+          .map(
+            (item) => _EventCategory(
+              item.eventCategoryName,
+              List<String>.of(
+                byId[item.eventCategoryId] ??
+                    legacyByName[item.eventCategoryName.trim().toLowerCase()] ??
+                    const <String>[],
+              ),
+              id: item.eventCategoryId,
+            ),
+          )
+          .toList();
+      final index = updated.indexWhere(
+        (c) => desiredName != null
+            ? c.name.trim().toLowerCase() == desiredName.trim().toLowerCase()
+            : c.id == previousId,
+      );
       setState(() {
         categories.clear();
         categories.addAll(updated);
@@ -244,7 +289,10 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       });
       save();
     } else if (state is GetEventCategoryError) {
-      setState(() { loading = false; loadFailed = true; });
+      setState(() {
+        loading = false;
+        loadFailed = true;
+      });
       error(state.message);
     } else if (state is SubmitEventCategoryLoading) {
       setState(() => isCategorySubmitting = true);
@@ -260,10 +308,12 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
         addText.clear();
       });
       FocusManager.instance.primaryFocus?.unfocus();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(state.response.message),
-        backgroundColor: Colors.green,
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(state.response.message),
+          backgroundColor: Colors.green,
+        ),
+      );
       load();
     } else if (state is SubmitEventCategoryError) {
       setState(() => isCategorySubmitting = false);
@@ -323,7 +373,8 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   }
 
   Future<void> done() async {
-    if (closing || loading || loadFailed || newCategory || isCategorySubmitting) return;
+    if (closing || loading || loadFailed || newCategory || isCategorySubmitting)
+      return;
     if (!saveEdit()) return;
     if (addText.text.trim().isNotEmpty && !addEvents()) return;
 
@@ -336,8 +387,11 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       error('Please add at least one event');
       return;
     }
-    if (widget.loginUserId.trim().isEmpty || widget.projectId.trim().isEmpty ||
-        eventData.any((e) => e.eventCategoryId.trim().isEmpty || e.eventName.isEmpty)) {
+    if (widget.loginUserId.trim().isEmpty ||
+        widget.projectId.trim().isEmpty ||
+        eventData.any(
+          (e) => e.eventCategoryId.trim().isEmpty || e.eventName.isEmpty,
+        )) {
       error('Invalid user, project, category or event name');
       return;
     }
@@ -353,11 +407,13 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       return;
     }
     if (!mounted) return;
-    bloc.add(SubmitEventDataEvent(
-      loginUserId: widget.loginUserId,
-      projectId: widget.projectId,
-      eventData: eventData,
-    ));
+    bloc.add(
+      SubmitEventDataEvent(
+        loginUserId: widget.loginUserId,
+        projectId: widget.projectId,
+        eventData: eventData,
+      ),
+    );
   }
 
   Future<void> _finishSubmission(String message) async {
@@ -379,12 +435,16 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       cleanupFailed = true;
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(cleanupFailed
-        ? 'Events submitted, but draft cleanup failed. Do not resubmit old drafts.'
-        : (message.isEmpty ? 'Events submitted successfully' : message)),
-      backgroundColor: cleanupFailed ? Colors.orange : Colors.green,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          cleanupFailed
+              ? 'Events submitted, but draft cleanup failed. Do not resubmit old drafts.'
+              : (message.isEmpty ? 'Events submitted successfully' : message),
+        ),
+        backgroundColor: cleanupFailed ? Colors.orange : Colors.green,
+      ),
+    );
     setState(() => closing = false);
     Navigator.of(context).pop(true);
   }
@@ -411,34 +471,40 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       ),
     ),
   );
-  Widget action(String text, VoidCallback? press, {double height = 78}) =>
-      SizedBox(
-        width: 70,
-        height: height,
-        child: FilledButton(
-          onPressed: press,
-          style: FilledButton.styleFrom(
-            backgroundColor: primaryAccent,
-            foregroundColor: bg,
-            padding: EdgeInsets.zero,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(11),
-            ),
-          ),
-          child: Text(text, style: const TextStyle(fontSize: 16)),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
-    final section = TextStyle(
-      fontSize: 15,
-      color: white,
-      fontWeight: FontWeight.w600,
-    );
-    final help = TextStyle(fontSize: 12, color: muted);
     final c = current;
-    final canAddEvents = c != null && !newCategory && !closing;
+    final creating = newCategory || c == null;
+    final canAddEvents = !creating && !closing && !isCategorySubmitting;
+    final accent = WhiteAppTheme.isEnabled(context)
+        ? const Color(0xFF1752E8)
+        : context.accentColor(primaryAccent);
+    final inputFill = context.backgroundColor(const Color(0xFF123449));
+    final help = TextStyle(fontSize: 12, color: muted);
+
+    Widget button(
+      String label,
+      VoidCallback? onPressed, {
+      double height = 50,
+    }) => SizedBox(
+      height: height,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: accent,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ),
+    );
+
+    InputDecoration input(String hint) =>
+        field(hint).copyWith(fillColor: inputFill);
+
     return BlocListener<ProjectEventBloc, ProjectEventState>(
       listener: projectEventListener,
       child: PopScope(
@@ -446,17 +512,30 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
         child: Scaffold(
           backgroundColor: bg,
           appBar: CustomAppBar(
-            title: widget.projectName,
+            backgroundColor: bg,
+            title: 'Events',
+            subtitle: widget.projectName,
             actions: [
               TextButton(
-                onPressed: (loading || closing || loadFailed || newCategory || isCategorySubmitting)
+                onPressed:
+                    (loading ||
+                        closing ||
+                        loadFailed ||
+                        creating ||
+                        isCategorySubmitting)
                     ? null
                     : done,
                 child: Text(
-                  closing ? 'Saving...' : 'Done',
+                  closing ? 'Saving...' : 'Save & exit',
                   style: TextStyle(
-                    color: newCategory ? muted : context.accentColor(primaryAccent),
-                    fontWeight: FontWeight.w600,
+                    color:
+                        creating ||
+                            loading ||
+                            closing ||
+                            loadFailed ||
+                            isCategorySubmitting
+                        ? muted
+                        : accent,
                   ),
                 ),
               ),
@@ -464,318 +543,256 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
           ),
           body: SafeArea(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(15, 5, 15, 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Events',
-                              style: TextStyle(
-                                fontSize: 23,
-                                fontWeight: FontWeight.w600,
-                                color: white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Divider(color: border, height: 1),
                 Expanded(
                   child: loading
-                      ? Center(
-                          child: SizedBox(
-                            width: 144,
-                            child: LinearProgressIndicator(
-                              color: context.accentColor(primaryAccent),
-                              backgroundColor: surface,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                        )
-                      : loadFailed
-                      ? Center(
-                          child: TextButton(
-                            onPressed: () {
-                              setState(() {
-                                loadFailed = false;
-                                loading = true;
-                              });
-                              load();
-                            },
-                            child: const Text('Could not load categories. Retry'),
-                          ),
-                        )
+                      ? Center(child: CircularProgressIndicator(color: accent))
                       : ReorderableListView.builder(
-                          padding: const EdgeInsets.fromLTRB(14, 13, 14, 35),
+                          padding: const EdgeInsets.fromLTRB(14, 22, 14, 35),
                           header: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Category', style: section),
-                              const SizedBox(height: 8),
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: surface,
-                                  border: Border.all(color: border),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (!newCategory)
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: PopupMenuButton<int>(
-                                              tooltip: 'Select category',
-                                              enabled: categories.isNotEmpty && !closing,
-                                              initialValue: c == null
-                                                  ? null
-                                                  : selected,
-                                              onSelected: selectCategory,
-                                              position: PopupMenuPosition.under,
-                                              color: surface,
-                                              itemBuilder: (_) => [
-                                                for (final (index, category)
-                                                    in categories.indexed)
-                                                  CheckedPopupMenuItem<int>(
-                                                    value: index,
-                                                    checked: index == selected,
-                                                    child: Text(
-                                                      category.name,
-                                                      style: TextStyle(
-                                                        color: white,
-                                                      ),
-                                                    ),
-                                                  ),
-                                              ],
-                                              child: Container(
-                                                constraints: const BoxConstraints(
-                                                  minHeight: 48,
-                                                ),
-                                                padding: const EdgeInsets.symmetric(
-                                                  horizontal: 14,
-                                                ),
-                                                child: Row(
-                                                  children: [
-                                                    Expanded(
-                                                      child: Text(
-                                                        c?.name ?? 'No categories',
-                                                        overflow:
-                                                            TextOverflow.ellipsis,
-                                                        style: TextStyle(
-                                                          color: white,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Icon(
-                                                      Icons.expand_more,
-                                                      color: muted,
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          Container(
-                                            width: 1,
-                                            height: 24,
-                                            color: border,
-                                          ),
-                                          IconButton(
-                                            tooltip: 'New category',
-                                            onPressed: closing ? null : () =>
-                                                setState(() => newCategory = true),
-                                            icon: const Icon(
-                                              Icons.add,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ],
-                                      )
-                                    else
-                                      Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          12,
-                                          12,
-                                          12,
-                                          4,
-                                        ),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text('New category', style: section),
-                                            const SizedBox(height: 9),
-                                            Row(
-                                              children: [
-                                                Expanded(
-                                                  child: TextField(
-                                                    controller: categoryText,
-                                                    enabled: !isCategorySubmitting && !closing,
-                                                    textInputAction:
-                                                        TextInputAction.done,
-                                                    onSubmitted: (_) =>
-                                                        createCategory(),
-                                                    autofocus: true,
-                                                    textCapitalization:
-                                                        TextCapitalization.words,
-                                                    style: TextStyle(color: white),
-                                                    decoration: field(
-                                                      'Category name',
-                                                    ),
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                action(
-                                                  isCategorySubmitting ? 'Wait...' : 'Add',
-                                                  isCategorySubmitting ? null : createCategory,
-                                                  height: 50,
-                                                ),
-                                              ],
-                                            ),
-                                            TextButton(
-                                              onPressed: isCategorySubmitting ? null : () => setState(() {
-                                                newCategory = false;
-                                                categoryText.clear();
-                                              }),
-                                              child: Text('Cancel', style: help),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 25),
-                              Text('Add events', style: section),
-                              const SizedBox(height: 12),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      controller: addText,
-                                      enabled: canAddEvents,
-                                      minLines: 2,
-                                      maxLines: 5,
-                                      style: TextStyle(color: white, fontSize: 16),
-                                      decoration: field(''),
-                                    ),
+                              if (loadFailed)
+                                TextButton(
+                                  onPressed: load,
+                                  child: const Text(
+                                    'Could not load categories. Retry',
                                   ),
-                                  const SizedBox(width: 8),
-                                  action('Add', canAddEvents ? addEvents : null),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text('One event per line.', style: help),
-                              const SizedBox(height: 35),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${c?.name ?? 'Category'} events',
-                                      style: section,
-                                    ),
-                                  ),
-                                  Text('${c?.events.length ?? 0}', style: help),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              if (c != null && c.events.length > 1) ...[
+                                ),
+                              if (creating) ...[
                                 Text(
-                                  'Drag the handle to reorder events.',
-                                  style: help,
+                                  'Category name',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    color: white,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                                 const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: categoryText,
+                                        enabled:
+                                            !isCategorySubmitting && !closing,
+                                        textInputAction: TextInputAction.done,
+                                        onSubmitted: (_) => createCategory(),
+                                        textCapitalization:
+                                            TextCapitalization.words,
+                                        style: TextStyle(color: white),
+                                        decoration: input('e.g. Quality'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    button(
+                                      isCategorySubmitting
+                                          ? 'Wait...'
+                                          : 'Create',
+                                      isCategorySubmitting || closing
+                                          ? null
+                                          : createCategory,
+                                    ),
+                                  ],
+                                ),
+                                if (c != null)
+                                  TextButton(
+                                    onPressed: isCategorySubmitting
+                                        ? null
+                                        : () => setState(() {
+                                            newCategory = false;
+                                            categoryText.clear();
+                                          }),
+                                    child: Text(
+                                      'Cancel',
+                                      style: TextStyle(color: accent),
+                                    ),
+                                  ),
+                              ] else ...[
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: PopupMenuButton<int>(
+                                        tooltip: 'Select category',
+                                        enabled:
+                                            !closing && !isCategorySubmitting,
+                                        initialValue: selected,
+                                        onSelected: selectCategory,
+                                        position: PopupMenuPosition.under,
+                                        color: surface,
+                                        itemBuilder: (_) => [
+                                          for (final (index, category)
+                                              in categories.indexed)
+                                            CheckedPopupMenuItem<int>(
+                                              value: index,
+                                              checked: index == selected,
+                                              child: Text(
+                                                category.name,
+                                                style: TextStyle(color: white),
+                                              ),
+                                            ),
+                                        ],
+                                        child: Container(
+                                          height: 48,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: surface,
+                                            borderRadius: BorderRadius.circular(
+                                              11,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Text(
+                                                'Category: ',
+                                                style: TextStyle(color: muted),
+                                              ),
+                                              Expanded(
+                                                child: Text(
+                                                  c!.name,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: white,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                              Icon(
+                                                Icons.keyboard_arrow_down,
+                                                color: white,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: closing || isCategorySubmitting
+                                          ? null
+                                          : () => setState(
+                                              () => newCategory = true,
+                                            ),
+                                      child: Text(
+                                        '+ New',
+                                        style: TextStyle(color: accent),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 20),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: addText,
+                                        enabled: canAddEvents,
+                                        minLines: 2,
+                                        maxLines: 5,
+                                        style: TextStyle(
+                                          color: white,
+                                          fontSize: 15,
+                                        ),
+                                        decoration: input('New event...'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    button(
+                                      'Add',
+                                      canAddEvents ? addEvents : null,
+                                      height: 64,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 25),
                               ],
                             ],
                           ),
+                          footer: !creating && c!.events.isNotEmpty
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: Text('Added.', style: help),
+                                )
+                              : null,
                           buildDefaultDragHandles: false,
-                          itemCount: c?.events.length ?? 0,
+                          itemCount: creating ? 0 : c!.events.length,
                           onReorder: reorder,
                           proxyDecorator: (child, index, animation) =>
                               Material(color: surface, child: child),
                           itemBuilder: (context, index) {
-                            final events = c!.events;
+                            final event = c!.events[index];
                             final isEditing = editing == index;
                             return Container(
-                              key: ValueKey('${selected}_${events[index]}'),
-                              constraints: const BoxConstraints(minHeight: 59),
+                              key: ValueKey('${c.id}_$event'),
+                              constraints: const BoxConstraints(minHeight: 60),
                               decoration: BoxDecoration(
-                                border: Border(bottom: BorderSide(color: border)),
-                              ),
-                              child: ReorderableDelayedDragStartListener(
-                                index: index,
-                                enabled: events.length > 1 && !isEditing && !isCategorySubmitting && !closing,
-                                child: Row(
-                                  children: [
-                                    if (events.length > 1)
-                                      ReorderableDragStartListener(
-                                        enabled: !isCategorySubmitting && !closing,
-                                        index: index,
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(10),
-                                          child: Icon(
-                                            Icons.drag_indicator,
-                                            color: muted,
-                                          ),
-                                        ),
-                                      ),
-                                    Expanded(
-                                      child: isEditing
-                                          ? TextField(
-                                              controller: editText,
-                                              autofocus: true,
-                                              textInputAction: TextInputAction.done,
-                                              onSubmitted: (_) => saveEdit(),
-                                              style: TextStyle(
-                                                color: white,
-                                                fontSize: 14,
-                                              ),
-                                              decoration: field('Event name'),
-                                            )
-                                          : Text(
-                                              events[index],
-                                              style: TextStyle(
-                                                color: white,
-                                                fontSize: 14,
-                                              ),
-                                            ),
-                                    ),
-                                    if (isEditing)
-                                      IconButton(
-                                        tooltip: 'Cancel edit',
-                                        onPressed: () => setState(() {
-                                          editing = null;
-                                          editText.clear();
-                                        }),
-                                        icon: const Icon(Icons.close),
-                                      ),
-                                    TextButton(
-                                      onPressed: (isCategorySubmitting || closing)
-                                          ? null
-                                          : isEditing
-                                          ? saveEdit
-                                          : () => startEdit(index),
-                                      child: Text(
-                                        isEditing ? 'Save' : 'Edit',
-                                        style: TextStyle(
-                                          color: muted,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                border: Border(
+                                  bottom: BorderSide(color: border),
                                 ),
+                              ),
+                              child: Row(
+                                children: [
+                                  ReorderableDragStartListener(
+                                    index: index,
+                                    enabled:
+                                        c.events.length > 1 &&
+                                        !isEditing &&
+                                        !isCategorySubmitting &&
+                                        !closing,
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(10),
+                                      child: Icon(
+                                        Icons.drag_indicator,
+                                        color: muted,
+                                        size: 21,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: isEditing
+                                        ? TextField(
+                                            controller: editText,
+                                            autofocus: true,
+                                            textInputAction:
+                                                TextInputAction.done,
+                                            onSubmitted: (_) => saveEdit(),
+                                            style: TextStyle(color: white),
+                                            decoration: input('Event name'),
+                                          )
+                                        : Text(
+                                            event,
+                                            style: TextStyle(
+                                              color: white,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                  ),
+                                  if (isEditing)
+                                    IconButton(
+                                      tooltip: 'Cancel edit',
+                                      onPressed: () => setState(() {
+                                        editing = null;
+                                        editText.clear();
+                                      }),
+                                      icon: const Icon(Icons.close),
+                                    ),
+                                  TextButton(
+                                    onPressed: isCategorySubmitting || closing
+                                        ? null
+                                        : isEditing
+                                        ? saveEdit
+                                        : () => startEdit(index),
+                                    child: Text(
+                                      isEditing ? 'Save' : 'Edit',
+                                      style: TextStyle(color: accent),
+                                    ),
+                                  ),
+                                ],
                               ),
                             );
                           },

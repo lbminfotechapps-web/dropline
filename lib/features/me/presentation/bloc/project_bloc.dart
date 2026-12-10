@@ -23,6 +23,8 @@ class ProjectBloc extends Bloc<ProjectEvent, ProjectState> {
       emit(ProjectLoaded(projects));
     } catch (e) {
       emit(ProjectError(e.toString()));
+    } finally {
+      event.completion?.complete();
     }
   }
 }

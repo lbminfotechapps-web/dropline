@@ -12,6 +12,7 @@ class SubCompanyModel extends SubCompanyEntity {
     required super.tradeId,
     required super.tradeName,
     required super.subCompanyNo,
+    super.contractorType,
   });
 
   factory SubCompanyModel.fromJson(Map<String, dynamic> json) {
@@ -28,6 +29,7 @@ class SubCompanyModel extends SubCompanyEntity {
       tradeId: read('fld_trade_id'),
       tradeName: read('fld_trade_name'),
       subCompanyNo: read('fld_subcompany_no'),
+      contractorType: read('fld_contractor_type'),
     );
   }
 }

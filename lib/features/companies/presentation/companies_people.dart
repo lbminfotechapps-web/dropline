@@ -3,14 +3,17 @@ import 'package:dropline/core/theme/appcolors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
+import 'bloc/find_company_bloc.dart';
 import 'bloc/sub_company_bloc.dart';
 import 'bloc/sub_company_event.dart';
 import 'bloc/sub_company_state.dart';
 import 'company_team_invitation.dart';
 import 'package:flutter/material.dart';
 import 'add_compnies.dart';
+import '../domain/entities/sub_company_entity.dart';
 import '../domain/entities/company_entity.dart';
 import 'invite_people.dart';
+import 'invite_company_admin.dart';
 
 class CompaniesPeoplePage extends StatefulWidget {
   const CompaniesPeoplePage({
@@ -47,49 +50,63 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
   bool _showCompanies = true;
   String _query = '';
   String _peopleCompanyId = '';
+  String? _peopleLoadError;
+  bool _peopleRequested = false;
   final _invitedMembers = <String, List<CompanyTeamMember>>{};
 
-  String? _companiesLoadError;
+  Iterable<SubCompanyEntity> _listedCompanies(FindCompanyState state) =>
+      state.companies.where((company) => company.id.trim().isNotEmpty);
 
-  Iterable<CompanyEntity> _listedCompanies(SubCompanyState state) {
-    if (state is! GetCompanySuccess) return const [];
-    return state.companies.where(
-      (company) =>
-          company.companyId.isNotEmpty && company.companyId != widget.companyId,
-    );
-  }
+  CompanyEntity? get _peopleCompany => _selectedCompany(_peopleBloc.state);
 
-  CompanyEntity? get _peopleCompany {
-    for (final company in _listedCompanies(_companiesBloc.state)) {
-      if (company.companyId == _peopleCompanyId) return company;
+  CompanyEntity? _selectedCompany(SubCompanyState state) {
+    if (state is! GetCompanySuccess) return null;
+    final companies = state.companies
+        .where((c) => c.companyId.trim().isNotEmpty)
+        .toList();
+    if (companies.isEmpty) return null;
+    final desiredId = _peopleCompanyId.isEmpty
+        ? widget.companyId
+        : _peopleCompanyId;
+    for (final company in companies) {
+      if (company.companyId == desiredId) return company;
     }
-    return null;
+    return companies.first;
   }
 
   final _searchController = TextEditingController();
-  late final SubCompanyBloc _companiesBloc;
+  late final FindCompanyBloc _companiesBloc;
+  late final SubCompanyBloc _peopleBloc;
 
   @override
   void initState() {
     super.initState();
-    _companiesBloc = sl<SubCompanyBloc>();
+    _companiesBloc = sl<FindCompanyBloc>();
+    _peopleBloc = sl<SubCompanyBloc>();
     _loadCompanies();
   }
 
-  Future<void> _loadCompanies() async {
-    setState(() => _companiesLoadError = null);
+  void _loadCompanies() => _companiesBloc.add(
+    SearchSubCompanies(
+      projectId: widget.projectId,
+      companyId: widget.companyId,
+    ),
+  );
+
+  Future<void> _loadPeopleCompanies() async {
+    _peopleRequested = true;
+    setState(() => _peopleLoadError = null);
     try {
-      final userId = await sl<SecureStorage>().getUserId();
+      final userId = (await sl<SecureStorage>().getUserId()).trim();
       if (!mounted) return;
-      if (userId.trim().isEmpty) {
-        setState(() => _companiesLoadError = 'Sign in to load companies.');
+      if (userId.isEmpty) {
+        setState(() => _peopleLoadError = 'Sign in to load companies.');
         return;
       }
-      _companiesBloc.add(GetCompanyEvent(loginUserId: userId));
+      _peopleBloc.add(GetCompanyEvent(loginUserId: userId));
     } catch (_) {
-      if (mounted) {
-        setState(() => _companiesLoadError = 'Could not load companies.');
-      }
+      if (mounted)
+        setState(() => _peopleLoadError = 'Could not load companies.');
     }
   }
 
@@ -97,6 +114,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
   void dispose() {
     _searchController.dispose();
     _companiesBloc.close();
+    _peopleBloc.close();
     super.dispose();
   }
 
@@ -116,7 +134,11 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
 
   void _invitePeople() {
     final company = _peopleCompany;
-    if (company == null && _peopleCompanyId.isNotEmpty) {
+    if (company == null) {
+      if (widget.onInvitePeople != null) {
+        widget.onInvitePeople!();
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Select an available company to invite people.'),
@@ -124,18 +146,13 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
       );
       return;
     }
-    final onInvitePeople = widget.onInvitePeople;
-    if (company == null && onInvitePeople != null) {
-      onInvitePeople();
-      return;
-    }
-    final id = company?.companyId ?? '';
+    final id = company.companyId;
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => InvitePeoplePage(
-          companyId: company?.companyId ?? widget.companyId,
+          companyId: company.companyId,
           projectId: widget.projectId,
-          companyName: company?.companyName ?? widget.companyName,
+          companyName: company.companyName,
           projectName: widget.projectName,
           onInvited: (members) {
             if (!mounted) return;
@@ -146,20 +163,35 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     );
   }
 
-  void _showPeople([CompanyEntity? company]) {
+  void _showPeople([SubCompanyEntity? company]) {
     setState(() {
       _peopleCompanyId = company?.companyId ?? '';
       _showCompanies = false;
     });
+    if (!_peopleRequested) _loadPeopleCompanies();
   }
 
-  void _viewInvite(CompanyTeamMember member, CompanyEntity? company) {
+  void _inviteAdmin(SubCompanyEntity company) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => InviteCompanyAdminPage(
+          companyId: company.companyId,
+          projectId: widget.projectId,
+          subCompanyId: company.id,
+          companyName: company.subCompanyName,
+          projectName: widget.projectName,
+        ),
+      ),
+    );
+  }
+
+  void _viewInvite(CompanyTeamMember member, CompanyEntity company) {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => CompanyTeamInvitationPage(
-          companyId: company?.companyId ?? widget.companyId,
+          companyId: company.companyId,
           projectId: widget.projectId,
-          companyName: company?.companyName ?? widget.companyName,
+          companyName: company.companyName,
           projectName: widget.projectName,
           members: [member],
         ),
@@ -202,7 +234,13 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                     borderRadius: BorderRadius.circular(7),
                   ),
                 ),
-                onPressed: () => setState(() => _showCompanies = companies),
+                onPressed: () {
+                  if (companies) {
+                    setState(() => _showCompanies = true);
+                  } else {
+                    _showPeople();
+                  }
+                },
                 child: _label(
                   companies ? 'Companies' : 'People',
                   color: _showCompanies == companies ? _accent : _muted,
@@ -220,7 +258,9 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
   Widget _companyCard({
     required String name,
     String? description,
+    String? details,
     String id = '',
+    VoidCallback? onInviteAdmin,
     VoidCallback? onPeople,
   }) => Container(
     margin: const EdgeInsets.only(bottom: 9),
@@ -248,7 +288,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // _label(name, size: 13, weight: FontWeight.w600),
+                  _label(name, size: 13, weight: FontWeight.w600),
                   if (id.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     _label(id, size: 9, color: _muted),
@@ -258,14 +298,19 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
             ),
           ],
         ),
-        if (description != null) ...[
+        if (description != null && description.isNotEmpty) ...[
           const SizedBox(height: 8),
           _label(description, size: 10, color: _muted),
+        ],
+        if (details != null && details.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          _label(details, size: 10, color: _muted),
         ],
         if (onPeople != null) ...[
           const SizedBox(height: 7),
           Divider(height: 1, color: _border),
           const SizedBox(height: 3),
+          if (onInviteAdmin != null) _cardAction('Invite admin', onInviteAdmin),
           _cardAction('People', onPeople),
         ],
       ],
@@ -282,20 +327,14 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     child: _label(label, size: 10, color: _accent),
   );
 
-  Widget _companyList(SubCompanyState state) {
+  Widget _companyList(FindCompanyState state) {
     bool matches(String value) => value.toLowerCase().contains(_query);
-    final showOwner =
-        widget.companyName.trim().isNotEmpty && matches(widget.companyName);
-    final error =
-        _companiesLoadError ??
-        (state is SubCompanyError ? state.message : null);
-    final loading =
-        error == null &&
-        (state is SubCompanyLoading || state is SubCompanyInitial);
+    final error = state.error;
+    final loading = state.loading;
     final companies = _listedCompanies(state)
         .where(
           (company) =>
-              matches(company.companyName) || matches(company.companyId),
+              matches(company.subCompanyName) || matches(company.subCompanyNo),
         )
         .toList();
 
@@ -307,20 +346,10 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
           children: [
             _label('Project companies', weight: FontWeight.w600),
             if (!loading && error == null)
-              _label(
-                '${companies.length + (showOwner ? 1 : 0)}',
-                size: 10,
-                color: _muted,
-              ),
+              _label('${companies.length}', size: 10, color: _muted),
           ],
         ),
         const SizedBox(height: 8),
-        if (showOwner)
-          _companyCard(
-            name: widget.companyName,
-            description: 'Main contractor · Project owner’s company',
-            onPeople: _showPeople,
-          ),
         if (loading)
           const Center(child: CircularProgressIndicator())
         else if (error != null) ...[
@@ -329,7 +358,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
             alignment: Alignment.centerLeft,
             child: _cardAction('Retry', _loadCompanies),
           ),
-        ] else if (companies.isEmpty && !showOwner)
+        ] else if (companies.isEmpty)
           _label(
             _query.isEmpty
                 ? 'No project companies found'
@@ -339,8 +368,22 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
         else
           for (final company in companies)
             _companyCard(
-              name: company.companyName,
-              id: company.companyId,
+              name: company.subCompanyName,
+              id: company.subCompanyNo,
+              description: [
+                if (company.contractorType.trim().isNotEmpty)
+                  company.contractorType,
+                if (company.companyName.trim().isNotEmpty)
+                  'Company: ${company.companyName}',
+              ].join(' · '),
+              details: [
+                if (company.tradeName.trim().isNotEmpty)
+                  'Trade: ${company.tradeName}',
+                if (company.projectName.trim().isNotEmpty)
+                  'Project: ${company.projectName}',
+                if (company.projectType.trim().isNotEmpty) company.projectType,
+              ].join(' · '),
+              onInviteAdmin: () => _inviteAdmin(company),
               onPeople: () => _showPeople(company),
             ),
         Padding(
@@ -356,29 +399,31 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
 
   Widget _peopleList(SubCompanyState state, OutlineInputBorder border) {
     final companies = <String, CompanyEntity>{
-      for (final company in _listedCompanies(state)) company.companyId: company,
+      if (state is GetCompanySuccess)
+        for (final company in state.companies)
+          if (company.companyId.trim().isNotEmpty) company.companyId: company,
     };
-    final company = companies[_peopleCompanyId];
+    final company = _selectedCompany(state);
     final members = _invitedMembers[company?.companyId ?? ''] ?? [];
+    final error =
+        _peopleLoadError ?? (state is SubCompanyError ? state.message : null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _label('Company', weight: FontWeight.w600),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
-          key: ValueKey(company?.companyId ?? ''),
-          initialValue: company?.companyId ?? '',
+          key: ValueKey(company?.companyId),
+          initialValue: company?.companyId,
+          hint: Text(
+            state is SubCompanyLoading
+                ? 'Loading companies...'
+                : 'Select company',
+          ),
           isExpanded: true,
           dropdownColor: _surface,
           style: TextStyle(fontSize: 13, color: _text),
           items: [
-            DropdownMenuItem(
-              value: '',
-              child: Text(
-                '${widget.companyName} · Your company',
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
             for (final entry in companies.entries)
               DropdownMenuItem(
                 value: entry.key,
@@ -388,7 +433,9 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                 ),
               ),
           ],
-          onChanged: (id) => _showPeople(companies[id]),
+          onChanged: companies.isEmpty
+              ? null
+              : (id) => setState(() => _peopleCompanyId = id ?? ''),
           decoration: InputDecoration(
             filled: true,
             fillColor: _surface,
@@ -401,11 +448,14 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
             enabledBorder: border,
           ),
         ),
-        if (_companiesLoadError != null || state is SubCompanyError)
+        if (error != null) ...[
+          _label(error, color: _muted),
           Align(
             alignment: Alignment.centerLeft,
-            child: _cardAction('Retry loading companies', _loadCompanies),
+            child: _cardAction('Retry loading companies', _loadPeopleCompanies),
           ),
+        ] else if (state is GetCompanySuccess && companies.isEmpty)
+          _label('No companies found', color: _muted),
         const SizedBox(height: 15),
         if (company != null) ...[
           Row(
@@ -422,7 +472,8 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
           ),
           const SizedBox(height: 8),
         ],
-        for (final member in members) _personCard(member, company),
+        if (company != null)
+          for (final member in members) _personCard(member, company),
         Padding(
           padding: const EdgeInsets.fromLTRB(5, 12, 5, 0),
           child: _label(
@@ -435,7 +486,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     );
   }
 
-  Widget _personCard(CompanyTeamMember member, CompanyEntity? company) {
+  Widget _personCard(CompanyTeamMember member, CompanyEntity company) {
     final initials = member.name
         .trim()
         .split(RegExp(r'\s+'))
@@ -563,13 +614,13 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                           ),
                         ),
                         const SizedBox(height: 13),
-                        BlocBuilder<SubCompanyBloc, SubCompanyState>(
+                        BlocBuilder<FindCompanyBloc, FindCompanyState>(
                           bloc: _companiesBloc,
                           builder: (_, state) => _companyList(state),
                         ),
                       ] else
                         BlocBuilder<SubCompanyBloc, SubCompanyState>(
-                          bloc: _companiesBloc,
+                          bloc: _peopleBloc,
                           builder: (_, state) =>
                               _peopleList(state, searchBorder),
                         ),
