@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
@@ -49,18 +51,29 @@ class _MePageState extends State<MePage> {
   String userId = '';
 
   late final ProjectBloc _projectBloc;
+  bool _wasVisible = false;
 
   @override
   void initState() {
     super.initState();
     _projectBloc = sl<ProjectBloc>();
-    _loadUserAndFetchProjects();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isVisible =
+        TickerMode.of(context) && (ModalRoute.of(context)?.isCurrent ?? true);
+    if (isVisible && !_wasVisible) _loadUserAndFetchProjects();
+    _wasVisible = isVisible;
   }
 
   Future<void> _loadUserAndFetchProjects() async {
     userId = (await sl<SecureStorage>().getUserId()).trim();
     if (!mounted) return;
-    _projectBloc.add(FetchProjectsEvent(userId));
+    final completion = Completer<void>();
+    _projectBloc.add(FetchProjectsEvent(userId, completion: completion));
+    await completion.future;
   }
 
   Future<void> _openSentInvitations() async {
@@ -416,9 +429,12 @@ class _MePageState extends State<MePage> {
     ),
     body: SafeArea(
       top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-        child: Column(
+      child: RefreshIndicator(
+        onRefresh: _loadUserAndFetchProjects,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
@@ -625,6 +641,7 @@ class _MePageState extends State<MePage> {
             const SizedBox(height: 10),
             _buildProjects(),
           ],
+          ),
         ),
       ),
     ),

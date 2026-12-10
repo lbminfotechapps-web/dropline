@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 
 abstract class ProjectEvent extends Equatable {
@@ -8,6 +10,7 @@ abstract class ProjectEvent extends Equatable {
 }
 
 class FetchProjectsEvent extends ProjectEvent {
-  String userId;
-  FetchProjectsEvent(this.userId);
+  final String userId;
+  final Completer<void>? completion;
+  FetchProjectsEvent(this.userId, {this.completion});
 }

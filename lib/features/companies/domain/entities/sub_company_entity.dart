@@ -9,6 +9,7 @@ class SubCompanyEntity {
   final String tradeId;
   final String tradeName;
   final String subCompanyNo;
+  final String contractorType;
 
   const SubCompanyEntity({
     required this.id,
@@ -21,5 +22,6 @@ class SubCompanyEntity {
     required this.tradeId,
     required this.tradeName,
     required this.subCompanyNo,
+    this.contractorType = '',
   });
 }
