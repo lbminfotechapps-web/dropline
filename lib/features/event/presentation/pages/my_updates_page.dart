@@ -14,6 +14,10 @@ import 'photo_editor_page.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/features/event/data/repositories/event_draft_store.dart';
+import 'package:dropline/features/event/domain/usecases/load_event_options.dart';
+import 'package:dropline/features/event/domain/entities/time_slot_record.dart';
+import 'package:dropline/features/event/domain/usecases/load_time_slot_records.dart';
+import 'package:dropline/features/me/domain/usecases/get_projects_usecase.dart';
 import '../widgets/event_attachment_preview.dart';
 
 class MyUpdatesPage extends StatefulWidget {
@@ -36,11 +40,17 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
   bool _loading = true;
   String? _error;
   String? _selectedProject;
+  Map<String, String> _apiProjects = const {};
+  bool _loadingProjects = false;
+  bool _projectsFailed = false;
   int _selectedType = 0;
   int _dateFilter = 0;
   String? _selectedArea;
+  String? _selectedBuildingId;
   String? _selectedCategory;
+  String? _selectedCategoryId;
   String? _selectedEvent;
+  String? _selectedEventId;
   bool _oldestFirst = false;
   int _tab = 0;
   bool _selecting = false;
@@ -55,6 +65,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
   Map<String, List<String>> _sent = {};
   String _peopleSearch = '';
   String? _sharingKey;
+  int _loadVersion = 0;
+  bool get _useRemoteRecords => widget.recordsLoader == null;
 
   int get _filterCount => [
     _selectedProject != null,
@@ -68,22 +80,79 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _refresh();
+  }
+
+  bool get _useApiProjects => sl.isRegistered<GetProjectsUseCase>();
+
+  Map<String, String> get _projects => _useApiProjects
+      ? _apiProjects
+      : {
+          for (final record in _records)
+            if (record.projectName.trim().isNotEmpty)
+              record.projectName.trim(): record.projectName.trim(),
+        };
+
+  Future<void> _refresh() async {
+    await Future.wait([_load(), _loadProjects()]);
+  }
+
+  Future<void> _loadProjects() async {
+    if (!_useApiProjects || _loadingProjects) return;
+    setState(() {
+      _loadingProjects = true;
+      _projectsFailed = false;
+    });
+    try {
+      final projects = await sl<GetProjectsUseCase>()();
+      if (!mounted) return;
+      setState(() {
+        _apiProjects = {
+          for (final project in projects)
+            if (project.projectId.trim().isNotEmpty &&
+                project.projectName.trim().isNotEmpty)
+              project.projectId.trim(): project.projectName.trim(),
+        };
+        if (!_apiProjects.containsKey(_selectedProject)) _selectProject(null);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _projectsFailed = true);
+    } finally {
+      if (mounted) setState(() => _loadingProjects = false);
+    }
+  }
+
+  void _selectProject(String? projectId) {
+    _selectedProject = projectId;
+    _selectedArea = null;
+    _selectedBuildingId = null;
+    _selectedCategory = null;
+    _selectedCategoryId = null;
+    _selectedEvent = null;
+    _selectedEventId = null;
   }
 
   Future<void> _load() async {
+    final version = ++_loadVersion;
+    if (_useRemoteRecords) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       List<EventDraftRecord> records;
       if (widget.recordsLoader != null) {
         records = await widget.recordsLoader!();
       } else {
         final login = await sl<SecureStorage>().readLoginResponse();
+        if (!mounted || version != _loadVersion) return;
         _sharingKey = login == null || login.result.isEmpty
             ? null
             : 'record_shares_${login.result.first.userId}';
         records = login == null || login.result.isEmpty
             ? []
-            : await _store.records(userId: login.result.first.userId);
+            : await _loadServerRecords(login.result.first.userId.trim());
       }
       if (_sharingKey != null) {
         final raw = (await SharedPreferences.getInstance()).getString(
@@ -96,23 +165,83 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
           );
         }
       }
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _records = records;
-        if (!records.any((record) => record.projectName == _selectedProject)) {
-          _selectedProject = null;
+        _selectedRecords.clear();
+        if (!_useApiProjects && !_projects.containsKey(_selectedProject)) {
+          _selectProject(null);
         }
         _error = null;
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _error = 'Unable to load your records. Please retry.';
         _loading = false;
       });
     }
   }
+
+  Future<List<EventDraftRecord>> _loadServerRecords(String userId) async {
+    final projectId = _selectedProject ?? '';
+    final categoryId = _selectedCategoryId ?? '';
+    final eventId = _selectedEventId ?? '';
+    final buildingId = _selectedBuildingId ?? '';
+    final sortBy = _oldestFirst ? 'asc' : '';
+    final today = _day(DateTime.now());
+    String dateAt(int daysAgo) => DateFormat(
+      'yyyy-MM-dd',
+    ).format(DateTime(today.year, today.month, today.day - daysAgo));
+    final dates = switch (_dateFilter) {
+      1 => [dateAt(0)],
+      2 => [dateAt(1)],
+      3 => [for (var day = 0; day < 7; day++) dateAt(day)],
+      _ => [''],
+    };
+    final load = sl<LoadTimeSlotRecords>();
+    final results = await Future.wait([
+      for (final date in dates)
+        load(
+          TimeSlotRecordsQuery(
+            userId: userId,
+            projectId: projectId,
+            categoryId: categoryId,
+            eventId: eventId,
+            date: date,
+            sortBy: sortBy,
+            buildingId: buildingId,
+          ),
+        ),
+    ]);
+    return [
+      for (final records in results)
+        for (final record in records)
+          EventDraftRecord(
+            date: record.date,
+            projectId: record.projectId,
+            remoteUrl: record.fileUrl,
+            item: EventDraftItem(
+              id: record.id,
+              type: switch (record.type) {
+                TimeSlotRecordType.note => EventItemType.note,
+                TimeSlotRecordType.photo => EventItemType.photo,
+                TimeSlotRecordType.pdf => EventItemType.pdf,
+                TimeSlotRecordType.audio => EventItemType.audio,
+              },
+              name: record.name,
+              text: record.note,
+              category: record.categoryId == '0' ? '' : record.categoryId,
+              event: record.eventChoiceId == '0' ? '' : record.eventChoiceId,
+            ),
+          ),
+    ];
+  }
+
+  String _recordProjectName(EventDraftRecord record) => record.projectId == null
+      ? record.projectName
+      : _projects[record.projectId] ?? 'Project ${record.projectId}';
 
   DateTime _day(DateTime date) => DateTime(date.year, date.month, date.day);
 
@@ -134,8 +263,11 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     bool oldestFirst = false,
   }) {
     final today = _day(DateTime.now());
-    return _records.where((record) {
-      if (project != null && record.projectName != project) {
+    final matches = _records.indexed.where((entry) {
+      final record = entry.$2;
+      if (project != null &&
+          (record.projectId ?? record.projectName.trim()) !=
+              (record.isRemote ? project : _projects[project])) {
         return false;
       }
       if (_selectedType == 1 && record.item.type != EventItemType.photo)
@@ -144,9 +276,13 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
           record.item.type != EventItemType.note &&
           record.item.type != EventItemType.audio)
         return false;
-      if (area != null && record.item.area != area) return false;
-      if (category != null && record.item.category != category) return false;
-      if (event != null && record.item.event != event) return false;
+      if (!record.isRemote) {
+        if (area != null && record.item.area != area) return false;
+        if (category != null && record.item.category != category) return false;
+        if (event != null && record.item.event != event) return false;
+      } else {
+        return true;
+      }
       final date = _day(record.date);
       return switch (dateFilter) {
         1 => date == today,
@@ -156,13 +292,20 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
               !date.isAfter(today),
         _ => true,
       };
-    }).toList()..sort((a, b) {
+    }).toList();
+    matches.sort((first, second) {
+      final a = first.$2;
+      final b = second.$2;
       final byDay = b.date.compareTo(a.date);
       final order = byDay != 0
           ? byDay
           : (b.createdAt ?? b.date).compareTo(a.createdAt ?? a.date);
-      return oldestFirst ? -order : order;
+      final bySourceOrder = first.$1.compareTo(second.$1);
+      if (order == 0 && !a.isRemote) return bySourceOrder;
+      final comparison = order == 0 ? bySourceOrder : order;
+      return oldestFirst ? -comparison : comparison;
     });
+    return [for (final entry in matches) entry.$2];
   }
 
   String _dayLabel(DateTime date) {
@@ -174,13 +317,70 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     return DateFormat('EEEE, d MMM').format(date);
   }
 
+  Future<String> _filterUserId() async {
+    final userId = (await sl<SecureStorage>().getUserId()).trim();
+    if (userId.isEmpty) throw StateError('Sign in to load filter options.');
+    return userId;
+  }
+
+  Future<Map<String, String>> _loadAreas(String projectId) async {
+    final areas = await sl<LoadEventOptions>().areas(
+      await _filterUserId(),
+      projectId,
+    );
+    return {
+      for (final area in areas)
+        if (!_useRemoteRecords || area.parentId == null)
+          if (_useRemoteRecords) area.id: area.name else area.name: area.name,
+    };
+  }
+
+  Future<Map<String, String>> _loadCategories(String projectId) async {
+    final categories = await sl<LoadEventOptions>().categories(
+      await _filterUserId(),
+      projectId,
+    );
+    return {for (final category in categories) category.id: category.name};
+  }
+
+  Future<Map<String, String>> _loadEvents(
+    String projectId,
+    String categoryId,
+  ) async {
+    final events = await sl<LoadEventOptions>().events(
+      await _filterUserId(),
+      projectId,
+      categoryId,
+    );
+    return {
+      for (final event in events)
+        if (_useRemoteRecords) event.id: event.name else event.name: event.name,
+    };
+  }
+
   Future<void> _showFilters() async {
     var project = _selectedProject;
     var area = _selectedArea;
+    var buildingId = _selectedBuildingId;
     var category = _selectedCategory;
+    var categoryId = _selectedCategoryId;
     var event = _selectedEvent;
+    var eventId = _selectedEventId;
     var date = _dateFilter;
     var oldest = _oldestFirst;
+    final useApiOptions =
+        _useApiProjects && sl.isRegistered<LoadEventOptions>();
+    Future<Map<String, String>>? areaRequest() =>
+        useApiOptions && project != null ? _loadAreas(project!) : null;
+    Future<Map<String, String>>? categoryRequest() =>
+        useApiOptions && project != null ? _loadCategories(project!) : null;
+    Future<Map<String, String>>? eventRequest() =>
+        useApiOptions && project != null && categoryId != null
+        ? _loadEvents(project!, categoryId!)
+        : null;
+    late var areaFuture = areaRequest();
+    late var categoryFuture = categoryRequest();
+    late var eventFuture = eventRequest();
     final applied = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: context.surfaceColor(Color(0xFF122C3B)),
@@ -193,11 +393,13 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
       ),
       builder: (context) => StatefulBuilder(
         builder: (context, update) {
-          List<String> options(Iterable<String> values) =>
-              values.where((s) => s.isNotEmpty).toSet().toList()..sort();
-          final projects = options(_records.map((r) => r.projectName));
+          Map<String, String> options(Iterable<String> values) => {
+            for (final value in values.toSet().toList()..sort())
+              if (value.isNotEmpty) value: value,
+          };
+          final projects = _projects;
           final scoped = _records.where(
-            (r) => project == null || r.projectName == project,
+            (r) => project == null || r.projectName.trim() == projects[project],
           );
           final areas = options(scoped.map((r) => r.item.area));
           final categories = options(scoped.map((r) => r.item.category));
@@ -206,10 +408,11 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                 .where((r) => r.item.category == category)
                 .map((r) => r.item.event),
           );
-          if (!projects.contains(project)) project = null;
-          if (!areas.contains(area)) area = null;
-          if (!categories.contains(category)) category = null;
-          if (!events.contains(event)) event = null;
+          if (!useApiOptions) {
+            if (!areas.containsKey(area)) area = null;
+            if (!categories.containsKey(category)) category = null;
+            if (!events.containsKey(event)) event = null;
+          }
           final count = _matching(
             project: project,
             area: area,
@@ -295,6 +498,74 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
               ),
             ],
           );
+
+          Widget optionsField({
+            required String label,
+            required String plural,
+            required String? selected,
+            required String? prerequisite,
+            required Map<String, String> localOptions,
+            required Future<Map<String, String>>? future,
+            required VoidCallback retry,
+            required void Function(String?, String?) onSelect,
+          }) {
+            Widget dropdown(Map<String, String> choices, String hint) => field(
+              label,
+              choices.containsKey(selected) ? selected! : '',
+              {'': hint, ...choices},
+              choices.isEmpty
+                  ? null
+                  : (value) => update(
+                      () => onSelect(
+                        value.isEmpty ? null : value,
+                        choices[value],
+                      ),
+                    ),
+            );
+
+            final emptyHint = 'No $plural available';
+            final anyHint = 'Any ${label.toLowerCase()}';
+            if (prerequisite != null) return dropdown(const {}, prerequisite);
+            if (!useApiOptions) {
+              return dropdown(
+                localOptions,
+                localOptions.isEmpty ? emptyHint : anyHint,
+              );
+            }
+            return FutureBuilder<Map<String, String>>(
+              future: future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return dropdown(const {}, 'Loading $plural…');
+                }
+                if (snapshot.hasError) {
+                  final error = snapshot.error;
+                  final message = switch (error) {
+                    StateError(:final message) => message,
+                    FormatException(:final message) => message,
+                    _ =>
+                      error.toString().startsWith('Exception: ')
+                          ? error.toString().substring('Exception: '.length)
+                          : 'Check your connection to the server and retry.',
+                  };
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      dropdown(const {}, 'Unable to load $plural'),
+                      Text(message, style: TextStyle(color: _muted)),
+                      TextButton(
+                        onPressed: () => update(retry),
+                        child: Text('Retry $plural'),
+                      ),
+                    ],
+                  );
+                }
+                final choices = snapshot.data ?? const <String, String>{};
+                return dropdown(choices, choices.isEmpty ? emptyHint : anyHint);
+              },
+            );
+          }
+
           return SafeArea(
             top: false,
             child: ConstrainedBox(
@@ -343,64 +614,70 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                           field(
                             'Project',
                             project ?? '',
-                            {
-                              '': 'All projects',
-                              for (final p in projects) p: p,
-                            },
+                            {'': 'All projects', ...projects},
                             (v) => update(() {
                               project = v.isEmpty ? null : v;
                               area = null;
+                              buildingId = null;
                               category = null;
+                              categoryId = null;
                               event = null;
+                              eventId = null;
+                              areaFuture = areaRequest();
+                              categoryFuture = categoryRequest();
+                              eventFuture = null;
                             }),
                           ),
                           SizedBox(height: 10),
-                          field(
-                            'Area',
-                            area ?? '',
-                            {
-                              '': project == null
-                                  ? 'Choose project first'
-                                  : areas.isEmpty
-                                  ? 'No areas available'
-                                  : 'Any area',
-                              for (final a in areas) a: a,
+                          optionsField(
+                            label: _useRemoteRecords ? 'Building' : 'Area',
+                            plural: _useRemoteRecords ? 'buildings' : 'areas',
+                            selected: _useRemoteRecords ? buildingId : area,
+                            prerequisite: project == null
+                                ? 'Choose project first'
+                                : null,
+                            localOptions: areas,
+                            future: areaFuture,
+                            retry: () => areaFuture = areaRequest(),
+                            onSelect: (id, name) {
+                              buildingId = id;
+                              area = name;
                             },
-                            project == null || areas.isEmpty
-                                ? null
-                                : (v) =>
-                                      update(() => area = v.isEmpty ? null : v),
                           ),
                           SizedBox(height: 10),
-                          field(
-                            'Category',
-                            category ?? '',
-                            {
-                              '': 'Any category',
-                              for (final c in categories) c: c,
-                            },
-                            (v) => update(() {
-                              category = v.isEmpty ? null : v;
+                          optionsField(
+                            label: 'Category',
+                            plural: 'categories',
+                            selected: useApiOptions ? categoryId : category,
+                            prerequisite: useApiOptions && project == null
+                                ? 'Choose project first'
+                                : null,
+                            localOptions: categories,
+                            future: categoryFuture,
+                            retry: () => categoryFuture = categoryRequest(),
+                            onSelect: (id, name) {
+                              category = name;
+                              categoryId = id;
                               event = null;
-                            }),
+                              eventId = null;
+                              eventFuture = eventRequest();
+                            },
                           ),
                           SizedBox(height: 10),
-                          field(
-                            'Event',
-                            event ?? '',
-                            {
-                              '': category == null
-                                  ? 'Choose category first'
-                                  : events.isEmpty
-                                  ? 'No events available'
-                                  : 'Any event',
-                              for (final e in events) e: e,
+                          optionsField(
+                            label: 'Event',
+                            plural: 'events',
+                            selected: _useRemoteRecords ? eventId : event,
+                            prerequisite: category == null
+                                ? 'Choose category first'
+                                : null,
+                            localOptions: events,
+                            future: eventFuture,
+                            retry: () => eventFuture = eventRequest(),
+                            onSelect: (id, name) {
+                              eventId = id;
+                              event = name;
                             },
-                            category == null || events.isEmpty
-                                ? null
-                                : (v) => update(
-                                    () => event = v.isEmpty ? null : v,
-                                  ),
                           ),
                           SizedBox(height: 10),
                           Row(
@@ -411,7 +688,9 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                   'Date',
                                   '$date',
                                   {
-                                    '0': 'Any date',
+                                    '0': _useRemoteRecords
+                                        ? 'Server default'
+                                        : 'Any date',
                                     '1': 'Today',
                                     '2': 'Yesterday',
                                     '3': 'Last 7 days',
@@ -448,8 +727,14 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                           onPressed: () => update(() {
                             project = null;
                             area = null;
+                            buildingId = null;
                             category = null;
+                            categoryId = null;
                             event = null;
+                            eventId = null;
+                            areaFuture = null;
+                            categoryFuture = null;
+                            eventFuture = null;
                             date = 0;
                             oldest = false;
                           }),
@@ -477,7 +762,9 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                               ),
                             ),
                             child: Text(
-                              'Show $count ${count == 1 ? 'record' : 'records'}',
+                              _useRemoteRecords
+                                  ? 'Show records'
+                                  : 'Show $count ${count == 1 ? 'record' : 'records'}',
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
                           ),
@@ -496,11 +783,15 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     setState(() {
       _selectedProject = project;
       _selectedArea = area;
+      _selectedBuildingId = buildingId;
       _selectedCategory = category;
+      _selectedCategoryId = categoryId;
       _selectedEvent = event;
+      _selectedEventId = eventId;
       _dateFilter = date;
       _oldestFirst = oldest;
     });
+    if (_useRemoteRecords) await _load();
   }
 
   Future<EventDraftRecord?> _editRecord(EventDraftRecord record) async {
@@ -741,6 +1032,11 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                     ),
                                   ),
                                 )
+                              : record.remoteUrl != null
+                              ? EventAttachmentPreview.remote(
+                                  url: record.remoteUrl!,
+                                  item: record.item,
+                                )
                               : record.file == null
                               ? Center(
                                   child: Text(
@@ -760,101 +1056,101 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                   alignTop: true,
                                 ),
 
-                          FutureBuilder<Size?>(
-                            future: photoSize,
-                            builder: (context, snapshot) {
-                              final size = snapshot.data;
-                              final photoHeight = size == null
-                                  ? null
-                                  : applyBoxFit(
-                                      BoxFit.contain,
-                                      size,
-                                      constraints.biggest,
-                                    ).destination.height;
-                              return Positioned(
-                                left: 0,
-                                right: 0,
-                                top: photoHeight == null
+                          if (!record.isRemote)
+                            FutureBuilder<Size?>(
+                              future: photoSize,
+                              builder: (context, snapshot) {
+                                final size = snapshot.data;
+                                final photoHeight = size == null
                                     ? null
-                                    : (photoHeight - 72).clamp(
-                                        0.0,
-                                        constraints.maxHeight,
-                                      ),
-                                bottom: photoHeight == null ? 16 : null,
-                                child: Center(
-                                  child: Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.55,
-                                      ),
-                                      borderRadius: BorderRadius.circular(30),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        // CROSS ICON - DELETE
-                                        IconButton(
-                                          tooltip: 'Delete attachment',
-                                          icon: Icon(
-                                            Icons.close_rounded,
-                                            color: Colors.redAccent,
-                                            size: 25,
-                                          ),
-                                          onPressed: () async {
-                                            final deleted =
-                                                await _confirmDeleteImage(
-                                                  record,
-                                                );
-                                            if (deleted && context.mounted)
-                                              Navigator.of(context).pop();
-                                          },
+                                    : applyBoxFit(
+                                        BoxFit.contain,
+                                        size,
+                                        constraints.biggest,
+                                      ).destination.height;
+                                return Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  top: photoHeight == null
+                                      ? null
+                                      : (photoHeight - 72).clamp(
+                                          0.0,
+                                          constraints.maxHeight,
                                         ),
-
-                                        SizedBox(width: 14),
-
-                                        // EDIT ICON
-                                        IconButton(
-                                          tooltip: 'Edit attachment',
-                                          icon: Icon(
-                                            Icons.edit_outlined,
-                                            color: context.foregroundColor(
-                                              Colors.white,
+                                  bottom: photoHeight == null ? 16 : null,
+                                  child: Center(
+                                    child: Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.55,
+                                        ),
+                                        borderRadius: BorderRadius.circular(30),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          // CROSS ICON - DELETE
+                                          IconButton(
+                                            tooltip: 'Delete attachment',
+                                            icon: Icon(
+                                              Icons.close_rounded,
+                                              color: Colors.redAccent,
+                                              size: 25,
                                             ),
-                                            size: 23,
+                                            onPressed: () async {
+                                              final deleted =
+                                                  await _confirmDeleteImage(
+                                                    record,
+                                                  );
+                                              if (deleted && context.mounted)
+                                                Navigator.of(context).pop();
+                                            },
                                           ),
-                                          onPressed: () async {
-                                            final updated = await _editRecord(
-                                              record,
-                                            );
-                                            if (updated == null ||
-                                                !context.mounted)
-                                              return;
-                                            refresh(() {
-                                              current = updated;
-                                              previewVersion++;
-                                              photoSize = _photoSize(updated);
-                                            });
-                                            if (mounted)
-                                              setState(() {
-                                                final index = _records.indexOf(
-                                                  record,
-                                                );
-                                                if (index >= 0)
-                                                  _records[index] = updated;
+
+                                          SizedBox(width: 14),
+
+                                          // EDIT ICON
+                                          IconButton(
+                                            tooltip: 'Edit attachment',
+                                            icon: Icon(
+                                              Icons.edit_outlined,
+                                              color: context.foregroundColor(
+                                                Colors.white,
+                                              ),
+                                              size: 23,
+                                            ),
+                                            onPressed: () async {
+                                              final updated = await _editRecord(
+                                                record,
+                                              );
+                                              if (updated == null ||
+                                                  !context.mounted)
+                                                return;
+                                              refresh(() {
+                                                current = updated;
+                                                previewVersion++;
+                                                photoSize = _photoSize(updated);
                                               });
-                                          },
-                                        ),
-                                      ],
+                                              if (mounted)
+                                                setState(() {
+                                                  final index = _records
+                                                      .indexOf(record);
+                                                  if (index >= 0)
+                                                    _records[index] = updated;
+                                                });
+                                            },
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                ),
-                              );
-                            },
-                          ),
+                                );
+                              },
+                            ),
                         ],
                       ),
                     ),
@@ -868,11 +1164,28 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _verticalDetail('Project Name', record.projectName),
-                        SizedBox(height: 10),
-                        _verticalDetail('Area', record.item.area),
-                        SizedBox(height: 10),
-                        _verticalDetail('Event', record.item.event),
+                        _verticalDetail(
+                          'Project Name',
+                          _recordProjectName(record),
+                        ),
+                        if (!record.isRemote) ...[
+                          SizedBox(height: 10),
+                          _verticalDetail('Area', record.item.area),
+                          SizedBox(height: 10),
+                          _verticalDetail('Event', record.item.event),
+                        ] else ...[
+                          if (record.item.category.isNotEmpty) ...[
+                            SizedBox(height: 10),
+                            _verticalDetail(
+                              'Category ID',
+                              record.item.category,
+                            ),
+                          ],
+                          if (record.item.event.isNotEmpty) ...[
+                            SizedBox(height: 10),
+                            _verticalDetail('Event type ID', record.item.event),
+                          ],
+                        ],
                       ],
                     ),
                   ),
@@ -983,13 +1296,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final projects =
-        _records
-            .map((record) => record.projectName)
-            .where((name) => name.isNotEmpty)
-            .toSet()
-            .toList()
-          ..sort();
+    final projects = _projects.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
     final groups = <DateTime, List<EventDraftRecord>>{};
     for (final record in _filtered) {
       groups.putIfAbsent(_day(record.date), () => []).add(record);
@@ -1019,7 +1327,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
             : null,
         body: SafeArea(
           child: RefreshIndicator(
-            onRefresh: _load,
+            onRefresh: _refresh,
             color: _accent,
             backgroundColor: _surface,
             child: CustomScrollView(
@@ -1057,7 +1365,9 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                               ),
                             if (_tab == 0)
                               OutlinedButton.icon(
-                                onPressed: _showFilters,
+                                onPressed: _loadingProjects
+                                    ? null
+                                    : _showFilters,
                                 icon: Icon(Icons.tune_rounded, size: 18),
                                 label: Text(
                                   _filterCount == 0
@@ -1104,6 +1414,11 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                         SizedBox(height: 12),
                         if (_tab == 0) ...[
                           SizedBox(height: 8),
+                          if (_projectsFailed)
+                            TextButton(
+                              onPressed: _loadProjects,
+                              child: const Text('Retry loading projects'),
+                            ),
                           Align(
                             alignment: Alignment.centerLeft,
                             child: DropdownButtonHideUnderline(
@@ -1121,7 +1436,12 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                   fontWeight: FontWeight.w500,
                                 ),
                                 selectedItemBuilder: (context) =>
-                                    ['', ...projects]
+                                    [
+                                          '',
+                                          ...projects.map(
+                                            (project) => project.value,
+                                          ),
+                                        ]
                                         .map(
                                           (name) => Row(
                                             mainAxisSize: MainAxisSize.min,
@@ -1142,7 +1462,9 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                                 ),
                                                 child: Text(
                                                   name.isEmpty
-                                                      ? 'All projects'
+                                                      ? (_loadingProjects
+                                                            ? 'Loading projects…'
+                                                            : 'All projects')
                                                       : name,
                                                   overflow:
                                                       TextOverflow.ellipsis,
@@ -1173,9 +1495,9 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                   ),
                                   for (final project in projects)
                                     DropdownMenuItem(
-                                      value: project,
+                                      value: project.key,
                                       child: Text(
-                                        project,
+                                        project.value,
                                         style: TextStyle(
                                           color: context.foregroundColor(
                                             Colors.white,
@@ -1184,12 +1506,14 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                       ),
                                     ),
                                 ],
-                                onChanged: (value) => setState(() {
-                                  _selectedProject = value == '' ? null : value;
-                                  _selectedArea = null;
-                                  _selectedCategory = null;
-                                  _selectedEvent = null;
-                                }),
+                                onChanged: (value) {
+                                  setState(
+                                    () => _selectProject(
+                                      value == '' ? null : value,
+                                    ),
+                                  );
+                                  if (_useRemoteRecords) _load();
+                                },
                               ),
                             ),
                           ),
@@ -1755,17 +2079,17 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
         ),
         if (_error != null)
           TextButton(onPressed: _load, child: Text('Try again')),
-        if (_error == null && _records.isNotEmpty)
+        if (_error == null && (_records.isNotEmpty || _filterCount > 0))
           TextButton(
-            onPressed: () => setState(() {
-              _selectedType = 0;
-              _dateFilter = 0;
-              _selectedArea = null;
-              _selectedCategory = null;
-              _selectedEvent = null;
-              _oldestFirst = false;
-              _selectedProject = null;
-            }),
+            onPressed: () {
+              setState(() {
+                _selectedType = 0;
+                _dateFilter = 0;
+                _oldestFirst = false;
+                _selectProject(null);
+              });
+              if (_useRemoteRecords) _load();
+            },
             child: Text('Clear filters'),
           ),
       ],
@@ -1780,7 +2104,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     final label = time == null ? '' : DateFormat('HH:mm').format(time);
     return Semantics(
       button: true,
-      label: '${record.item.type.name} ${record.projectName} $label',
+      label: '${record.item.type.name} ${_recordProjectName(record)} $label',
       child: Material(
         color: voice ? context.surfaceColor(Color(0xFF133D44)) : _surface,
         shape: RoundedRectangleBorder(
@@ -1812,6 +2136,13 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                     if (record.file != null)
                       Image.file(
                         record.file!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            Icon(Icons.broken_image_outlined, color: _muted),
+                      )
+                    else if (record.remoteUrl case final url?)
+                      Image.network(
+                        url.toString(),
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) =>
                             Icon(Icons.broken_image_outlined, color: _muted),

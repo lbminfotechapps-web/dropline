@@ -1,3 +1,5 @@
+import 'package:dropline/core/di/global_di.dart';
+import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 
@@ -5,6 +7,8 @@ import 'package:dropline/features/dashboard/domain/entity/project_entity.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_state.dart';
+import 'package:dropline/features/newproject/domain/entity/project_submission.dart';
+import 'package:dropline/features/newproject/domain/usecase/submit_project_usecase.dart';
 import 'package:dropline/features/newproject/presentation/pages/new_project.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/theme/app_text_styles.dart';
@@ -34,7 +38,7 @@ class DashboardProjectCard extends StatefulWidget {
 
 class _DashboardProjectCardState extends State<DashboardProjectCard> {
   bool _isOpening = false;
-  final List<ProjectEntity> _manualProjects = [];
+  final List<ProjectEntity> _addedProjects = [];
 
   Future<void> _openProjectPicker() async {
     if (_isOpening) return;
@@ -60,7 +64,7 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
         builder: (sheetContext) {
           return BlocProvider.value(
             value: bloc,
-            child: _ProjectBottomSheet(manualProjects: _manualProjects),
+            child: _ProjectBottomSheet(addedProjects: _addedProjects),
           );
         },
       );
@@ -179,9 +183,9 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
 // ======================================================
 
 class _ProjectBottomSheet extends StatefulWidget {
-  final List<ProjectEntity> manualProjects;
+  final List<ProjectEntity> addedProjects;
 
-  const _ProjectBottomSheet({required this.manualProjects});
+  const _ProjectBottomSheet({required this.addedProjects});
 
   @override
   State<_ProjectBottomSheet> createState() => _ProjectBottomSheetState();
@@ -193,6 +197,8 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
   final FocusNode _projectFocusNode = FocusNode();
 
   bool _showAddProject = false;
+  bool _isSubmitting = false;
+  String? _submissionError;
   String _searchQuery = '';
   String _projectType = 'Personal';
   bool _projectValidationAttempted = false;
@@ -226,6 +232,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
     setState(() {
       _showAddProject = false;
       _projectValidationAttempted = false;
+      _submissionError = null;
     });
   }
 
@@ -234,48 +241,74 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
     Navigator.of(context).pop(project);
   }
 
-  // ======================================================
-  // ADD MANUAL PROJECT (EXISTING FUNCTIONALITY)
-  // ======================================================
+  Future<void> _submitPersonalProject() async {
+    if (_isSubmitting) return;
 
-  void _addManualProject() {
     final projectName = _projectController.text.trim();
-
     if (projectName.isEmpty) {
       setState(() => _projectValidationAttempted = true);
       _projectFocusNode.requestFocus();
       return;
     }
 
-    final projects = [
-      ...context.read<DashboardBloc>().state.projectList,
-      ...widget.manualProjects,
-    ];
-
-    ProjectEntity? existingProject;
-
-    for (final project in projects) {
-      if (project.projectName.trim().toLowerCase() ==
-              projectName.toLowerCase() &&
-          project.typeLabel == _projectType) {
-        existingProject = project;
-        break;
+    _projectFocusNode.unfocus();
+    setState(() {
+      _isSubmitting = true;
+      _submissionError = null;
+    });
+    try {
+      final userId = await sl<SecureStorage>().getUserId();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (userId.trim().isEmpty) {
+        _showSubmissionError('Sign in to create a project.');
+        return;
       }
-    }
 
-    // Preserve the original project ID for an existing project.
-    // New manual projects use the same empty ID as your old code.
-    final selected =
-        existingProject ??
-        ProjectEntity(
-          projectId: '',
+      final response = await sl<SubmitProjectUsecase>()(
+        ProjectSubmission(
+          userId: userId,
+          projectType: 'Personal',
           projectName: projectName,
-          projectType: _projectType,
+        ),
+      );
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+
+      if (!response.status) {
+        _showSubmissionError(
+          response.message.isEmpty
+              ? 'Could not create project.'
+              : response.message,
         );
+        return;
+      }
+      if (response.result.isEmpty ||
+          response.result.first.projectId.trim().isEmpty) {
+        _showSubmissionError('The server did not return the new project ID.');
+        return;
+      }
 
-    if (existingProject == null) widget.manualProjects.add(selected);
+      _selectSubmittedProject(response.result.first);
+    } catch (_) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        _showSubmissionError('Could not create project. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
 
-    _selectProject(selected);
+  void _showSubmissionError(String message) {
+    setState(() => _submissionError = message);
+  }
+
+  void _selectSubmittedProject(SubmittedProject result) {
+    final project = ProjectEntity(
+      projectId: result.projectId,
+      projectName: result.projectName,
+      projectType: result.projectType,
+    );
+    widget.addedProjects.add(project);
+    _selectProject(project);
   }
 
   List<ProjectEntity> _filterProjects(List<ProjectEntity> projects) {
@@ -352,9 +385,11 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                     color: AppColors.primary,
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
-                      onTap: _showAddProject
-                          ? _closeAddProject
-                          : _openAddProject,
+                      onTap: _isSubmitting
+                          ? null
+                          : (_showAddProject
+                                ? _closeAddProject
+                                : _openAddProject),
                       borderRadius: BorderRadius.circular(12),
                       child: SizedBox(
                         width: 42,
@@ -395,6 +430,10 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                 ),
                 const SizedBox(height: 12),
                 _buildAddProjectField(),
+                if (_submissionError case final error?) ...[
+                  const SizedBox(height: 8),
+                  Text(error, style: const TextStyle(color: Colors.redAccent)),
+                ],
                 const SizedBox(height: 15),
               ],
 
@@ -475,7 +514,9 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(13),
-            borderSide: BorderSide(color: context.accentColor(AppColors.primary)),
+            borderSide: BorderSide(
+              color: context.accentColor(AppColors.primary),
+            ),
           ),
         ),
       ),
@@ -493,22 +534,14 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
     }
 
     _projectFocusNode.unfocus();
-    final result = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute(
+    final result = await Navigator.of(context).push<SubmittedProject>(
+      MaterialPageRoute<SubmittedProject>(
         builder: (_) => const NewProjectPage(showProjectTypeSelector: false),
       ),
     );
     if (!mounted || result == null) return;
 
-    final name = result['name']?.toString().trim() ?? '';
-    if (name.isEmpty) return;
-    final project = ProjectEntity(
-      projectId: '',
-      projectName: name,
-      projectType: result['category']?.toString() ?? 'Business',
-    );
-    widget.manualProjects.add(project);
-    _selectProject(project);
+    _selectSubmittedProject(result);
   }
 
   Widget _buildProjectTypeTab(String type) {
@@ -522,7 +555,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
           color: AppColors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
-            onTap: () => _selectProjectType(type),
+            onTap: _isSubmitting ? null : () => _selectProjectType(type),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               alignment: Alignment.center,
@@ -564,9 +597,10 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
             height: 49,
             child: TextField(
               controller: _projectController,
+              readOnly: _isSubmitting,
               focusNode: _projectFocusNode,
               textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _addManualProject(),
+              onSubmitted: (_) => _submitPersonalProject(),
               onChanged: (_) => setState(() {}),
               style: TextStyle(
                 color: context.foregroundColor(AppColors.textPrimary),
@@ -610,7 +644,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
         SizedBox(
           height: 49,
           child: ElevatedButton(
-            onPressed: _addManualProject,
+            onPressed: _isSubmitting ? null : _submitPersonalProject,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.primaryText,
@@ -619,9 +653,9 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: const Text(
-              'Add',
-              style: TextStyle(fontWeight: FontWeight.w500),
+            child: Text(
+              _isSubmitting ? 'Adding…' : 'Add',
+              style: const TextStyle(fontWeight: FontWeight.w500),
             ),
           ),
         ),
@@ -638,7 +672,9 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
       builder: (context, state) {
         if (state.dashboardStatus == DashboardStatus.loading) {
           return Center(
-            child: CircularProgressIndicator(color: context.accentColor(AppColors.primary)),
+            child: CircularProgressIndicator(
+              color: context.accentColor(AppColors.primary),
+            ),
           );
         }
 
@@ -659,7 +695,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
 
         final projects = _filterProjects([
           ...state.projectList,
-          ...widget.manualProjects,
+          ...widget.addedProjects,
         ]);
 
         if (projects.isEmpty) {
@@ -702,7 +738,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
     return Material(
       color: AppColors.transparent,
       child: InkWell(
-        onTap: () => _selectProject(project),
+        onTap: _isSubmitting ? null : () => _selectProject(project),
         borderRadius: BorderRadius.circular(15),
         child: Container(
           constraints: const BoxConstraints(minHeight: 65),
@@ -788,7 +824,9 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
             },
             icon: const Icon(Icons.refresh_rounded),
             label: const Text('Retry'),
-            style: TextButton.styleFrom(foregroundColor: context.accentColor(AppColors.primary)),
+            style: TextButton.styleFrom(
+              foregroundColor: context.accentColor(AppColors.primary),
+            ),
           ),
         ],
       ),

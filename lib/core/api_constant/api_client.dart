@@ -14,6 +14,9 @@ class ApiClient {
   static const String submit_company_admin_owner =
       '/submit_company_admin_owner';
   static const String getSubCompany = '/get_sub_company';
+  //static const String baseUrl = "https://lbmsites.in/dropline/MobileApi/App";
+  static const String baseUrl =
+      "http://192.168.1.253:85/dropline/MobileApi/App";
 
   static const String login = '/login';
 
@@ -26,10 +29,20 @@ class ApiClient {
 
   static const String submitProject = "/submit_project";
   static const String get_trade = "/get_trade";
-  static const String submit_sub_company = "/submit_sub_company";
+  // static const String submit_sub_company = "/submit_sub_company";
   static const String get_role_task_define = "/get_role_task_define";
   static const String get_role = '/get_role';
   static const String submit_event_category = '/submit_event_category';
   static const String get_event_category ='/get_event_category';
   static const String submit_event_data = '/submit_event_data';
+
+  static const String submitSubCompanies = '/submit_sub_company';
+  static const String getCompanies = '/get_company';
+  static const String getProjectArea = '/get_project_area';
+  static const String getProjectTimeSlotFiles = '/get_project_time_slot_files';
+  static const String saveTimeSlotData = '/save_time_slot_data';
+  static const String getEventCategoryWise = '/get_event_category_wise';
+  static const String getEventCategory = '/get_event_category';
+
+  static const String submitProjectArea = '/submit_project_area';
 }

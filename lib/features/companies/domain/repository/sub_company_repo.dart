@@ -1,3 +1,5 @@
+import 'package:dropline/features/companies/data/models/company_model.dart';
+
 import '../entities/sub_company_entity.dart';
 
 abstract class SubCompanyRepo {
@@ -12,5 +14,9 @@ abstract class SubCompanyRepo {
     required String projectId,
     required String tradeId,
     required String subCompanyName,
+    required String contractorType,
+    String otherTradeName = '',
   });
+
+  Future<List<CompanyModel>> getMainCompany({required String loginUserId});
 }

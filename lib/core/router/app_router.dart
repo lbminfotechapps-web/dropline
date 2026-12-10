@@ -126,21 +126,30 @@ class AppRouter {
           );
         },
       ),
-      GoRoute(
-        path: areas,
-        builder: (context, state) {
-          final data = state.extra as Map<String, dynamic>?;
-          return AreaEditablePage(
-            projectId: state.uri.queryParameters['projectId'],
-            projectName:
-                state.uri.queryParameters['projectName'] ?? 'Laxmi Gauri',
-            labels:
-                (data?['labels'] as List?)?.cast<String>() ??
-                const ['Building', 'Level', 'Apartment', 'Room'],
-            aboutAreas: data?['aboutAreas'] as String? ?? '',
-          );
-        },
-      ),
+    GoRoute(
+  path: AppRouter.areas,
+  builder: (context, state) {
+    final projectName =
+        state.uri.queryParameters['projectName'] ?? '';
+
+    final projectId =
+        state.uri.queryParameters['projectId'] ?? '';
+
+    final loginUserId =
+        state.uri.queryParameters['loginUserId'] ?? '';
+
+    final result = state.extra as Map<String, dynamic>?;
+    final labels = (result?['labels'] as List?)?.cast<String>();
+
+    return AreaEditablePage(
+      projectName: projectName,
+      projectId: projectId,
+      loginUserId: loginUserId,
+      labels: labels ?? const ['Building', 'Level', 'Apartment', 'Room'],
+      aboutAreas: result?['aboutAreas'] as String? ?? '',
+    );
+  },
+),
 
       GoRoute(
         path: chooseOption,
@@ -385,7 +394,7 @@ class AppRouter {
         // builder: (context, state) =>
         //     MePage(onStartWork: () => context.go(dashboard)),
       ),
- GoRoute(
+      GoRoute(
         path: earnings,
         name: 'earnings',
         builder: (context, state) => const EarningsPage(),
@@ -393,7 +402,6 @@ class AppRouter {
         // builder: (context, state) =>
         //     MePage(onStartWork: () => context.go(dashboard)),
       ),
-      
 
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
@@ -495,4 +503,3 @@ class AppRouter {
     ],
   );
 }
-

@@ -180,16 +180,26 @@ class ProjectSetupPage extends StatelessWidget {
                             'Areas',
                             'Set up the places where work happens',
                             onAreas ??
-                                () => Navigator.push(context, MaterialPageRoute(builder: (context)=> AreaLabels()))
-                                // context.push<Map<String, dynamic>>(
-                                //   Uri(
-                                //     path: AppRouter.areaLabels,
-                                //     queryParameters: {
-                                //       'projectName': projectName,
-                                //       'projectId': projectId,
-                                //     },
-                                //   ).toString(),
-                                // ),
+                                () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => AreaLabels(
+                                      projectId: projectId,
+                                      companyId: companyId,
+                                      projectName: projectName,
+                                      companyName: companyName,
+                                    ),
+                                  ),
+                                ),
+                            // context.push<Map<String, dynamic>>(
+                            //   Uri(
+                            //     path: AppRouter.areaLabels,
+                            //     queryParameters: {
+                            //       'projectName': projectName,
+                            //       'projectId': projectId,
+                            //     },
+                            //   ).toString(),
+                            // ),
                           ),
                         menuItem(
   'Events',

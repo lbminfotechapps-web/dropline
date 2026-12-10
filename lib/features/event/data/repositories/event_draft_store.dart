@@ -14,12 +14,18 @@ class EventDraftRecord {
     this.file,
     this.projectName = '',
     this.scope,
+    this.projectId,
+    this.remoteUrl,
   });
   final String projectName;
   final DateTime date;
   final EventDraftItem item;
   final File? file;
   final String? scope;
+  final String? projectId;
+  final Uri? remoteUrl;
+
+  bool get isRemote => projectId != null;
 
   DateTime? get createdAt {
     final timestamp = int.tryParse(item.id);

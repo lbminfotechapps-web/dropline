@@ -2,26 +2,14 @@ import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
-class EventArea {
-  EventArea({required this.id, required this.name, this.parentId});
-  final String id;
-  final String name;
-  final String? parentId;
-}
+import '../../domain/entities/event_area.dart';
+import '../../domain/entities/event_category.dart';
+import '../../domain/entities/event_choice.dart';
 
-class EventChoice {
-  const EventChoice(this.id, this.name);
-  final String id;
-  final String name;
-}
+export '../../domain/entities/event_area.dart';
+export '../../domain/entities/event_category.dart';
 
-class EventCategory {
-  EventCategory(this.id, this.name, List<EventChoice> events)
-      : events = List.unmodifiable(events);
-  final String id;
-  final String name;
-  final List<EventChoice> events;
-}
+export '../../domain/entities/event_choice.dart';
 
 class EventHierarchySelection {
   EventHierarchySelection(List<EventArea> path, this.category, this.event)
@@ -29,7 +17,7 @@ class EventHierarchySelection {
   final List<EventArea> path;
   final EventCategory category;
   final EventChoice event;
-  String get areaId => path.last.id;
+  String get areaId => path.last.areaDetailId ?? path.last.id;
   String get fullPath => path.map((a) => a.name).join(' > ');
   Map<String, dynamic> toJson() => {
     'area_id': areaId,
@@ -39,11 +27,13 @@ class EventHierarchySelection {
   };
 }
 
-/// Replace or subclass this in-memory repository with your project setup API.
 class EventHierarchyRepository {
   EventHierarchyRepository({required this.projectId,
     List<EventArea> areas = const [], List<EventCategory> categories = const [],
     this.areaLabels = const ['Main area', 'Floor', 'Apartment', 'Room'],
+    this.loadAreas,
+    this.loadEvents,
+    this.loadCategories,
   }) : _areas = List.of(areas), _categories = List.of(categories) {
     if (areaLabels.isEmpty || areaLabels.length > 4) {
       throw ArgumentError('Use one to four area labels');
@@ -52,6 +42,19 @@ class EventHierarchyRepository {
   final String projectId;
   final List<String> areaLabels;
   final List<EventArea> _areas;
+  final Future<List<EventArea>> Function()? loadAreas;
+  final Future<List<EventChoice>> Function(String categoryId)? loadEvents;
+  final Future<List<EventCategory>> Function()? loadCategories;
+  bool _areasLoaded = false;
+  bool _categoriesLoaded = false;
+
+  Future<void> ensureAreasLoaded() async {
+    final load = loadAreas;
+    if (_areasLoaded || load == null) return;
+    _areas.addAll(await load());
+    _areasLoaded = true;
+  }
+
   final List<EventCategory> _categories;
   int _sequence = 0;
   String _id() => 'local_${DateTime.now().microsecondsSinceEpoch}_${_sequence++}';
@@ -60,10 +63,23 @@ class EventHierarchyRepository {
       _areas.where((a) => a.parentId == parentId).toList();
   List<EventCategory> get categories => List.unmodifiable(_categories);
 
+  Future<void> ensureCategoriesLoaded() async {
+    final load = loadCategories;
+    if (_categoriesLoaded || load == null) return;
+    _categories.addAll(await load());
+    _categoriesLoaded = true;
+  }
+
+  Future<List<EventChoice>> eventsFor(EventCategory category) async {
+    final load = loadEvents;
+    if (load == null || category.id.startsWith('local_')) return category.events;
+    return load(category.id);
+  }
+
   Future<EventArea> saveArea({required String? parentId, required String name}) async {
     final clean = name.trim();
     if (clean.isEmpty) throw ArgumentError('Enter area name');
-    if (parentId != null && !_areas.any((a) => a.id == parentId)) {
+    if (parentId != null && !_areas.any((a) => a.key == parentId)) {
       throw StateError('Parent area not found');
     }
     for (final area in children(parentId)) {
@@ -105,6 +121,28 @@ class EventHierarchyRepository {
         }
       }
     }
+    return EventHierarchyRepository(
+      projectId: projectId,
+      areas: areas,
+      categories: _sampleCategories(),
+    );
+  }
+
+  factory EventHierarchyRepository.projectAreas({
+    required String projectId,
+    required Future<List<EventArea>> Function() loadAreas,
+    Future<List<EventChoice>> Function(String categoryId)? loadEvents,
+    Future<List<EventCategory>> Function()? loadCategories,
+  }) => EventHierarchyRepository(
+    projectId: projectId,
+    areaLabels: const ['Building', 'Level', 'Apartment', 'Room'],
+    categories: loadCategories == null ? _sampleCategories() : const [],
+    loadAreas: loadAreas,
+    loadEvents: loadEvents,
+    loadCategories: loadCategories,
+  );
+
+  static List<EventCategory> _sampleCategories() {
     final samples = <String, List<String>>{
       'Quality': ['Workmanship issue', 'Damaged work', 'Inspection needed', 'Work accepted'],
       'Safety': ['Unsafe condition', 'Safety inspection'],
@@ -113,11 +151,14 @@ class EventHierarchyRepository {
       'Equipment': ['Equipment issue', 'Equipment inspection'],
     };
     var i = 0;
-    final categories = samples.entries.map((entry) {
+    return samples.entries.map((entry) {
       final id = 'c${i++}';
-      return EventCategory(id, entry.key, [for (var j = 0; j < entry.value.length; j++) EventChoice('${id}_$j', entry.value[j])]);
+      return EventCategory(id, entry.key, [
+        for (var j = 0; j < entry.value.length; j++)
+          EventChoice('${id}_$j', entry.value[j]),
+      ]);
     }).toList();
-    return EventHierarchyRepository(projectId: projectId, areas: areas, categories: categories);
+
   }
 }
 
@@ -155,6 +196,14 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
   EventCategory? _category, _workingCategory;
   EventChoice? _event, _workingEvent;
   bool _creatingArea = false, _busy = false, _fromEvent = false;
+  bool _loadingAreas = false;
+  String? _areaLoadError;
+  bool _loadingCategories = false;
+  String? _categoryLoadError;
+  bool _loadingEvents = false;
+  String? _eventLoadError;
+  List<EventChoice> _events = const [];
+  int _eventLoadVersion = 0;
   String? _error;
   final _search = TextEditingController();
   final _name = TextEditingController();
@@ -162,7 +211,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
   EventHierarchyRepository get _repo => widget.repository;
   int get _depth => _path.length;
   String get _level => _repo.areaLabels[_depth];
-  String? get _parentId => _path.isEmpty ? null : _path.last.id;
+  String? get _parentId => _path.isEmpty ? null : _path.last.key;
   List<EventArea> get _activeAreaPath => [
     ..._path,
     if (_room != null) _room!,
@@ -208,13 +257,33 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
       }
     });
   }
-  void _openArea(bool create) => setState(() {
-    _creatingArea = create;
-    _path.clear();
-    _room = null;
-    if (create) _name.clear();
-    _go(create ? _Step.newArea : _Step.area);
-  });
+  void _openArea(bool create) {
+    setState(() {
+      _creatingArea = create;
+      _path.clear();
+      _room = null;
+      if (create) _name.clear();
+      _go(create ? _Step.newArea : _Step.area);
+    });
+    _loadAreas();
+  }
+
+  Future<void> _loadAreas() async {
+    if (_loadingAreas || _repo.loadAreas == null) return;
+    setState(() {
+      _loadingAreas = true;
+      _areaLoadError = null;
+    });
+    try {
+      await _repo.ensureAreasLoaded();
+    } catch (error) {
+      if (mounted) {
+        _areaLoadError = error.toString().replaceFirst('Exception: ', '');
+      }
+    } finally {
+      if (mounted) setState(() => _loadingAreas = false);
+    }
+  }
   void _chooseArea(EventArea area) => setState(() {
     if (_depth == _repo.areaLabels.length - 1) { _room = area; }
     else { _path.add(area); _room = null; _search.clear(); }
@@ -222,14 +291,79 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
   void _useArea(List<EventArea> path) => setState(() {
     _selectedPath = List.of(path); _go(_Step.summary);
   });
-  void _openCategory({bool events = false}) => setState(() {
-    _workingCategory = _category; _workingEvent = _event; _fromEvent = false;
-    _go(events && _category != null ? _Step.event : _Step.category);
-  });
-  void _chooseCategory(EventCategory category) => setState(() {
-    if (_workingCategory?.id != category.id) _workingEvent = null;
-    _workingCategory = category; _fromEvent = false; _go(_Step.event);
-  });
+  void _openCategory({bool events = false}) {
+    setState(() {
+      _workingCategory = _category;
+      _workingEvent = _event;
+      _fromEvent = false;
+      _go(events && _category != null ? _Step.event : _Step.category);
+    });
+    if (_step == _Step.event) {
+      _loadEvents();
+    } else {
+      _loadCategories();
+    }
+  }
+
+  Future<void> _loadCategories() async {
+    if (_loadingCategories || _repo.loadCategories == null) return;
+    setState(() {
+      _loadingCategories = true;
+      _categoryLoadError = null;
+    });
+    try {
+      await _repo.ensureCategoriesLoaded();
+    } catch (error) {
+      if (mounted) {
+        _categoryLoadError = error.toString().replaceFirst('Exception: ', '');
+      }
+    } finally {
+      if (mounted) setState(() => _loadingCategories = false);
+    }
+  }
+
+  void _chooseCategory(EventCategory category) {
+    setState(() {
+      if (_workingCategory?.id != category.id) _workingEvent = null;
+      _workingCategory = category;
+      _fromEvent = false;
+      _go(_Step.event);
+    });
+    _loadEvents();
+  }
+
+  Future<void> _loadEvents() async {
+    final category = _workingCategory;
+    if (category == null) return;
+    final version = ++_eventLoadVersion;
+    setState(() {
+      _loadingEvents = true;
+      _eventLoadError = null;
+      _events = const [];
+    });
+    try {
+      final events = await _repo.eventsFor(category);
+      if (!mounted || version != _eventLoadVersion || _workingCategory != category) return;
+      setState(() {
+        final selectedId = _workingEvent?.id;
+        _workingEvent = null;
+        for (final event in events) {
+          if (event.id == selectedId) {
+            _workingEvent = event;
+            break;
+          }
+        }
+        _events = events;
+        _loadingEvents = false;
+      });
+    } catch (error) {
+      if (!mounted || version != _eventLoadVersion || _workingCategory != category) return;
+      setState(() {
+        _eventLoadError = error.toString().replaceFirst('Exception: ', '');
+        _loadingEvents = false;
+      });
+    }
+  }
   Future<void> _saveArea() async {
     if (_busy || _name.text.trim().isEmpty) return;
     setState(() { _busy = true; _error = null; });
@@ -337,12 +471,27 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
     )));
   Widget _empty() => const Padding(padding: EdgeInsets.all(16), child: Text('No matching items', textAlign: TextAlign.center));
   List<Widget> _content() {
+    if (_step == _Step.area || _step == _Step.newArea) {
+      if (_loadingAreas) return [const LinearProgressIndicator()];
+      if (_areaLoadError case final error?) {
+        return [
+          _caption(error),
+          TextButton(onPressed: _loadAreas, child: const Text('Retry')),
+        ];
+      }
+    }
     switch (_step) {
       case _Step.summary:
         return [
           _caption('Area'), Row(children: [Expanded(child: _dropdown(_selectedPath.isEmpty ? 'Select area' : _selectedPath.reversed.take(2).toList().reversed.map((a) => a.name).join(' / '), () => _openArea(false))), const SizedBox(width: 8), _newButton(() => _openArea(true))]),
           if (_selectedPath.isNotEmpty) _caption(_selectedPath.map((a) => a.name).join(' > ')),
-          _caption('Category'), Row(children: [Expanded(child: _dropdown(_category?.name ?? 'Select category', () => _openCategory())), const SizedBox(width: 8), _newButton(() => setState(() { _name.clear(); _firstEvent.clear(); _go(_Step.newCategory); }))]),
+          _caption('Category'), Row(children: [
+            Expanded(child: _dropdown(_category?.name ?? 'Select category', () => _openCategory())),
+            if (_repo.loadCategories == null) ...[
+              const SizedBox(width: 8),
+              _newButton(() => setState(() { _name.clear(); _firstEvent.clear(); _go(_Step.newCategory); })),
+            ],
+          ]),
           _caption('Event'), _dropdown(_category == null ? 'Select category first' : _event?.name ?? 'Select event', _category == null ? null : () => _openCategory(events: true)),
         ];
       case _Step.area:
@@ -353,7 +502,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
           if (_activeAreaPath.isNotEmpty) _breadcrumb(_pathLabel),
           Row(children: [Expanded(child: _caption(_level)), _newButton(() => setState(() { _name.clear(); _go(_Step.newArea); }))]),
           if (children.isNotEmpty) _field(_search, 'Search ${_level.toLowerCase()}', search: true),
-          for (final area in areas) _row(area.name, () => _chooseArea(area), selected: _room?.id == area.id, next: !last),
+          for (final area in areas) _row(area.name, () => _chooseArea(area), selected: _room?.key == area.key, next: !last),
           if (children.isEmpty)
             Padding(
               padding: const EdgeInsets.all(16),
@@ -371,6 +520,14 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
           _field(_name, 'Enter name'),
         ];
       case _Step.category:
+        if (_loadingCategories) return [const LinearProgressIndicator()];
+        if (_categoryLoadError case final error?) {
+          return [
+            _caption(error),
+            TextButton(onPressed: _loadCategories, child: const Text('Retry')),
+          ];
+        }
+        if (_repo.categories.isEmpty) return [_caption('No categories found for this project')];
         final categories = _repo.categories.where((c) => _matches(c.name)).toList();
         return [if (_selectedPath.isNotEmpty) _caption(_selectedPath.map((a) => a.name).join(' > ')),
           _field(_search, 'Search categories', search: true),
@@ -378,11 +535,20 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
           if (categories.isEmpty) _empty(),
         ];
       case _Step.event:
-        final events = (_workingCategory?.events ?? <EventChoice>[]).where((e) => _matches(e.name)).toList();
+        final events = _events.where((e) => _matches(e.name)).toList();
         return [Row(children: [Expanded(child: Text(_workingCategory?.name ?? '')), TextButton(onPressed: () => setState(() { _fromEvent = true; _go(_Step.category); }), child: const Text('Change'))]),
-          _field(_search, 'Search ${_workingCategory?.events.length ?? 0} events', search: true),
-          for (final event in events) _row(event.name, () => setState(() => _workingEvent = event), selected: _workingEvent?.id == event.id),
-          if (events.isEmpty) _empty(),
+          if (_loadingEvents)
+            const LinearProgressIndicator()
+          else if (_eventLoadError case final error?) ...[
+            _caption(error),
+            TextButton(onPressed: _loadEvents, child: const Text('Retry')),
+          ] else if (_events.isEmpty)
+            _caption('No events found for this category')
+          else ...[
+            _field(_search, 'Search ${_events.length} events', search: true),
+            for (final event in events) _row(event.name, () => setState(() => _workingEvent = event), selected: _workingEvent?.id == event.id),
+            if (events.isEmpty) _empty(),
+          ],
         ];
       case _Step.newCategory:
         return [_caption('Category name'), _field(_name, 'Enter category name'), const SizedBox(height: 8), _caption('First event'), _field(_firstEvent, 'Enter first event name')];
@@ -395,12 +561,15 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
       case _Step.summary:
         return _primary('Add event', !_ready ? null : () => Navigator.of(context).pop(EventHierarchySelection(_selectedPath, _category!, _event!)));
       case _Step.area:
+        if (_loadingAreas || _areaLoadError != null) return null;
         final path = _activeAreaPath;
         if (path.isEmpty) return null;
         return _primary('Use area', () => _useArea(path));
-      case _Step.newArea: return _primary('Save area', _name.text.trim().isEmpty ? null : _saveArea);
+      case _Step.newArea:
+        if (_loadingAreas || _areaLoadError != null) return null;
+        return _primary('Save area', _name.text.trim().isEmpty ? null : _saveArea);
       case _Step.category: return null;
-      case _Step.event: return _primary('Use event', _workingCategory == null || _workingEvent == null ? null : () => setState(() { _category = _workingCategory; _event = _workingEvent; _go(_Step.summary); }));
+      case _Step.event: return _primary('Use event', _loadingEvents || _eventLoadError != null || _workingCategory == null || _workingEvent == null ? null : () => setState(() { _category = _workingCategory; _event = _workingEvent; _go(_Step.summary); }));
       case _Step.newCategory: return _primary('Save category', _name.text.trim().isEmpty || _firstEvent.text.trim().isEmpty ? null : _saveCategory);
     }
   }

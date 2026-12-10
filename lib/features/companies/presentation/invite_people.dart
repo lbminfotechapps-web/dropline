@@ -2,14 +2,15 @@ import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
+import '../domain/entities/company_admin_entity.dart';
 import '../domain/entities/multiple_company_admin_entity.dart';
+import '../domain/usecase/submit_company_admin_usecase.dart';
 import 'bloc/multiple_company_admin_cubit.dart';
 import 'dart:convert';
 
 import 'package:country_code_picker/country_code_picker.dart';
 import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
-import 'package:dropline/core/api_constant/dio_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'company_team_invitation.dart';
@@ -38,15 +39,6 @@ class InvitePeoplePage extends StatefulWidget {
 }
 
 class _InvitePeoplePageState extends State<InvitePeoplePage> {
-  static const _permissionLabels = [
-    'Add photos & notes',
-    'Add companies & invite admins',
-    'Manage areas & events',
-    'Create & edit master flows',
-    'Start handovers',
-    'Manage owner’s team',
-  ];
-
   static String _permissionNameKey(String name) => name
       .toLowerCase()
       .replaceAll('&', 'and')
@@ -78,31 +70,52 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
           ? widget.projectId
           : await storage.getPunchProjectId();
       if (!mounted) return;
-      await _submitCubit.submit(
-        MultipleCompanyAdminRequest(
-          loginUserId: userId,
-          companyId: widget.companyId,
-          projectId: projectId,
-          subCompanyId: widget.subCompanyId,
-          people: _people
-              .map(
-                (person) => CompanyAdminPerson(
-                  name: person.name.text.trim(),
-                  mobile: person.mobile,
-                  roleId: person.roleId!,
-                  tasks: person.permissions,
-                ),
-              )
-              .toList(),
-        ),
-      );
+      final String message;
+      if (_people.length == 1) {
+        final person = _people.single;
+        await sl<SubmitCompanyAdminUsecase>()(
+          CompanyAdminRequest(
+            loginUserId: userId,
+            companyId: widget.companyId,
+            projectId: projectId,
+            subCompanyId: widget.subCompanyId,
+            fld_subcom_admin_det_id: '',
+            name: person.name.text.trim(),
+            mobile: person.mobile,
+            roleId: person.roleId!,
+            tasks: person.permissions,
+          ),
+        );
+        message = 'Invitation sent.';
+      } else {
+        await _submitCubit.submit(
+          MultipleCompanyAdminRequest(
+            loginUserId: userId,
+            companyId: widget.companyId,
+            projectId: projectId,
+            subCompanyId: widget.subCompanyId,
+            people: _people
+                .map(
+                  (person) => CompanyAdminPerson(
+                    name: person.name.text.trim(),
+                    mobile: person.mobile,
+                    roleId: person.roleId!,
+                    tasks: person.permissions,
+                  ),
+                )
+                .toList(),
+          ),
+        );
+        if (!mounted) return;
+        final state = _submitCubit.state;
+        if (state.error != null) throw Exception(state.error);
+        if (state.result == null) return;
+        message = state.result!.message;
+      }
       if (!mounted) return;
-      final state = _submitCubit.state;
-      if (state.error != null) throw Exception(state.error);
-      if (state.result == null) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(state.result!.message)));
+      ).showSnackBar(SnackBar(content: Text(message)));
       final members = _people
           .map(
             (person) => CompanyTeamMember(
@@ -154,7 +167,7 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
     String nameKey, {
     String? roleId,
   }) async {
-    final response = await DioClient().client.post(
+    final response = await sl<Dio>().post(
       endpoint,
       data: roleId == null ? null : FormData.fromMap({'role_id': roleId}),
     );
@@ -215,7 +228,7 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
     setState(() {
       person.roleId = roleId;
       person.role = _roles.firstWhere((role) => role['id'] == roleId)['name']!;
-      person.taskIdsByName.clear();
+      person.taskNamesById.clear();
       person.permissions.clear();
       person.loading = true;
       person.error = null;
@@ -230,12 +243,13 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
       if (!mounted || person.request != request) return;
       setState(() {
         for (final task in tasks) {
-          person.taskIdsByName[_permissionNameKey(task['name']!)] = task['id']!;
-          person.permissions[task['id']!] = false;
+          final id = task['id']!;
+          final name = task['name']!;
+          person.taskNamesById[id] = name;
+          person.permissions[id] =
+              _permissionNameKey(name) ==
+              _permissionNameKey('Add photos & notes');
         }
-        final defaultTaskId =
-            person.taskIdsByName[_permissionNameKey(_permissionLabels.first)];
-        if (defaultTaskId != null) person.permissions[defaultTaskId] = true;
         person.loading = false;
       });
     } catch (_) {
@@ -344,7 +358,7 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
       status = 'Loading permissions…';
     } else if (person.error != null) {
       status = person.error;
-    } else if (person.roleId != null && person.taskIdsByName.isEmpty) {
+    } else if (person.roleId != null && person.taskNamesById.isEmpty) {
       status = 'No permissions available for this role';
     } else {
       status = null;
@@ -368,50 +382,44 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
                 ),
             ],
           ),
-        Container(
-          decoration: BoxDecoration(
-            color: light ? Colors.white : _surface,
-            border: Border.all(color: divider),
-            borderRadius: BorderRadius.circular(12),
+        if (person.taskNamesById.isNotEmpty)
+          Container(
+            decoration: BoxDecoration(
+              color: light ? Colors.white : _surface,
+              border: Border.all(color: divider),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Column(
+              children: [
+                for (final (index, task)
+                    in person.taskNamesById.entries.indexed) ...[
+                  if (index > 0) Divider(height: 1, color: divider),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    controlAffinity: ListTileControlAffinity.trailing,
+                    title: _label(task.value),
+                    activeThumbColor: Colors.white,
+                    inactiveThumbColor: Colors.white,
+                    activeTrackColor: light ? const Color(0xFF214FD5) : _accent,
+                    inactiveTrackColor: light
+                        ? const Color(0xFFD4DBE4)
+                        : _border,
+                    trackOutlineColor: const WidgetStatePropertyAll(
+                      Colors.transparent,
+                    ),
+                    value: person.permissions[task.key] ?? false,
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(
+                            () => person.permissions[task.key] = value,
+                          ),
+                  ),
+                ],
+              ],
+            ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Column(
-            children: [
-              for (final (index, label) in _permissionLabels.indexed)
-                _permissionRow(person, label, index, divider, light),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _permissionRow(
-    _PersonForm person,
-    String label,
-    int index,
-    Color divider,
-    bool light,
-  ) {
-    final taskId = person.taskIdsByName[_permissionNameKey(label)];
-    return Column(
-      children: [
-        if (index > 0) Divider(height: 1, color: divider),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          dense: true,
-          controlAffinity: ListTileControlAffinity.trailing,
-          title: _label(label),
-          activeThumbColor: Colors.white,
-          inactiveThumbColor: Colors.white,
-          activeTrackColor: light ? const Color(0xFF214FD5) : _accent,
-          inactiveTrackColor: light ? const Color(0xFFD4DBE4) : _border,
-          trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-          value: person.permissions[taskId] ?? false,
-          onChanged: taskId == null
-              ? null
-              : (value) => setState(() => person.permissions[taskId] = value),
-        ),
       ],
     );
   }
@@ -475,7 +483,7 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
               ),
             ),
         ],
-        onChanged: _loadingRoles || _roles.isEmpty
+        onChanged: _saving || _loadingRoles || _roles.isEmpty
             ? null
             : (id) {
                 if (id != null) _loadPermissions(person, id);
@@ -611,7 +619,7 @@ class _PersonForm {
       dialCode == '+91' ? contact.text : '$dialCode${contact.text}';
   String role = '';
   String? roleId;
-  final taskIdsByName = <String, String>{};
+  final taskNamesById = <String, String>{};
   final permissions = <String, bool>{};
   bool loading = false;
   String? error;

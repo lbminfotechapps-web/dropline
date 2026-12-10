@@ -2,6 +2,10 @@ import 'package:dropline/core/theme/app_theme.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:dropline/features/event/domain/entities/event_draft_scope.dart';
+import 'package:dropline/features/event/domain/entities/event_submission.dart';
+import 'package:dropline/features/event/domain/usecases/save_event_usecase.dart';
+import 'package:dropline/features/event/domain/usecases/load_event_options.dart';
+import 'package:dropline/features/me/domain/usecases/get_projects_usecase.dart';
 
 import 'package:dropline/features/event/presentation/pages/event_area.dart';
 import 'package:image_picker/image_picker.dart';
@@ -71,7 +75,25 @@ class _AddEventPageState extends State<AddEventPage> {
   final _noteController = TextEditingController();
   final _noteFocus = FocusNode();
   late final EventDraftStore _store;
-  late final EventHierarchyRepository _hierarchyRepository;
+  EventHierarchyRepository? _projectHierarchy;
+  EventHierarchyRepository get _hierarchyRepository =>
+      widget.hierarchyRepository ??
+      (_projectHierarchy ??= EventHierarchyRepository.projectAreas(
+        projectId: _projectId,
+        loadEvents: (categoryId) =>
+            _eventOptions.events(_userId, _projectId, categoryId),
+        loadAreas: () => _eventOptions.areas(_userId, _projectId),
+        loadCategories: () => _eventOptions.categories(_userId, _projectId),
+      ));
+
+  LoadEventOptions get _eventOptions {
+    if (_userId.isEmpty || _userId == 'local') {
+      throw StateError('Sign in to load event options.');
+    }
+    if (_projectId.isEmpty) throw StateError('No clock-in project found.');
+    return sl<LoadEventOptions>();
+  }
+
   bool _eventFlowOpen = false;
   bool _cameraOpen = false;
   bool _noteVoiceOpen = false;
@@ -96,7 +118,20 @@ class _AddEventPageState extends State<AddEventPage> {
       _attachmentValidationAttempted && !_hasAttachment;
 
   String _userId = 'local';
+  String? _punchProjectId;
   String? _punchProjectName;
+  String? _apiProjectId;
+  String? _apiProjectName;
+  Map<String, String> _projects = const {};
+  String get _initialProjectId => _punchProjectId ?? widget.projectId.trim();
+  String get _projectId => _apiProjectId ?? _initialProjectId;
+  String get _projectName => _apiProjectName ?? _draftProjectName;
+  String get _draftProjectName {
+    if (_projectId != _initialProjectId) return _apiProjectName ?? '';
+    final name = _punchProjectName ?? widget.projectName;
+    return name.trim().isEmpty ? _apiProjectName ?? name : name;
+  }
+
   bool _loadingDraft = true;
   String? _draftError;
   bool _saveFailed = false;
@@ -107,7 +142,7 @@ class _AddEventPageState extends State<AddEventPage> {
 
   String get _scope => EventDraftStore.scope(
     userId: _userId,
-    project: widget.projectName,
+    project: _draftProjectName,
     date: _draftDate,
     slotId: _timeSlots[_selectedTime].id,
   );
@@ -138,10 +173,6 @@ class _AddEventPageState extends State<AddEventPage> {
   void initState() {
     super.initState();
     _store = widget.draftStore ?? EventDraftStore();
-    _hierarchyRepository =
-        widget.hierarchyRepository ??
-        EventHierarchyRepository.demo(widget.projectId);
-    unawaited(_loadPunchProjectName());
     _initialise();
   }
 
@@ -152,36 +183,47 @@ class _AddEventPageState extends State<AddEventPage> {
 
     return EventDraftScope(
       userId: _userId,
-      projectId: widget.projectId,
+      projectId: _projectId,
       date: _draftDate,
       timeSlotId: _timeSlots[_selectedTime].id,
       selectedItemIds: Set<String>.unmodifiable(_selectedItemIds),
     );
   }
 
-  Future<void> _loadPunchProjectName() async {
-    if (!sl.isRegistered<SecureStorage>()) return;
+  Future<void> _loadPunchProject(SecureStorage storage) async {
     try {
-      final punches = await sl<SecureStorage>().readPunchInResult();
-      if (!mounted || punches.isEmpty) return;
-      final name = punches.first.projectName.trim();
-      if (name.isNotEmpty) {
-        setState(() => _punchProjectName = name);
+      final punches = await storage.readPunchInResult();
+      if (!mounted) return;
+      for (final punch in punches) {
+        final projectId = punch.projectId.trim();
+        if (punch.userId.trim() != _userId || projectId.isEmpty) continue;
+
+        final projectName = punch.projectName.trim();
+        setState(() {
+          _punchProjectId = projectId;
+          _punchProjectName = projectName.isEmpty ? null : projectName;
+        });
+        return;
       }
     } catch (_) {
-      // Keep the supplied project name if the saved punch cannot be read.
+      // The route can still supply the project if stored punch data is unreadable.
     }
   }
 
   Future<void> _initialise() async {
     try {
       if (sl.isRegistered<SecureStorage>()) {
-        final login = await sl<SecureStorage>().readLoginResponse();
+        final storage = sl<SecureStorage>();
+        final login = await storage.readLoginResponse();
         if (!mounted) return;
         if (login != null && login.result.isNotEmpty) {
-          _userId = login.result.first.userId;
+          _userId = login.result.first.userId.trim();
+          if (_userId.isNotEmpty) await _loadPunchProject(storage);
         }
       }
+      if (!mounted) return;
+      await _loadProject();
+      if (!mounted) return;
       await _recoverCamera();
       if (mounted) await _loadTimeSlots();
     } catch (_) {
@@ -194,6 +236,52 @@ class _AddEventPageState extends State<AddEventPage> {
         });
       }
     }
+  }
+
+  Future<void> _loadProject() async {
+    if (!sl.isRegistered<GetProjectsUseCase>()) return;
+    try {
+      final activeId = _projectId;
+      final projects = await sl<GetProjectsUseCase>()();
+      if (!mounted) return;
+      final options = {
+        for (final project in projects)
+          if (project.projectId.trim().isNotEmpty &&
+              project.projectName.trim().isNotEmpty)
+            project.projectId.trim(): project.projectName.trim(),
+      };
+      final selectedId = activeId.isEmpty && options.length == 1
+          ? options.keys.single
+          : activeId;
+      setState(() {
+        _projects = options;
+        if (options.containsKey(selectedId)) {
+          _apiProjectId = selectedId;
+          _apiProjectName = options[selectedId];
+        }
+      });
+    } catch (error) {
+      debugPrint('Unable to refresh the active project: $error');
+    }
+  }
+
+  Future<void> _selectProject(String? id) async {
+    if (id == null || id == _projectId) return;
+    if (_cameraOpen) _closeCamera();
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _apiProjectId = id;
+      _apiProjectName = _projects[id];
+      _projectHierarchy = null;
+      _pendingHierarchy = null;
+      _selectedItemIds.clear();
+      _slotsWithData.clear();
+      _items = [];
+      _selectedCard = -1;
+    });
+    if (_timeSlots.isEmpty) return;
+    await _loadDraft();
+    if (mounted && _projectId == id) await _loadSlotIndicators();
   }
 
   Future<void> _loadTimeSlots() async {
@@ -266,16 +354,18 @@ class _AddEventPageState extends State<AddEventPage> {
   }
 
   Future<void> _loadSlotIndicators() async {
+    final projectId = _projectId;
+    final projectName = _draftProjectName;
     for (final slot in _timeSlots) {
       final scope = EventDraftStore.scope(
         userId: _userId,
-        project: widget.projectName,
+        project: projectName,
         date: _draftDate,
         slotId: slot.id,
       );
       try {
         final items = await _store.load(scope);
-        if (!mounted) return;
+        if (!mounted || _projectId != projectId) return;
         // The selected slot may have changed while its saved draft was loading.
         if (slot.id == _timeSlots[_selectedTime].id) continue;
         setState(() {
@@ -618,12 +708,10 @@ class _AddEventPageState extends State<AddEventPage> {
       _eventFlowOpen = true;
     });
 
-    bool reloadDraft = false;
-
     try {
       final selection = await EventHierarchySheet.show(
         context,
-        projectName: widget.projectName,
+        projectName: _projectName,
         repository: _hierarchyRepository,
         initialSelection: _pendingHierarchy,
       );
@@ -646,7 +734,7 @@ class _AddEventPageState extends State<AddEventPage> {
         return;
       }
 
-      if (widget.projectId.trim().isEmpty) {
+      if (_projectId.isEmpty) {
         _message('Project ID not found.');
         return;
       }
@@ -671,19 +759,15 @@ class _AddEventPageState extends State<AddEventPage> {
 
       if (apply != null) {
         await apply(scope, selection);
-
-        if (!mounted) return;
-
-        _pendingHierarchy = null;
-
-        reloadDraft = true;
-
-        _message('Event added successfully.');
       } else {
-        _message('Event selected successfully.');
-
-        debugPrint('Event submission API not connected.');
+        await _submitEvent(scope, selection);
       }
+      if (!mounted) return;
+
+      _pendingHierarchy = null;
+      setState(() => _selectedItemIds.removeAll(scope.selectedItemIds!));
+      _message('Event added successfully.');
+      context.go(AppRouter.dashboard);
     } catch (e, stackTrace) {
       debugPrint('ADD EVENT ERROR: $e');
       debugPrintStack(stackTrace: stackTrace);
@@ -696,12 +780,50 @@ class _AddEventPageState extends State<AddEventPage> {
         setState(() {
           _eventFlowOpen = false;
         });
-
-        if (reloadDraft) {
-          await _loadDraft();
-        }
       }
     }
+  }
+
+  Future<void> _submitEvent(
+    EventDraftScope scope,
+    EventHierarchySelection selection,
+  ) async {
+    final draftKey = _scope;
+    final selectedIds = scope.selectedItemIds!;
+    final items = _items
+        .where((item) => selectedIds.contains(item.id))
+        .toList();
+    final notes = <String>[];
+    final attachments = <EventSubmissionAttachment>[];
+
+    for (final item in items) {
+      if (item.type == EventItemType.note) {
+        final note = item.text.trim();
+        if (note.isNotEmpty) notes.add(note);
+      } else {
+        if (item.fileName == null) {
+          throw StateError('Attachment "${item.name}" is missing.');
+        }
+        final file = await _store.file(draftKey, item);
+        if (!await file.exists()) {
+          throw StateError('Attachment "${item.name}" is missing.');
+        }
+        attachments.add(
+          EventSubmissionAttachment(path: file.path, name: item.name),
+        );
+      }
+    }
+
+    await sl<SaveEventUsecase>()(
+      EventSubmission(
+        scope: scope,
+        areaIds: selection.path.map((area) => area.id).toList(),
+        categoryId: selection.category.id,
+        eventId: selection.event.id,
+        notes: notes,
+        attachments: attachments,
+      ),
+    );
   }
 
   @override
@@ -772,15 +894,7 @@ class _AddEventPageState extends State<AddEventPage> {
                                   children: [
                                     Padding(
                                       padding: const EdgeInsets.all(5.0),
-                                      child: Center(
-                                        child: Text(
-                                          _punchProjectName ??
-                                              widget.projectName,
-                                          style: context.themedText(
-                                            AppTextStyles.titleSmall,
-                                          ),
-                                        ),
-                                      ),
+                                      child: _buildProjectSelector(),
                                     ),
                                     // _buildDateHeader(),
                                   ],
@@ -1007,7 +1121,7 @@ class _AddEventPageState extends State<AddEventPage> {
               SizedBox.square(
                 dimension: _backButtonSize,
                 child: IgnorePointer(
-                  ignoring: _picking,
+                  ignoring: _picking || _eventFlowOpen,
                   child: BackButton(
                     color: context.foregroundColor(_ink),
                     onPressed: () => context.go(AppRouter.punchOut),
@@ -1066,6 +1180,36 @@ class _AddEventPageState extends State<AddEventPage> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildProjectSelector() {
+    final style = context.themedText(AppTextStyles.titleSmall);
+    final label = _projectName.isEmpty ? 'Select a project' : _projectName;
+    if (_projects.isEmpty) {
+      return Center(child: Text(label, style: style));
+    }
+    return DropdownButton<String>(
+      isExpanded: true,
+      value: _projects.containsKey(_projectId) ? _projectId : null,
+      hint: Text(label, style: style),
+      style: style,
+      items: [
+        for (final project in _projects.entries)
+          DropdownMenuItem(
+            value: project.key,
+            child: Text(project.value, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged:
+          _loadingTimeSlots ||
+              _loadingDraft ||
+              _eventFlowOpen ||
+              _picking ||
+              _pendingSaves > 0 ||
+              _saveFailed
+          ? null
+          : _selectProject,
     );
   }
 
