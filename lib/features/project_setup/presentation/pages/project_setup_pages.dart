@@ -1,13 +1,19 @@
-﻿import 'package:dropline/core/theme/appcolors.dart';
+﻿import 'package:dropline/core/di/project_event_di.dart';
+import 'package:dropline/core/secure_storage/secure_storage.dart';
+import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/features/companies/presentation/start_work.dart';
 import 'package:dropline/features/project_setup/presentation/pages/area_labels.dart';
+import 'package:dropline/features/projectevent/presentation/bloc/project_event_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:dropline/core/router/app_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dropline/features/projectevent/presentation/project_event.dart';
 import 'package:dropline/features/companies/presentation/companies_people.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Project configuration menu, styled to match the project setup reference.
 class ProjectSetupPage extends StatelessWidget {
@@ -185,21 +191,74 @@ class ProjectSetupPage extends StatelessWidget {
                                 //   ).toString(),
                                 // ),
                           ),
-                          menuItem(
-                            'Events',
-                            'Categories and events for your records',
-                            onEvents ??
-                                () => Navigator.of(context).push<void>(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => ProjectEventPage(
-                                      projectId: projectId,
-                                      companyId: companyId,
-                                      projectName: projectName,
-                                      companyName: companyName,
-                                    ),
-                                  ),
-                                ),
-                          ),
+                        menuItem(
+  'Events',
+  'Categories and events for your records',
+  onEvents ??
+      () async {
+        try {
+          // Initialize SecureStorage
+          final secureStorage = SecureStorage(
+            const FlutterSecureStorage(),
+          );
+
+          // Get actual logged-in user ID
+          final loginUserId =
+              (await secureStorage.getUserId()).trim();
+
+          if (!context.mounted) return;
+
+          if (loginUserId.isEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Login user ID not found'),
+              ),
+            );
+            return;
+          }
+
+          if (projectId.trim().isEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Project ID not found'),
+              ),
+            );
+            return;
+          }
+
+          // Initialize Project Event DI
+          await initProjectEventDi();
+
+          if (!context.mounted) return;
+
+          // Open Project Event Page
+          Navigator.of(context).push<bool>(
+            MaterialPageRoute<bool>(
+              builder: (_) => BlocProvider<ProjectEventBloc>(
+                create: (_) => sl<ProjectEventBloc>(),
+                child: ProjectEventPage(
+                  loginUserId: loginUserId,
+                  projectId: projectId,
+                  companyId: companyId,
+                  projectName: projectName,
+                  companyName: companyName,
+                ),
+              ),
+            ),
+          );
+        } catch (e) {
+          if (!context.mounted) return;
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Unable to open events. Please try again.'),
+            ),
+          );
+
+          debugPrint('Unable to open project events');
+        }
+      },
+),
                           // menuItem(
                           //   'Set HandOvers',
                           //   'Activities, references, companies and areas',
