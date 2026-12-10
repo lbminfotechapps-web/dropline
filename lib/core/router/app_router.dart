@@ -16,6 +16,8 @@ import 'package:dropline/features/myMoney/presentation/pages/earnings_page.dart'
 import 'package:dropline/features/myMoney/presentation/pages/myWork_myMoney.dart';
 import 'package:dropline/features/myMoney/presentation/pages/rate_shift_page.dart';
 import 'package:dropline/features/profile/presentation/pages/personal_details_page.dart';
+import 'package:dropline/features/profile/domain/entities/profile_details.dart';
+import 'package:dropline/features/profile/domain/entities/profile_option.dart';
 import 'package:dropline/features/profile/presentation/pages/profile.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_setup_pages.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_overview_page.dart';
@@ -380,6 +382,14 @@ class AppRouter {
         path: personalDetails,
         name: 'personalDetails',
         builder: (context, state) {
+          final extra = state.extra;
+          if (extra
+              is ({ProfileDetails details, List<ProfileOption> countries})) {
+            return PersonalDetailsPage(
+              details: extra.details,
+              countries: extra.countries,
+            );
+          }
           return const PersonalDetailsPage();
         },
       ),

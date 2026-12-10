@@ -1,0 +1,57 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:dropline/core/api_constant/api_client.dart';
+
+class ProfileRemoteDataSource {
+  const ProfileRemoteDataSource(this._dio);
+
+  final Dio _dio;
+
+  Future<List<dynamic>> getCountries(String countryName) async {
+    final body = await _post(ApiClient.getCountry, {
+      'country_name': countryName,
+    });
+    return _options(body);
+  }
+
+  Future<List<dynamic>> getJobTrades() async {
+    return _options(await _post(ApiClient.getJobTrade, const {}));
+  }
+
+  Future<String> updateProfile(Map<String, String> fields) async {
+    final body = await _post(ApiClient.updateUserProfile, fields);
+    final result = body['result'];
+    if (result is! Map ||
+        result['login_user_id']?.toString() != fields['login_user_id']) {
+      throw const FormatException('Invalid profile update confirmation.');
+    }
+    final message = body['message']?.toString().trim() ?? '';
+    return message.isEmpty ? 'Profile updated successfully.' : message;
+  }
+
+  List<dynamic> _options(Map body) {
+    final result = body['result'];
+    if (result is! List) {
+      throw const FormatException('Invalid profile options response.');
+    }
+    return result;
+  }
+
+  Future<Map> _post(String path, Map<String, String> fields) async {
+    final response = await _dio.post<dynamic>(
+      path,
+      data: FormData.fromMap(fields),
+    );
+    final data = response.data;
+    final body = data is String ? jsonDecode(data) : data;
+    if (body is! Map) {
+      throw const FormatException('Invalid profile response.');
+    }
+    if (body['status'] != true && body['status']?.toString() != '1') {
+      final message = body['message']?.toString().trim() ?? '';
+      throw StateError(message.isEmpty ? 'Profile request failed.' : message);
+    }
+    return body;
+  }
+}
