@@ -8,7 +8,7 @@ class ProjectRepositoryImpl implements ProjectRepository {
   ProjectRepositoryImpl(this.remoteDataSource);
 
   @override
-  Future<List<ProjectEntity>> getProjects() async {
-    return await remoteDataSource.getProjects();
+  Future<List<ProjectEntity>> getProjects(String userId) async {
+    return await remoteDataSource.getProjects( userId);
   }
 }

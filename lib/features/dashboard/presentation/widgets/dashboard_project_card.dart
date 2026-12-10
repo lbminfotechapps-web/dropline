@@ -4,9 +4,9 @@ import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 
 import 'package:dropline/features/dashboard/domain/entity/project_entity.dart';
-import 'package:dropline/features/dashboard/presentation/bloc/dashboard_bloc.dart';
-import 'package:dropline/features/dashboard/presentation/bloc/dashboard_event.dart';
-import 'package:dropline/features/dashboard/presentation/bloc/dashboard_state.dart';
+import 'package:dropline/features/me/presentation/bloc/project_bloc.dart';
+import 'package:dropline/features/me/presentation/bloc/project_event.dart';
+import 'package:dropline/features/me/presentation/bloc/project_state.dart';
 import 'package:dropline/features/newproject/domain/entity/project_submission.dart';
 import 'package:dropline/features/newproject/domain/usecase/submit_project_usecase.dart';
 import 'package:dropline/features/newproject/presentation/pages/new_project.dart';
@@ -39,6 +39,18 @@ class DashboardProjectCard extends StatefulWidget {
 class _DashboardProjectCardState extends State<DashboardProjectCard> {
   bool _isOpening = false;
   final List<ProjectEntity> _addedProjects = [];
+  late final ProjectBloc _projectBloc;
+  @override
+  void initState() {
+    super.initState();
+    _projectBloc = sl<ProjectBloc>();
+  }
+
+  @override
+  void dispose() {
+    _projectBloc.close();
+    super.dispose();
+  }
 
   Future<void> _openProjectPicker() async {
     if (_isOpening) return;
@@ -46,12 +58,6 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
     setState(() => _isOpening = true);
 
     try {
-      final bloc = context.read<DashboardBloc>();
-
-      if (bloc.state.dashboardStatus == DashboardStatus.initial) {
-        bloc.add(const GetProjectList());
-      }
-
       final selectedProject = await showModalBottomSheet<ProjectEntity>(
         context: context,
         isScrollControlled: true,
@@ -63,7 +69,7 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
         ),
         builder: (sheetContext) {
           return BlocProvider.value(
-            value: bloc,
+            value: _projectBloc,
             child: _ProjectBottomSheet(addedProjects: _addedProjects),
           );
         },
@@ -196,6 +202,21 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
 
   final FocusNode _projectFocusNode = FocusNode();
 
+  String userId = '';
+  late final ProjectBloc _projectBloc;
+  @override
+  void initState() {
+    super.initState();
+    _projectBloc = context.read<ProjectBloc>();
+    _loadUserAndFetchProjects();
+  }
+
+  Future<void> _loadUserAndFetchProjects() async {
+    userId = (await sl<SecureStorage>().getUserId()).trim();
+    if (!mounted) return;
+    _projectBloc.add(FetchProjectsEvent(userId));
+  }
+
   bool _showAddProject = false;
   bool _isSubmitting = false;
   String? _submissionError;
@@ -312,11 +333,13 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
   }
 
   List<ProjectEntity> _filterProjects(List<ProjectEntity> projects) {
-    if (_searchQuery.isEmpty) return projects;
-
+    final seenIds = <String>{};
     return projects.where((project) {
-      return project.projectName.toLowerCase().contains(_searchQuery) ||
-          project.projectId.toLowerCase().contains(_searchQuery);
+      final id = project.projectId.trim();
+      if (id.isNotEmpty && !seenIds.add(id)) return false;
+      return _searchQuery.isEmpty ||
+          project.projectName.toLowerCase().contains(_searchQuery) ||
+          id.toLowerCase().contains(_searchQuery);
     }).toList();
   }
 
@@ -668,9 +691,9 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
   // ======================================================
 
   Widget _buildProjectList() {
-    return BlocBuilder<DashboardBloc, DashboardState>(
+    return BlocBuilder<ProjectBloc, ProjectState>(
       builder: (context, state) {
-        if (state.dashboardStatus == DashboardStatus.loading) {
+        if (state is ProjectLoading) {
           return Center(
             child: CircularProgressIndicator(
               color: context.accentColor(AppColors.primary),
@@ -678,11 +701,11 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
           );
         }
 
-        if (state.dashboardStatus == DashboardStatus.failure) {
-          return _buildErrorState(state.errorMessage);
+        if (state is ProjectError) {
+          return _buildErrorState(state.message);
         }
 
-        if (state.dashboardStatus == DashboardStatus.initial) {
+        if (state is! ProjectLoaded) {
           return Center(
             child: Text(
               'Loading projects...',
@@ -694,7 +717,13 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
         }
 
         final projects = _filterProjects([
-          ...state.projectList,
+          ...state.projects.map(
+            (project) => ProjectEntity(
+              projectId: project.projectId,
+              projectName: project.projectName,
+              projectType: project.projectType,
+            ),
+          ),
           ...widget.addedProjects,
         ]);
 
@@ -820,7 +849,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
           const SizedBox(height: 12),
           TextButton.icon(
             onPressed: () {
-              context.read<DashboardBloc>().add(const GetProjectList());
+              context.read<ProjectBloc>().add(FetchProjectsEvent(userId));
             },
             icon: const Icon(Icons.refresh_rounded),
             label: const Text('Retry'),

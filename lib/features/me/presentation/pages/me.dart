@@ -1,3 +1,4 @@
+import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_setup_pages.dart';
@@ -17,7 +18,6 @@ import '../bloc/project_bloc.dart';
 import '../bloc/project_event.dart';
 import '../bloc/project_state.dart';
 
-/// The site overview, with proportions taken from the supplied screen reference.
 class MePage extends StatefulWidget {
   const MePage({
     super.key,
@@ -46,12 +46,21 @@ class _MePageState extends State<MePage> {
   String _language = 'English';
   bool _showSearch = false;
 
+  String userId = '';
+
   late final ProjectBloc _projectBloc;
 
   @override
   void initState() {
     super.initState();
-    _projectBloc = sl<ProjectBloc>()..add(const FetchProjectsEvent());
+    _projectBloc = sl<ProjectBloc>();
+    _loadUserAndFetchProjects();
+  }
+
+  Future<void> _loadUserAndFetchProjects() async {
+    userId = (await sl<SecureStorage>().getUserId()).trim();
+    if (!mounted) return;
+    _projectBloc.add(FetchProjectsEvent(userId));
   }
 
   Future<void> _openSentInvitations() async {
@@ -256,6 +265,7 @@ class _MePageState extends State<MePage> {
   }
 
   Future<void> _newProject() async {
+    // final userId = await sl<SecureStorage>().getUserId();
     final project = await Navigator.of(context, rootNavigator: true)
         .push<SubmittedProject>(
           MaterialPageRoute<SubmittedProject>(
@@ -263,7 +273,7 @@ class _MePageState extends State<MePage> {
           ),
         );
     if (mounted && project != null) {
-      _projectBloc.add(const FetchProjectsEvent());
+      _projectBloc.add(FetchProjectsEvent(userId));
     }
   }
 
@@ -281,7 +291,7 @@ class _MePageState extends State<MePage> {
           children: [
             _text(state.message, 14, color: context.mutedColor(_muted)),
             TextButton(
-              onPressed: () => _projectBloc.add(const FetchProjectsEvent()),
+              onPressed: () => _projectBloc.add(FetchProjectsEvent(userId)),
               child: const Text('Retry'),
             ),
           ],

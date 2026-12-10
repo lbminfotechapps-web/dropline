@@ -30,15 +30,23 @@ class LoginRemoteDataSourceImpl implements LoginRemoteDataSource {
     required String otp,
   }) async {
     try {
+      final requestData = {
+        'name': name,
+        'mobile_number': mobileNumber,
+        'mobile_info': mobileInfo,
+        'fcm_token': fcmToken,
+        'otp': otp,
+      };
+      if (kDebugMode) {
+        debugPrint('LOGIN REQUEST: ${jsonEncode({
+          ...requestData,
+          'fcm_token': fcmToken.isEmpty ? '(empty)' : '[redacted]',
+          'otp': otp.isEmpty ? '(empty)' : '[redacted]',
+        })}');
+      }
       final response = await dio.post(
         ApiClient.login,
-        data: {
-          'name': name,
-          'mobile_number': mobileNumber,
-          'mobile_info': mobileInfo,
-          'fcm_token': fcmToken,
-          'otp': otp,
-        },
+        data: requestData,
         options: Options(contentType: Headers.formUrlEncodedContentType),
       );
 

@@ -3,6 +3,11 @@ import 'package:dropline/core/router/bottom_navigation.dart';
 import 'package:dropline/features/certificate/presentation/pages/dropline_card.dart';
 import 'package:dropline/features/event/presentation/pages/my_updates_page.dart';
 import 'package:dropline/features/certificate/presentation/pages/add_certificate_screen.dart';
+import 'package:dropline/core/api_constant/dio_client.dart';
+import 'package:dropline/features/certificate/data/certificat_datasource.dart';
+import 'package:dropline/features/certificate/data/repositories.dart';
+import 'package:dropline/features/certificate/domain/usecases/certificate_usecase.dart';
+import 'package:dropline/features/certificate/presentation/bloc/certificate_bloc.dart' as certificate;
 import 'package:dropline/features/certificate/presentation/pages/certificates.dart';
 import 'package:dropline/features/companies/presentation/find_company.dart';
 import 'package:dropline/features/masterFlow/presentation/pages/master_flow.dart';
@@ -341,7 +346,16 @@ class AppRouter {
         path: certificateList,
         name: 'certificateList',
         builder: (context, state) {
-          return const CertificatesScreen();
+          return BlocProvider(
+            create: (_) => certificate.Areabloc(
+              areausecase: CertificateUsecase(
+                certificateRepository: CertificateRepositoryImp(
+                  Certificatedatasource(sl<DioClient>()),
+                ),
+              ),
+            ),
+            child: const CertificatesScreen(),
+          );
         },
       ),
 
@@ -349,7 +363,16 @@ class AppRouter {
         path: addCertifiate,
         name: 'addCertifiate',
         builder: (context, state) {
-          return const AddCertificateScreen();
+          return BlocProvider(
+            create: (_) => certificate.Areabloc(
+              areausecase: CertificateUsecase(
+                certificateRepository: CertificateRepositoryImp(
+                  Certificatedatasource(sl<DioClient>()),
+                ),
+              ),
+            ),
+            child: const AddCertificateScreen(),
+          );
         },
       ),
 

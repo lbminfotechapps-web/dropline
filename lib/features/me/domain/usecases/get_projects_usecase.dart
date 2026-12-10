@@ -6,7 +6,7 @@ class GetProjectsUseCase {
 
   const GetProjectsUseCase(this.repository);
 
-  Future<List<ProjectEntity>> call() {
-    return repository.getProjects();
+  Future<List<ProjectEntity>> call(String userId) {
+    return repository.getProjects( userId);
   }
 }

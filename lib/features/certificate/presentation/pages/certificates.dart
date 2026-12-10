@@ -1,31 +1,26 @@
+import 'package:dropline/core/api_constant/api_client.dart';
+import 'package:dropline/features/certificate/domain/entity/certificate_entity.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
+import 'package:dropline/core/di/global_di.dart';
+import 'package:dropline/core/secure_storage/secure_storage.dart';
+import 'package:dropline/features/certificate/presentation/bloc/certificate_bloc.dart';
+import 'package:dropline/features/certificate/presentation/bloc/certificate_event.dart';
+import 'package:dropline/features/certificate/presentation/bloc/certificate_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
+import 'package:dio/dio.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
-enum CertificateFilter { all, expiring, expired }
-
-class CertificateItem {
-  final String id;
-  final String name;
-  final DateTime? expiryDate;
-
-  const CertificateItem({
-    required this.id,
-    required this.name,
-    this.expiryDate,
-  });
-}
+enum CertificateFilter { All, Expired, Expiring }
 
 class CertificatesScreen extends StatefulWidget {
-  const CertificatesScreen({
-    super.key,
-    this.certificates = const [],
-    this.onAddCertificate,
-  });
+  const CertificatesScreen({super.key, this.onAddCertificate});
 
-  final List<CertificateItem> certificates;
   final VoidCallback? onAddCertificate;
 
   @override
@@ -35,18 +30,22 @@ class CertificatesScreen extends StatefulWidget {
 class _CertificatesScreenState extends State<CertificatesScreen> {
   final TextEditingController _searchController = TextEditingController();
 
-  CertificateFilter _selectedFilter = CertificateFilter.all;
+  CertificateFilter _selectedFilter = CertificateFilter.All;
   bool _selectionMode = false;
   String _searchText = '';
 
-  late List<CertificateItem> _certificates;
+  bool _loading = true;
+  List<CertificateEntity> _certificates = [];
+  String? _loadError;
+  int _loadSequence = 0;
+  bool _sharing = false;
 
   final Set<String> _selectedIds = {};
 
   @override
   void initState() {
     super.initState();
-    _certificates = List.of(widget.certificates);
+    _loadCertificates();
 
     _searchController.addListener(() {
       setState(() {
@@ -55,49 +54,41 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     });
   }
 
+  Future<void> _loadCertificates() async {
+    final sequence = ++_loadSequence;
+    final filter = _selectedFilter;
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final userId = await sl<SecureStorage>().getUserId();
+      if (!mounted || sequence != _loadSequence) return;
+      context.read<Areabloc>().add(
+        GetCertificateEvent(userId: userId, type: filter.name),
+      );
+    } catch (_) {
+      if (!mounted || sequence != _loadSequence) return;
+      setState(() {
+        _loading = false;
+        _loadError = 'Unable to load certificates.';
+      });
+    }
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
   }
 
-  int get _expiredCount => _certificates.where(_isExpired).length;
-
-  int get _expiringCount => _certificates.where(_isExpiring).length;
-
-  bool _isExpired(CertificateItem item) {
-    if (item.expiryDate == null) return false;
-
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    return item.expiryDate!.isBefore(today);
-  }
-
-  bool _isExpiring(CertificateItem item) {
-    if (item.expiryDate == null) return false;
-
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final limit = today.add(const Duration(days: 30));
-
-    return !item.expiryDate!.isBefore(today) &&
-        !item.expiryDate!.isAfter(limit);
-  }
-
-  List<CertificateItem> get _filteredCertificates {
+  List<CertificateEntity> get _filteredCertificates {
     return _certificates.where((certificate) {
       final matchesSearch =
-          certificate.name.toLowerCase().contains(_searchText) ||
-          certificate.id.toLowerCase().contains(_searchText);
+          certificate.certificateName.toLowerCase().contains(_searchText) ||
+          certificate.certificateId.toLowerCase().contains(_searchText);
 
-      final matchesFilter = switch (_selectedFilter) {
-        CertificateFilter.all => true,
-        CertificateFilter.expiring => _isExpiring(certificate),
-        CertificateFilter.expired => _isExpired(certificate),
-      };
-
-      return matchesSearch && matchesFilter;
+      return matchesSearch;
     }).toList();
   }
 
@@ -111,61 +102,140 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     });
   }
 
-  void _deleteSelected() {
-    setState(() {
-      _certificates.removeWhere((item) => _selectedIds.contains(item.id));
+  String _documentUrl(String file) {
+    final path = file.trim();
+    if (path.isEmpty) return '';
+    final uri = Uri.tryParse(path);
+    if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+      return path;
+    }
+    return '${ApiClient.documentBaseUrl}${path.replaceFirst(RegExp(r'^/+'), '')}';
+  }
 
-      _selectedIds.clear();
-      _selectionMode = false;
-    });
+  Future<void> _shareSelected() async {
+    final selected = _certificates
+        .where((item) => _selectedIds.contains(item.certificateId))
+        .toList();
+    if (selected.isEmpty || _sharing) return;
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _sharing = true);
+    try {
+      final directory = await getTemporaryDirectory();
+      final files = <XFile>[];
+      final dio = Dio();
+      for (var i = 0; i < selected.length; i++) {
+        final url = _documentUrl(selected[i].certificateFile);
+        if (url.isEmpty)
+          throw Exception('A selected certificate has no document.');
+        final uri = Uri.parse(url);
+        final name = uri.pathSegments.isEmpty
+            ? 'document'
+            : uri.pathSegments.last;
+        final safeName = name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+        final path =
+            '${directory.path}/certificate_${DateTime.now().microsecondsSinceEpoch}_${i}_$safeName';
+        await dio.download(url, path);
+        files.add(XFile(path));
+      }
+      if (!mounted) return;
+      await SharePlus.instance.share(
+        ShareParams(files: files, sharePositionOrigin: origin),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Unable to share the selected documents. Please try again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.backgroundColor(AppColors.background),
+    return BlocListener<Areabloc, Certificatestate>(
+      listener: (context, state) {
+        if (state.status == CertificateStatus.success) {
+          setState(() {
+            _loading = false;
+            _loadError = null;
+            _certificates = List.of(state.certificates);
+          });
+        } else if (state.status == CertificateStatus.failure) {
+          setState(() {
+            _loading = false;
+            _loadError = state.errorMessage ?? 'Unable to load certificates.';
+          });
+        }
+      },
+      child: Scaffold(
+        backgroundColor: context.backgroundColor(AppColors.background),
 
-      appBar: CustomAppBar(
-        title: 'Certificates',
-        // Use the CustomAppBar actions parameter.
-        actions: [
-          TextButton(
-            onPressed: _toggleSelectionMode,
-            child: Text(
-              _selectionMode ? 'Cancel' : 'Select',
-              style: TextStyle(
-                color: context.accentColor(AppColors.certificatePrimary),
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+        appBar: CustomAppBar(
+          title: 'Certificates',
+          // Use the CustomAppBar actions parameter.
+          actions: [
+            TextButton(
+              onPressed: _toggleSelectionMode,
+              child: Text(
+                _selectionMode ? 'Cancel' : 'Select',
+                style: TextStyle(
+                  color: context.accentColor(AppColors.certificatePrimary),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
 
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          child: Column(
-            children: [
-              _buildSearchField(),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: Column(
+              children: [
+                _buildSearchField(),
 
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              _buildFilters(),
+                _buildFilters(),
 
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              Expanded(
-                child: _filteredCertificates.isEmpty
-                    ? _buildEmptyState()
-                    : _buildCertificateList(),
-              ),
+                Expanded(
+                  child: _loading
+                      ? const Center(child: CircularProgressIndicator())
+                      : _loadError != null
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(_loadError!),
+                              TextButton(
+                                onPressed: _loadCertificates,
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                        )
+                      : _filteredCertificates.isEmpty
+                      ? _buildEmptyState()
+                      : _buildCertificateList(),
+                ),
 
-              const SizedBox(height: 12),
+                const SizedBox(height: 12),
 
-              _buildBottomButton(),
-            ],
+                _buildBottomButton(),
+              ],
+            ),
           ),
         ),
       ),
@@ -228,24 +298,15 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   Widget _buildFilters() {
     return Row(
       children: [
-        _filterButton(
-          title: 'All ${_certificates.length}',
-          filter: CertificateFilter.all,
-        ),
+        _filterButton(title: 'All', filter: CertificateFilter.All),
 
         const SizedBox(width: 8),
 
-        _filterButton(
-          title: 'Expiring $_expiringCount',
-          filter: CertificateFilter.expiring,
-        ),
+        _filterButton(title: 'Expiring', filter: CertificateFilter.Expiring),
 
         const SizedBox(width: 8),
 
-        _filterButton(
-          title: 'Expired $_expiredCount',
-          filter: CertificateFilter.expired,
-        ),
+        _filterButton(title: 'Expired', filter: CertificateFilter.Expired),
       ],
     );
   }
@@ -259,9 +320,12 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     return Expanded(
       child: InkWell(
         onTap: () {
+          if (_loading || filter == _selectedFilter) return;
           setState(() {
             _selectedFilter = filter;
+            _selectedIds.clear();
           });
+          _loadCertificates();
         },
         borderRadius: BorderRadius.circular(14),
         child: AnimatedContainer(
@@ -371,7 +435,12 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final item = items[index];
-        final isSelected = _selectedIds.contains(item.id);
+        final isSelected = _selectedIds.contains(item.certificateId);
+        final documentUrl = _documentUrl(item.certificateFile);
+        final imagePath = (Uri.tryParse(documentUrl)?.path ?? '').toLowerCase();
+        final isImage = RegExp(
+          r'\.(jpg|jpeg|png|gif|webp)$',
+        ).hasMatch(imagePath);
 
         return InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -379,13 +448,27 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
             if (_selectionMode) {
               setState(() {
                 if (isSelected) {
-                  _selectedIds.remove(item.id);
+                  _selectedIds.remove(item.certificateId);
                 } else {
-                  _selectedIds.add(item.id);
+                  _selectedIds.add(item.certificateId);
                 }
               });
             } else {
-              // TODO: Open certificate details.
+              if (documentUrl.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('No document is available.')),
+                );
+                return;
+              }
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => _CertificateDocumentPage(
+                    title: item.certificateName,
+                    url: documentUrl,
+                    isImage: isImage,
+                  ),
+                ),
+              );
             }
           },
           child: Container(
@@ -399,10 +482,28 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.picture_as_pdf_outlined,
-                  size: 28,
-                  color: context.linkColor(AppColors.certificateIcon),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: isImage
+                        ? Image.network(
+                            documentUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Icon(
+                              Icons.broken_image_outlined,
+                              color: context.linkColor(
+                                AppColors.certificateIcon,
+                              ),
+                            ),
+                          )
+                        : Icon(
+                            Icons.description_outlined,
+                            size: 28,
+                            color: context.linkColor(AppColors.certificateIcon),
+                          ),
+                  ),
                 ),
 
                 const SizedBox(width: 12),
@@ -412,7 +513,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item.name,
+                        item.certificateName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -425,7 +526,9 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'ID: ${item.id}',
+                        item.issuedBy.isEmpty
+                            ? 'ID: ${item.certificateId}'
+                            : 'Issued by: ${item.issuedBy}',
                         style: TextStyle(
                           color: context.mutedColor(
                             AppColors.certificateTextSecondary,
@@ -433,6 +536,18 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                           fontSize: 11,
                         ),
                       ),
+                      if (item.expiryDate.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Expiry: ${item.expiryDate}',
+                          style: TextStyle(
+                            color: context.mutedColor(
+                              AppColors.certificateTextSecondary,
+                            ),
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -464,21 +579,17 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   // ----------------------------------------------------
 
   Widget _buildBottomButton() {
-    final isDeleting = _selectionMode && _selectedIds.isNotEmpty;
-
     return SizedBox(
       width: double.infinity,
       height: 52,
       child: ElevatedButton.icon(
-        onPressed: () {
-          context.push('/addCertifiate');
-        },
+        onPressed: _selectionMode
+            ? (_selectedIds.isEmpty || _sharing ? null : _shareSelected)
+            : () async {
+                final result = await context.push('/addCertifiate');
+                if (result != null && mounted) _loadCertificates();
+              },
 
-        //  isDeleting
-        //     ? _deleteSelected
-        //     : _selectionMode
-        //     ? null
-        //     : widget.onAddCertificate,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.certificatePrimary,
           foregroundColor: AppColors.certificateButtonText,
@@ -490,19 +601,64 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
           ),
         ),
         icon: Icon(
-          isDeleting ? Icons.delete_outline_rounded : Icons.add_rounded,
+          _selectionMode ? Icons.share_outlined : Icons.add_rounded,
           size: 22,
         ),
         label: Text(
-          'Add certificate',
-          // isDeleting
-          //     ? 'Delete selected (${_selectedIds.length})'
-          //     : _selectionMode
-          //     ? 'Select certificates'
-          //     : 'Add certificate',
+          _sharing
+              ? 'Preparing documents...'
+              : _selectionMode
+              ? 'Share selected (${_selectedIds.length})'
+              : 'Add Certificate',
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
         ),
       ),
+    );
+  }
+}
+
+class _CertificateDocumentPage extends StatefulWidget {
+  const _CertificateDocumentPage({
+    required this.title,
+    required this.url,
+    required this.isImage,
+  });
+
+  final String title;
+  final String url;
+  final bool isImage;
+
+  @override
+  State<_CertificateDocumentPage> createState() =>
+      _CertificateDocumentPageState();
+}
+
+class _CertificateDocumentPageState extends State<_CertificateDocumentPage> {
+  bool _failed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPdf = (Uri.tryParse(widget.url)?.path ?? '').toLowerCase().endsWith(
+      '.pdf',
+    );
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: _failed || (!widget.isImage && !isPdf)
+          ? const Center(child: Text('Unable to display this document.'))
+          : widget.isImage
+          ? Center(
+              child: InteractiveViewer(
+                child: Image.network(
+                  widget.url,
+                  errorBuilder: (_, __, ___) =>
+                      const Text('Unable to load this document.'),
+                ),
+              ),
+            )
+          : SfPdfViewer.network(
+              widget.url,
+              onDocumentLoadFailed: (_) => setState(() => _failed = true),
+            ),
     );
   }
 }
