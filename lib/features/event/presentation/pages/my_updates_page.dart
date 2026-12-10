@@ -104,7 +104,9 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
       _projectsFailed = false;
     });
     try {
-      final projects = await sl<GetProjectsUseCase>()();
+      final userId = await _filterUserId();
+      if (!mounted) return;
+      final projects = await sl<GetProjectsUseCase>()(userId);
       if (!mounted) return;
       setState(() {
         _apiProjects = {
