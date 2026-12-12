@@ -58,7 +58,8 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
   String? _worksUnderId;
   bool get _otherTradeSelected => _selectedTradeIds.contains('0');
   bool get _needsWorksUnder =>
-      _contractType == 'Sub contractor' || _contractType == 'Sub sub contractor';
+      _contractType == 'Sub contractor' ||
+      _contractType == 'Sub sub contractor';
 
   Future<void> _saveCompany() async {
     if (_saving || !_formKey.currentState!.validate()) return;
@@ -140,7 +141,8 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
       if (userId.trim().isEmpty) throw Exception('Missing user details');
       _companiesBloc.add(GetCompanyEvent(loginUserId: userId));
     } catch (_) {
-      if (mounted) setState(() => _companiesLoadError = 'Could not load companies.');
+      if (mounted)
+        setState(() => _companiesLoadError = 'Could not load companies.');
     }
   }
 
@@ -172,8 +174,12 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
         final id = item['fld_trade_id']?.toString() ?? '';
         final name = item['fld_trade_name']?.toString() ?? '';
         final normalized = name.trim().toLowerCase();
-        if (id.isNotEmpty && id != '0' && name.isNotEmpty &&
-            normalized != 'other' && normalized != 'others' && normalized != 'other trade') {
+        if (id.isNotEmpty &&
+            id != '0' &&
+            name.isNotEmpty &&
+            normalized != 'other' &&
+            normalized != 'others' &&
+            normalized != 'other trade') {
           trades[id] = name;
         }
       }
@@ -441,78 +447,128 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
                                 enabled: !_saving,
                                 style: inputStyle,
                                 textCapitalization: TextCapitalization.words,
-                                decoration: _decoration(hint: 'Enter trade name'),
-                                validator: (value) => value == null || value.trim().isEmpty
-                                    ? 'Enter a trade name' : null,
+                                decoration: _decoration(
+                                  hint: 'Enter trade name',
+                                ),
+                                validator: (value) =>
+                                    value == null || value.trim().isEmpty
+                                    ? 'Enter a trade name'
+                                    : null,
                               ),
                             ],
                             const SizedBox(height: 14),
                             _fieldLabel('Contractor type'),
                             DropdownButtonFormField<String>(
                               initialValue: _contractType,
-                              decoration: _decoration(hint: 'Select contractor type'),
+                              decoration: _decoration(
+                                hint: 'Select contractor type',
+                              ),
                               dropdownColor: _surface,
                               style: inputStyle,
                               items: const [
-                                DropdownMenuItem(value: 'Main contractor', child: Text('Main contractor')),
-                                DropdownMenuItem(value: 'Sub contractor', child: Text('Sub contractor')),
-                                DropdownMenuItem(value: 'Sub sub contractor', child: Text('Sub sub contractor')),
+                                DropdownMenuItem(
+                                  value: 'Main contractor',
+                                  child: Text('Main contractor'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'Sub contractor',
+                                  child: Text('Sub contractor'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'Sub sub contractor',
+                                  child: Text('Sub sub contractor'),
+                                ),
                               ],
-                              onChanged: _saving ? null : (value) => setState(() => _contractType = value),
-                              validator: (value) => value == null ? 'Select a contractor type' : null,
+                              onChanged: _saving
+                                  ? null
+                                  : (value) =>
+                                        setState(() => _contractType = value),
+                              validator: (value) => value == null
+                                  ? 'Select a contractor type'
+                                  : null,
                             ),
                             if (_needsWorksUnder) ...[
-                            const SizedBox(height: 14),
-                            _fieldLabel('Works under'),
-                            BlocBuilder<SubCompanyBloc, SubCompanyState>(
-                              bloc: _companiesBloc,
-                              builder: (context, state) {
-                                final companies = <String, String>{
-                                  if (state is GetCompanySuccess)
-                                    for (final company in state.companies)
-                                      if (company.companyId.trim().isNotEmpty &&
-                                          company.companyName.trim().isNotEmpty)
-                                        company.companyId: company.companyName,
-                                };
-                                final loading = state is SubCompanyLoading ||
-                                    (state is SubCompanyInitial && _companiesLoadError == null);
-                                final error = state is SubCompanyError || _companiesLoadError != null;
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    DropdownButtonFormField<String>(
-                                      initialValue: companies.containsKey(_worksUnderId)
-                                          ? _worksUnderId
-                                          : null,
-                                      isExpanded: true,
-                                      decoration: _decoration(
-                                        hint: loading ? 'Loading companies...' : companies.isEmpty ? 'No companies found' : 'Select company',
+                              const SizedBox(height: 14),
+                              _fieldLabel('Works under'),
+                              BlocBuilder<SubCompanyBloc, SubCompanyState>(
+                                bloc: _companiesBloc,
+                                builder: (context, state) {
+                                  final companies = <String, String>{
+                                    if (state is GetCompanySuccess)
+                                      for (final company in state.companies)
+                                        if (company.companyId
+                                                .trim()
+                                                .isNotEmpty &&
+                                            company.companyName
+                                                .trim()
+                                                .isNotEmpty)
+                                          company.companyId:
+                                              company.companyName,
+                                  };
+                                  final loading =
+                                      state is SubCompanyLoading ||
+                                      (state is SubCompanyInitial &&
+                                          _companiesLoadError == null);
+                                  final error =
+                                      state is SubCompanyError ||
+                                      _companiesLoadError != null;
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      DropdownButtonFormField<String>(
+                                        initialValue:
+                                            companies.containsKey(_worksUnderId)
+                                            ? _worksUnderId
+                                            : null,
+                                        isExpanded: true,
+                                        decoration: _decoration(
+                                          hint: loading
+                                              ? 'Loading companies...'
+                                              : companies.isEmpty
+                                              ? 'No companies found'
+                                              : 'Select company',
+                                        ),
+                                        dropdownColor: _surface,
+                                        style: inputStyle,
+                                        items: [
+                                          for (final company
+                                              in companies.entries)
+                                            DropdownMenuItem(
+                                              value: company.key,
+                                              child: Text(
+                                                company.value,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                        ],
+                                        onChanged:
+                                            _saving ||
+                                                loading ||
+                                                error ||
+                                                companies.isEmpty
+                                            ? null
+                                            : (value) => setState(
+                                                () => _worksUnderId = value,
+                                              ),
+                                        validator: (value) =>
+                                            value == null || value.isEmpty
+                                            ? 'Select a company'
+                                            : null,
                                       ),
-                                      dropdownColor: _surface,
-                                      style: inputStyle,
-                                      items: [
-                                        for (final company in companies.entries)
-                                          DropdownMenuItem(
-                                            value: company.key,
-                                            child: Text(company.value, overflow: TextOverflow.ellipsis),
+                                      if (error)
+                                        TextButton(
+                                          onPressed: _loadingTrades || _saving
+                                              ? null
+                                              : _loadCompanies,
+                                          child: const Text(
+                                            'Could not load companies. Retry',
                                           ),
-                                      ],
-                                      onChanged: _saving || loading || error || companies.isEmpty
-                                          ? null
-                                          : (value) => setState(() => _worksUnderId = value),
-                                      validator: (value) => value == null || value.isEmpty
-                                          ? 'Select a company'
-                                          : null,
-                                    ),
-                                    if (error)
-                                      TextButton(
-                                        onPressed: _loadingTrades || _saving ? null : _loadCompanies,
-                                        child: const Text('Could not load companies. Retry'),
-                                      ),
-                                  ],
-                                );
-                              },
-                            ),
+                                        ),
+                                    ],
+                                  );
+                                },
+                              ),
                             ],
                             Padding(
                               padding: const EdgeInsets.fromLTRB(5, 14, 5, 12),

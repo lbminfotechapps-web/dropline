@@ -1,4 +1,4 @@
-import 'package:dropline/core/theme/appcolors.dart';
+﻿import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:dropline/features/areas/presentation/bloc/areabloc.dart';
@@ -69,6 +69,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   final List<_AreaNode> _roots = [];
   final List<_AreaNode?> _selected = List<_AreaNode?>.filled(4, null);
   final _input = TextEditingController();
+  final _inputFocus = FocusNode();
   final _editName = TextEditingController();
   _AreaNode? _editingEntry;
   String? _editError;
@@ -153,7 +154,18 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       // A corrupt local draft must not prevent creating a fresh hierarchy.
       _notice = 'Unable to restore the saved draft.';
     }
-    if (mounted) setState(() => _loading = false);
+    if (mounted) {
+      setState(() => _loading = false);
+      _focusEmptyLevel();
+    }
+  }
+
+  void _focusEmptyLevel() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_loading && _items(_step).isEmpty) {
+        _inputFocus.requestFocus();
+      }
+    });
   }
 
   List<_AreaNode> _items(int step) =>
@@ -218,6 +230,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       _step--;
       _clearEntry();
     });
+    _focusEmptyLevel();
     _save();
   }
 
@@ -233,6 +246,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       _clearEntry();
     });
     _scrollToTop();
+    _focusEmptyLevel();
     _save();
   }
 
@@ -242,7 +256,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
 
   void _addNames() {
     final names = _input.text
-        .split(RegExp(r'[,\n]+'))
+        .split(RegExp(r'[,\r\n]+'))
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toList();
@@ -348,6 +362,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
         for (var i = _step; i < 4; i++) _selected[i] = null;
       }
     });
+    _focusEmptyLevel();
     _save();
   }
 
@@ -431,6 +446,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   @override
   void dispose() {
     _input.dispose();
+    _inputFocus.dispose();
     _editName.dispose();
     _scroll.dispose();
     super.dispose();
@@ -774,8 +790,12 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                                       Expanded(
                                         child: TextField(
                                           controller: _input,
-                                          minLines: 1,
-                                          maxLines: 1,
+                                          focusNode: _inputFocus,
+                                          minLines: 2,
+                                          maxLines: 5,
+                                          keyboardType: TextInputType.multiline,
+                                          textInputAction:
+                                              TextInputAction.newline,
                                           textCapitalization:
                                               TextCapitalization.words,
                                           style: TextStyle(
@@ -803,7 +823,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                                     ],
                                   ),
                                 ),
-                                const SizedBox(height: 8),
+
                                 if (_error != null)
                                   Padding(
                                     padding: const EdgeInsets.only(bottom: 6),
@@ -840,16 +860,18 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                                       fontSize: 13,
                                     ),
                                   ),
-                                const SizedBox(height: 24),
-                                Text(
-                                  _step < 3
-                                      ? 'Tap an entry to continue. Long-press to rename or delete.'
-                                      : 'Long-press an entry to rename or delete.',
-                                  style: TextStyle(
-                                    color: context.mutedColor(_muted),
-                                    fontSize: 12,
+                                if (_items(_step).isNotEmpty) ...[
+                                  const SizedBox(height: 24),
+                                  Text(
+                                    _step < 3
+                                        ? 'Tap an entry to continue. Long-press to rename or delete.'
+                                        : 'Long-press an entry to rename or delete.',
+                                    style: TextStyle(
+                                      color: context.mutedColor(_muted),
+                                      fontSize: 12,
+                                    ),
                                   ),
-                                ),
+                                ],
                               ],
                             ),
                           ),

@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:dropline/features/myMoney/presentation/pages/rate_shift_storage.dart';
 import 'package:dropline/features/myMoney/presentation/bloc/myworkbloc.dart';
@@ -35,9 +35,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
   Color get selectedTextColor =>
       WhiteAppTheme.isEnabled(context) ? Colors.white : AppColors.primaryText;
 
-  final TextEditingController _rateController = TextEditingController(
-    text: '0',
-  );
+  final TextEditingController _rateController = TextEditingController();
 
   late final ProjectBloc _projectBloc;
   late final Myworkbloc _myWorkBloc;
@@ -194,7 +192,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
               ? 'Unable to load projects'
               : state is ProjectInitial || state is ProjectLoading
               ? 'Loading projects...'
-              : projects.isEmpty ? 'No projects available' : 'Select project'),
+              : projects.isEmpty ? 'No projects available' : 'Select project',
+              style: AppTextStyles.bodyMedium.copyWith(color: mutedColor)),
           isExpanded: true,
           dropdownColor: inputColor,
           borderRadius: BorderRadius.circular(12),
@@ -216,10 +215,21 @@ class _RateShiftPageState extends State<RateShiftPage> {
         ),
       ),
     ),
-    if (error != null) ...[
-      Text(error, style: TextStyle(color: mutedColor)),
-      TextButton(onPressed: _loadProjects, child: const Text('Retry')),
-    ],
+    if (error != null || (state is ProjectLoaded && projects.isEmpty))
+      Center(
+        child: Column(
+          children: [
+            const SizedBox(height: 16),
+            Text(error ?? 'No projects found',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: mutedColor, fontSize: 16)),
+            TextButton(
+              onPressed: _loadProjects,
+              child: const Text('Retry', style: TextStyle(fontSize: 15)),
+            ),
+          ],
+        ),
+      ),
           ],
         );
       },
@@ -239,6 +249,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
             height: 56,
             child: TextField(
               controller: _rateController,
+              autofocus: true,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),

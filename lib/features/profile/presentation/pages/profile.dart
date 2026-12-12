@@ -1,4 +1,4 @@
-import 'package:dropline/core/theme/app_theme.dart';
+﻿import 'package:dropline/core/theme/app_theme.dart';
 import 'package:country_code_picker/country_code_picker.dart';
 import 'package:dropline/core/router/app_router.dart';
 import 'package:dropline/core/di/global_di.dart';
@@ -404,11 +404,13 @@ class _MyProfilePageState extends State<MyProfilePage> {
     TextEditingController controller, {
     TextInputType keyboardType = TextInputType.text,
     Widget? prefixIcon,
+    bool autofocus = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 15),
       child: TextField(
         controller: controller,
+        autofocus: autofocus,
         keyboardType: keyboardType,
         onChanged: (_) => _markChanged(),
         style: TextStyle(
@@ -479,7 +481,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
     _showDetailsSheet(
       title: 'Next of kin',
       fields: [
-        _inputField('Full name', _kinNameController),
+        _inputField('Full name', _kinNameController, autofocus: true),
         _inputField('Relationship', _kinRelationshipController),
         _inputField(
           'Phone number',

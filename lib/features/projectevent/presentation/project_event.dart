@@ -1,4 +1,4 @@
-import '../domain/entities/submit_event_data_entity.dart';
+﻿import '../domain/entities/submit_event_data_entity.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
@@ -49,6 +49,8 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   final addText = TextEditingController(),
       editText = TextEditingController(),
       categoryText = TextEditingController();
+  final _eventFocus = FocusNode();
+  final _categoryFocus = FocusNode();
   int selected = 0;
   int? editing;
   bool newCategory = false, loading = true, closing = false, loadFailed = false;
@@ -71,10 +73,23 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
 
   @override
   void dispose() {
+    _eventFocus.dispose();
+    _categoryFocus.dispose();
     addText.dispose();
     editText.dispose();
     categoryText.dispose();
     super.dispose();
+  }
+
+  void _focusEmptyList() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || loading || closing || newCategory) return;
+      if (current == null) {
+        _categoryFocus.requestFocus();
+      } else if (current!.events.isEmpty) {
+        _eventFocus.requestFocus();
+      }
+    });
   }
 
   void error(String message) {
@@ -198,6 +213,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       selected = index;
       addText.clear();
     });
+    _focusEmptyList();
   }
 
   void createCategory() {
@@ -287,12 +303,14 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
         loadFailed = false;
         _selectAfterRefresh = null;
       });
+      _focusEmptyList();
       save();
     } else if (state is GetEventCategoryError) {
       setState(() {
         loading = false;
         loadFailed = true;
       });
+      _focusEmptyList();
       error(state.message);
     } else if (state is SubmitEventCategoryLoading) {
       setState(() => isCategorySubmitting = true);
@@ -553,7 +571,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                           header: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (loadFailed)
+                              if (loadFailed && c != null)
                                 TextButton(
                                   onPressed: load,
                                   child: const Text(
@@ -575,6 +593,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                                     Expanded(
                                       child: TextField(
                                         controller: categoryText,
+                                        focusNode: _categoryFocus,
                                         enabled:
                                             !isCategorySubmitting && !closing,
                                         textInputAction: TextInputAction.done,
@@ -691,6 +710,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                                     Expanded(
                                       child: TextField(
                                         controller: addText,
+                                        focusNode: _eventFocus,
                                         enabled: canAddEvents,
                                         minLines: 2,
                                         maxLines: 5,
@@ -713,12 +733,12 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                               ],
                             ],
                           ),
-                          footer: !creating && c!.events.isNotEmpty
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 12),
-                                  child: Text('Added.', style: help),
-                                )
-                              : null,
+                          // footer: !creating && c!.events.isNotEmpty
+                          //     ? Padding(
+                          //         padding: const EdgeInsets.only(top: 12),
+                          //         child: Text('Added.', style: help),
+                          //       )
+                          //     : null,
                           buildDefaultDragHandles: false,
                           itemCount: creating ? 0 : c!.events.length,
                           onReorder: reorder,

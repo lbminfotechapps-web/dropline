@@ -34,7 +34,6 @@ class _NewProjectPageState extends State<NewProjectPage> {
   Map<String, String> _companies = {};
   String? _selectedCompanyId;
   bool _loadingCompanies = true;
-  String? _companyLoadError;
 
   @override
   void initState() {
@@ -49,7 +48,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
       if (userId.isEmpty) {
         setState(() {
           _loadingCompanies = false;
-          _companyLoadError = 'Sign in to load companies';
+          _showNewCompany = true;
         });
         return;
       }
@@ -65,12 +64,13 @@ class _NewProjectPageState extends State<NewProjectPage> {
               company.companyId.trim(): company.companyName.trim(),
         };
         _loadingCompanies = false;
+        _showNewCompany = _companies.isEmpty;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _loadingCompanies = false;
-        _companyLoadError = 'Could not load companies';
+        _showNewCompany = true;
       });
     }
   }
@@ -182,10 +182,12 @@ class _NewProjectPageState extends State<NewProjectPage> {
               TextEditingController controller, {
               required String hint,
               FocusNode? focus,
+              bool autofocus = false,
             }) => TextFormField(
               controller: controller,
               readOnly: _isSubmitting,
               focusNode: focus,
+              autofocus: autofocus,
               style: TextStyle(
                 color: context.foregroundColor(const Color(0xFFE4EFF5)),
                 fontSize: 7 * s,
@@ -284,120 +286,112 @@ class _NewProjectPageState extends State<NewProjectPage> {
                         ],
                         label('Project name', bold: true),
                         SizedBox(height: 3 * s),
-                        field(_project, hint: 'Enter project name'),
+                        field(
+                          _project,
+                          hint: 'Enter project name',
+                          autofocus: true,
+                        ),
                         if (_business) ...[
                           SizedBox(height: 15 * s),
-                          label('Your company', bold: true),
-                          SizedBox(height: 3 * s),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Container(
-                                  height: 24 * s,
-                                  alignment: Alignment.centerLeft,
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 6 * s,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: context.surfaceColor(_surface),
-                                    border: Border.all(
-                                      color: context.borderColor(_border),
+                          if (_loadingCompanies) label('Loading companies…'),
+                          if (_companies.isNotEmpty) ...[
+                            label('Your company', bold: true),
+                            SizedBox(height: 3 * s),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Container(
+                                    height: 24 * s,
+                                    alignment: Alignment.centerLeft,
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 6 * s,
                                     ),
-                                    borderRadius: BorderRadius.circular(5 * s),
-                                  ),
-                                  child: DropdownButtonHideUnderline(
-                                    child: DropdownButton<String>(
-                                      isExpanded: true,
-                                      value: _selectedCompanyId,
-                                      dropdownColor: context.surfaceColor(
-                                        _surface,
+                                    decoration: BoxDecoration(
+                                      color: context.surfaceColor(_surface),
+                                      border: Border.all(
+                                        color: context.borderColor(_border),
                                       ),
-                                      hint: label(
-                                        _loadingCompanies
-                                            ? 'Loading companies…'
-                                            : _companyLoadError ??
-                                                  (_companies.isEmpty
-                                                      ? 'No companies found'
-                                                      : 'Select a company'),
-                                        size: 7,
+                                      borderRadius: BorderRadius.circular(
+                                        5 * s,
                                       ),
-                                      items: [
-                                        for (final company
-                                            in _companies.entries)
-                                          DropdownMenuItem(
-                                            value: company.key,
-                                            child: Text(
-                                              company.value,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 7 * s,
-                                                color: context.foregroundColor(
-                                                  const Color(0xFFE4EFF5),
+                                    ),
+                                    child: DropdownButtonHideUnderline(
+                                      child: DropdownButton<String>(
+                                        isExpanded: true,
+                                        value: _selectedCompanyId,
+                                        dropdownColor: context.surfaceColor(
+                                          _surface,
+                                        ),
+                                        hint: label(
+                                          'Select a company',
+                                          size: 7,
+                                        ),
+                                        items: [
+                                          for (final company
+                                              in _companies.entries)
+                                            DropdownMenuItem(
+                                              value: company.key,
+                                              child: Text(
+                                                company.value,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 7 * s,
+                                                  color: context
+                                                      .foregroundColor(
+                                                        const Color(0xFFE4EFF5),
+                                                      ),
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                      ],
-                                      onChanged:
-                                          _isSubmitting || _companies.isEmpty
-                                          ? null
-                                          : (companyId) => setState(() {
-                                              _selectedCompanyId = companyId;
-                                              _showNewCompany = false;
-                                            }),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 6 * s),
-                              SizedBox(
-                                width: 44 * s,
-                                height: 24 * s,
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                    side: BorderSide(
-                                      color: context.accentColor(
-                                        _primaryAccent,
-                                      ),
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        6 * s,
+                                        ],
+                                        onChanged:
+                                            _isSubmitting || _companies.isEmpty
+                                            ? null
+                                            : (companyId) => setState(() {
+                                                _selectedCompanyId = companyId;
+                                                _showNewCompany = false;
+                                              }),
                                       ),
                                     ),
                                   ),
-                                  onPressed: _isSubmitting
-                                      ? null
-                                      : () {
-                                          setState(() {
-                                            _showNewCompany = true;
-                                            _selectedCompanyId = null;
-                                          });
-                                          _companyFocus.requestFocus();
-                                        },
-                                  child: label(
-                                    '+ New',
-                                    color: _primaryAccent,
-                                    bold: true,
+                                ),
+                                SizedBox(width: 6 * s),
+                                SizedBox(
+                                  width: 44 * s,
+                                  height: 24 * s,
+                                  child: OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      side: BorderSide(
+                                        color: context.accentColor(
+                                          _primaryAccent,
+                                        ),
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          6 * s,
+                                        ),
+                                      ),
+                                    ),
+                                    onPressed: _isSubmitting
+                                        ? null
+                                        : () {
+                                            setState(() {
+                                              _showNewCompany = true;
+                                              _selectedCompanyId = null;
+                                            });
+                                            _companyFocus.requestFocus();
+                                          },
+                                    child: label(
+                                      '+ New',
+                                      color: _primaryAccent,
+                                      bold: true,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          if (_companyLoadError != null)
-                            TextButton(
-                              onPressed: _isSubmitting
-                                  ? null
-                                  : () {
-                                      setState(() {
-                                        _loadingCompanies = true;
-                                        _companyLoadError = null;
-                                      });
-                                      _loadCompanies();
-                                    },
-                              child: const Text('Retry loading companies'),
+                              ],
                             ),
+                          ],
                           if (_showNewCompany) ...[
                             SizedBox(height: 10 * s),
                             label('New company name', bold: true),
@@ -424,10 +418,11 @@ class _NewProjectPageState extends State<NewProjectPage> {
                               'Your role on this project: Company owner',
                             ),
                           ),
-                          SizedBox(height: 24 * s),
-                          label('Select an existing company or tap + New.'),
+                          // SizedBox(height: 24 * s),
+                          // if (_companies.isNotEmpty)
+                          //   label('Select an existing company or tap + New.'),
                         ],
-                        SizedBox(height: 30 * s),
+
                         const Spacer(),
                         SizedBox(
                           height: 27 * s,
