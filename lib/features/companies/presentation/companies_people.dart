@@ -1,4 +1,4 @@
-import 'package:dropline/core/theme/app_theme.dart';
+﻿import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dropline/core/di/global_di.dart';
@@ -344,7 +344,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _label('Project companies', weight: FontWeight.w600),
+            // _label('Project companies', weight: FontWeight.w600),
             if (!loading && error == null)
               _label('${companies.length}', size: 10, color: _muted),
           ],
@@ -352,18 +352,28 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
         const SizedBox(height: 8),
         if (loading)
           const Center(child: CircularProgressIndicator())
-        else if (error != null) ...[
-          _label(error, color: _muted),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _cardAction('Retry', _loadCompanies),
-          ),
-        ] else if (companies.isEmpty)
-          _label(
-            _query.isEmpty
-                ? 'No project companies found'
-                : 'No matching companies',
-            color: _muted,
+        else if (error != null || companies.isEmpty)
+          SizedBox(
+            height: 220,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    error ?? (_query.isEmpty
+                        ? 'No project companies found'
+                        : 'No matching companies'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: _muted, fontSize: 16),
+                  ),
+                  if (error != null || _query.isEmpty)
+                    TextButton(
+                      onPressed: _loadCompanies,
+                      child: const Text('Retry', style: TextStyle(fontSize: 15)),
+                    ),
+                ],
+              ),
+            ),
           )
         else
           for (final company in companies)
@@ -386,13 +396,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
               onInviteAdmin: () => _inviteAdmin(company),
               onPeople: () => _showPeople(company),
             ),
-        Padding(
-          padding: const EdgeInsets.only(left: 5, top: 3),
-          child: Text(
-            'One company ID across all projects.',
-            style: TextStyle(fontSize: 10, color: _muted),
-          ),
-        ),
+   
       ],
     );
   }
@@ -419,6 +423,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
             state is SubCompanyLoading
                 ? 'Loading companies...'
                 : 'Select company',
+            style: TextStyle(fontSize: 13, color: _muted),
           ),
           isExpanded: true,
           dropdownColor: _surface,
@@ -448,14 +453,30 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
             enabledBorder: border,
           ),
         ),
-        if (error != null) ...[
-          _label(error, color: _muted),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _cardAction('Retry loading companies', _loadPeopleCompanies),
+        if (error != null ||
+            (state is GetCompanySuccess && companies.isEmpty) ||
+            (company != null && members.isEmpty))
+          SizedBox(
+            height: 220,
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    error ?? (companies.isEmpty
+                        ? 'No companies found'
+                        : 'No people found'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: _muted, fontSize: 16),
+                  ),
+                  TextButton(
+                    onPressed: _loadPeopleCompanies,
+                    child: const Text('Retry', style: TextStyle(fontSize: 15)),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ] else if (state is GetCompanySuccess && companies.isEmpty)
-          _label('No companies found', color: _muted),
         const SizedBox(height: 15),
         if (company != null) ...[
           Row(
@@ -472,16 +493,16 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
           ),
           const SizedBox(height: 8),
         ],
-        if (company != null)
-          for (final member in members) _personCard(member, company),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(5, 12, 5, 0),
-          child: _label(
-            'Access starts after the invitation is accepted.',
-            size: 10,
-            color: _muted,
-          ),
-        ),
+        // if (company != null)
+        //   for (final member in members) _personCard(member, company),
+        // Padding(
+        //   padding: const EdgeInsets.fromLTRB(5, 12, 5, 0),
+        //   child: _label(
+        //     'Access starts after the invitation is accepted.',
+        //     size: 10,
+        //     color: _muted,
+        //   ),
+        // ),
       ],
     );
   }

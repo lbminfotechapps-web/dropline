@@ -44,7 +44,10 @@ class Areabloc extends Bloc<CertificateEvent, Certificatestate> {
     try {
       emit(const Certificatestate(status: CertificateStatus.loading));
 
-      final response = await areausecase.getCertificateList(event.userId,event.type);
+      final response = await areausecase.getCertificateList(
+        event.userId,
+        event.type,
+      );
       if (request != _latestCertificateRequest) return;
 
       emit(

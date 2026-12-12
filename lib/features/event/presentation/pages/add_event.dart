@@ -5,7 +5,7 @@ import 'package:dropline/features/event/domain/entities/event_draft_scope.dart';
 import 'package:dropline/features/event/domain/entities/event_submission.dart';
 import 'package:dropline/features/event/domain/usecases/save_event_usecase.dart';
 import 'package:dropline/features/event/domain/usecases/load_event_options.dart';
-import 'package:dropline/features/me/domain/usecases/get_projects_usecase.dart';
+import 'package:dropline/core/utility/widgets/appbar.dart';
 
 import 'package:dropline/features/event/presentation/pages/event_area.dart';
 import 'package:image_picker/image_picker.dart';
@@ -120,17 +120,13 @@ class _AddEventPageState extends State<AddEventPage> {
   String _userId = 'local';
   String? _punchProjectId;
   String? _punchProjectName;
-  String? _apiProjectId;
-  String? _apiProjectName;
-  Map<String, String> _projects = const {};
-  String get _initialProjectId => _punchProjectId ?? widget.projectId.trim();
-  String get _projectId => _apiProjectId ?? _initialProjectId;
-  String get _projectName => _apiProjectName ?? _draftProjectName;
-  String get _draftProjectName {
-    if (_projectId != _initialProjectId) return _apiProjectName ?? '';
-    final name = _punchProjectName ?? widget.projectName;
-    return name.trim().isEmpty ? _apiProjectName ?? name : name;
-  }
+  String get _projectId => widget.projectId.trim().isNotEmpty
+      ? widget.projectId.trim()
+      : _punchProjectId ?? '';
+  String get _draftProjectName => widget.projectId.trim().isNotEmpty
+      ? widget.projectName.trim()
+      : _punchProjectName ?? widget.projectName.trim();
+  String get _projectName => _draftProjectName;
 
   bool _loadingDraft = true;
   String? _draftError;
@@ -222,8 +218,6 @@ class _AddEventPageState extends State<AddEventPage> {
         }
       }
       if (!mounted) return;
-      await _loadProject();
-      if (!mounted) return;
       await _recoverCamera();
       if (mounted) await _loadTimeSlots();
     } catch (_) {
@@ -236,52 +230,6 @@ class _AddEventPageState extends State<AddEventPage> {
         });
       }
     }
-  }
-
-  Future<void> _loadProject() async {
-    if (_userId.isEmpty || !sl.isRegistered<GetProjectsUseCase>()) return;
-    try {
-      final activeId = _projectId;
-      final projects = await sl<GetProjectsUseCase>()(_userId);
-      if (!mounted) return;
-      final options = {
-        for (final project in projects)
-          if (project.projectId.trim().isNotEmpty &&
-              project.projectName.trim().isNotEmpty)
-            project.projectId.trim(): project.projectName.trim(),
-      };
-      final selectedId = activeId.isEmpty && options.length == 1
-          ? options.keys.single
-          : activeId;
-      setState(() {
-        _projects = options;
-        if (options.containsKey(selectedId)) {
-          _apiProjectId = selectedId;
-          _apiProjectName = options[selectedId];
-        }
-      });
-    } catch (error) {
-      debugPrint('Unable to refresh the active project: $error');
-    }
-  }
-
-  Future<void> _selectProject(String? id) async {
-    if (id == null || id == _projectId) return;
-    if (_cameraOpen) _closeCamera();
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _apiProjectId = id;
-      _apiProjectName = _projects[id];
-      _projectHierarchy = null;
-      _pendingHierarchy = null;
-      _selectedItemIds.clear();
-      _slotsWithData.clear();
-      _items = [];
-      _selectedCard = -1;
-    });
-    if (_timeSlots.isEmpty) return;
-    await _loadDraft();
-    if (mounted && _projectId == id) await _loadSlotIndicators();
   }
 
   Future<void> _loadTimeSlots() async {
@@ -871,6 +819,9 @@ class _AddEventPageState extends State<AddEventPage> {
           // backgroundColor: _canvas,jy
           backgroundColor: context.backgroundColor(AppColors.background),
           resizeToAvoidBottomInset: true,
+          appBar: _noteVoiceOpen || keyboardVisible
+              ? null
+              : CustomAppBar(title: 'Add event', subtitle: _projectName),
           body: SafeArea(
             child: _noteVoiceOpen
                 ? _buildNoteVoiceScreen()
@@ -880,28 +831,6 @@ class _AddEventPageState extends State<AddEventPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (!keyboardVisible) ...[
-                          Row(
-                            children: [
-                              // IconButton(
-                              //   tooltip: 'Punch out',
-                              //   onPressed: () => context.push(AppRouter.punchOut),
-                              //   color: _muted,
-                              //   icon: const Icon(Icons.apartment_outlined, size: 20),
-                              // ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.all(5.0),
-                                      child: _buildProjectSelector(),
-                                    ),
-                                    // _buildDateHeader(),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
                           if (!noteSelected)
                             Expanded(
                               child: Padding(
@@ -1180,36 +1109,6 @@ class _AddEventPageState extends State<AddEventPage> {
           ),
         ],
       ],
-    );
-  }
-
-  Widget _buildProjectSelector() {
-    final style = context.themedText(AppTextStyles.titleSmall);
-    final label = _projectName.isEmpty ? 'Select a project' : _projectName;
-    if (_projects.isEmpty) {
-      return Center(child: Text(label, style: style));
-    }
-    return DropdownButton<String>(
-      isExpanded: true,
-      value: _projects.containsKey(_projectId) ? _projectId : null,
-      hint: Text(label, style: style),
-      style: style,
-      items: [
-        for (final project in _projects.entries)
-          DropdownMenuItem(
-            value: project.key,
-            child: Text(project.value, overflow: TextOverflow.ellipsis),
-          ),
-      ],
-      onChanged:
-          _loadingTimeSlots ||
-              _loadingDraft ||
-              _eventFlowOpen ||
-              _picking ||
-              _pendingSaves > 0 ||
-              _saveFailed
-          ? null
-          : _selectProject,
     );
   }
 

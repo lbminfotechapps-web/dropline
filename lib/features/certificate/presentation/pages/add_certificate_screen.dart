@@ -1,4 +1,4 @@
-import 'package:dropline/core/theme/app_theme.dart';
+﻿import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dio/dio.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
@@ -517,9 +517,11 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
     required TextEditingController controller,
     required String hint,
     bool requiredField = false,
+    bool autofocus = false,
   }) {
     return TextFormField(
       controller: controller,
+      autofocus: autofocus,
       style: TextStyle(
         color: context.foregroundColor(AppColors.textPrimary),
         fontSize: 14,
@@ -788,6 +790,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
                       _buildTextField(
                         controller: _nameController,
                         hint: 'e.g. Site safety training',
+                        autofocus: true,
                         requiredField: true,
                       ),
 

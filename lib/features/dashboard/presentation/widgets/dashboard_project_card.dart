@@ -68,7 +68,9 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
         ),
         backgroundColor: context.surfaceColor(AppColors.sheetBackground),
         modalBarrierColor: AppColors.black.withValues(alpha: 0.65),
-        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        barrierLabel: MaterialLocalizations.of(
+          context,
+        ).modalBarrierDismissLabel,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
@@ -206,6 +208,7 @@ class _ProjectBottomSheet extends StatefulWidget {
 
 class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
   final TextEditingController _projectController = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   final FocusNode _projectFocusNode = FocusNode();
 
@@ -225,6 +228,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
   }
 
   bool _showAddProject = false;
+  bool _showSearch = false;
   bool _isSubmitting = false;
   String? _submissionError;
   String _searchQuery = '';
@@ -237,6 +241,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
   @override
   void dispose() {
     _projectController.dispose();
+    _searchController.dispose();
     _projectFocusNode.dispose();
     super.dispose();
   }
@@ -244,6 +249,9 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
   void _openAddProject() {
     setState(() {
       _showAddProject = true;
+      _showSearch = false;
+      _searchQuery = '';
+      _searchController.clear();
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -413,6 +421,28 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                     ),
                   ),
 
+                  if (!_showAddProject) ...[
+                    IconButton(
+                      tooltip: _showSearch ? 'Close search' : 'Search projects',
+                      onPressed: () {
+                        setState(() {
+                          _showSearch = !_showSearch;
+                          if (!_showSearch) {
+                            _searchController.clear();
+                            _searchQuery = '';
+                            FocusScope.of(context).unfocus();
+                          }
+                        });
+                      },
+                      icon: Icon(
+                        _showSearch
+                            ? Icons.close_rounded
+                            : Icons.search_rounded,
+                        color: context.linkColor(AppColors.iconColor),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                   Material(
                     color: AppColors.primary,
                     borderRadius: BorderRadius.circular(12),
@@ -470,7 +500,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
               ],
 
               // SEARCH EXISTING PROJECTS
-              if (!_showAddProject) ...[
+              if (!_showAddProject && _showSearch) ...[
                 _buildSearchField(),
                 const SizedBox(height: 16),
               ],
@@ -517,6 +547,8 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
     return SizedBox(
       height: 47,
       child: TextField(
+        controller: _searchController,
+        autofocus: true,
         style: TextStyle(
           color: context.foregroundColor(AppColors.textPrimary),
           fontSize: 13,
