@@ -7,7 +7,6 @@ import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/features/certificate/presentation/pages/dropline_card.dart';
 import 'package:dropline/features/profile/presentation/pages/profile.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,6 +29,38 @@ void main() {
         InterceptorsWrapper(
           onRequest: (request, handler) {
             requests.add(request);
+            if (request.path == '/verify_mobile_no') {
+              handler.resolve(
+                Response(
+                  requestOptions: request,
+                  data: {
+                    'status': true,
+                    'result': [
+                      {
+                        'fld_user_id': '3',
+                        'fld_name': 'Test Recipient',
+                        'fld_mobile_no': '1234567890',
+                        'fld_isdeleted': '0',
+                      },
+                    ],
+                  },
+                ),
+              );
+              return;
+            }
+            if (request.path == '/submit_share_profile') {
+              handler.resolve(
+                Response(
+                  requestOptions: request,
+                  data: {
+                    'status': true,
+                    'message': 'Profile shared successfully.',
+                    'result': [],
+                  },
+                ),
+              );
+              return;
+            }
             if (request.path != '/get_user_profile') {
               handler.resolve(
                 Response(
@@ -86,7 +117,7 @@ void main() {
     expect(request.method, 'POST');
     expect((request.data as FormData).fields.single.value, '4');
     expect((request.data as FormData).fields.single.key, 'login_user_id');
-    expect(find.text('My card'), findsOneWidget);
+    expect(find.text('My Cards'), findsOneWidget);
     expect(find.text('Suraj'), findsOneWidget);
     expect(find.text('Employer'), findsOneWidget);
     expect(find.textContaining('User type:'), findsNothing);
@@ -123,28 +154,67 @@ void main() {
     await tester.tap(find.text('Site safety training'));
     await tester.ensureVisible(find.text('+441234567890'));
     await tester.tap(find.text('+441234567890'));
-    const channel = MethodChannel('dev.fluttercommunity.plus/share');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    MethodCall? shared;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      shared = call;
-      return 'success';
+    Future<Map<String, String>> openAndVerify() async {
+      final before = requests.length;
+      await tester.tap(find.text('Share selected'));
+      await tester.pumpAndSettle();
+      expect(find.text('Verify mobile number'), findsOneWidget);
+      final input = find.byType(TextField).last;
+      Future<void> verify(String number) async {
+        await tester.enterText(input, number);
+        await tester.tap(find.text('Verify'));
+        await tester.pumpAndSettle();
+      }
+
+      await verify('1111111111');
+      expect(find.textContaining('No matching account'), findsOneWidget);
+      await verify('1234567890');
+      expect(find.text('Test Recipient'), findsOneWidget);
+      expect(requests.last.method, 'POST');
+      expect(Map.fromEntries((requests.last.data as FormData).fields), {
+        'mobile_no': '1234567890',
+      });
+      await tester.enterText(input, '1234567891');
+      await tester.pumpAndSettle();
+      expect(find.text('Test Recipient'), findsNothing);
+      await verify('1234567890');
+      expect(
+        requests.skip(before).every((r) => r.path == '/verify_mobile_no'),
+        isTrue,
+      );
+      await tester.tap(find.text('Share'));
+      await tester.pumpAndSettle();
+      final post = requests.last;
+      expect(post.path, '/submit_share_profile');
+      expect(post.method, 'POST');
+      expect(find.text('Profile shared successfully.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      return Map.fromEntries((post.data as FormData).fields);
+    }
+
+    expect(await openAndVerify(), {
+      'login_user_id': '4',
+      'share_to_mobile_no': '1234567890',
+      'share_to_user_id': '3',
+      'is_name_share': '1',
+      'is_job_trade_share': '1',
+      'is_mobile_no_share': '',
+      'is_email_share': '',
+      'is_next_kin_share': '',
+      'is_medical_info_share': '',
+      'certificate_arr': '[]',
     });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-
-    await tester.tap(find.text('Share selected'));
-    await tester.pumpAndSettle();
-    expect(shared?.method, 'share');
-    expect((shared?.arguments as Map)['text'], 'Suraj\nSite Manager');
-
+    await tester.ensureVisible(find.text('Site safety training'));
+    await tester.tap(find.text('Site safety training'));
     await tester.ensureVisible(find.text('Medical / support info'));
     await tester.tap(find.text('Medical / support info'));
-    await tester.tap(find.text('Share selected'));
-    await tester.pumpAndSettle();
-    expect(
-      (shared?.arguments as Map)['text'],
-      contains('Medical / support info — Request a private conversation'),
-    );
+    final selected = await openAndVerify();
+    expect(selected['is_medical_info_share'], '1');
+    expect(selected['is_next_kin_share'], '');
+    expect(jsonDecode(selected['certificate_arr']!), [
+      {'certificate_id': '1', 'flag': 1},
+    ]);
 
     await tester.pumpWidget(const MaterialApp(home: MyProfilePage()));
     await tester.pumpAndSettle();
