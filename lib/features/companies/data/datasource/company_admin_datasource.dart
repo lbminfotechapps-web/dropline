@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
+import 'package:flutter/widgets.dart';
 import '../../domain/entities/company_admin_entity.dart';
 import '../models/company_admin_model.dart';
 
@@ -113,6 +114,58 @@ class CompanyAdminDatasource {
             ? data['message']?.toString() ?? 'Unable to create admin'
             : error.message ?? 'Network error',
       );
+    }
+  }
+
+  Future<void> invitePerson(Map<String, dynamic> formData) async {
+    try {
+      final requestData = FormData.fromMap(formData);
+      assert(() {
+        for (final field in requestData.fields) {
+          debugPrint('Invite Person form ${field.key}: ${field.value}');
+        }
+        for (final file in requestData.files) {
+          debugPrint(
+            'Invite form ${file.key}: filename=${file.value.filename}, '
+            'size=${file.value.length}, contentType=${file.value.contentType}',
+          );
+        }
+        return true;
+      }());
+      final response = await dio.post(
+        ApiClient.submitInvitePerson,
+        data: requestData,
+      );
+
+      print('Invite Person API URL: ${response.requestOptions.uri}');
+      print('Invite Person response: ${response.data}');
+
+      final dynamic data = response.data;
+      final dynamic decoded = data is String ? jsonDecode(data) : data;
+
+      if (decoded is! Map) {
+        throw const FormatException('Invalid Invite Person response format');
+      }
+
+      final jsonData = Map<String, dynamic>.from(decoded);
+
+      if (jsonData['status'] != true) {
+        throw Exception(
+          jsonData['message']?.toString() ?? 'Failed to invite person',
+        );
+      }
+    } on DioException catch (e) {
+      print('Invite Person API error: ${e.message}');
+      print('Response: ${e.response?.data}');
+      print('HTTP status: ${e.response?.statusCode}');
+
+      final responseData = e.response?.data;
+
+      final errorMessage = responseData is Map
+          ? responseData['message']?.toString()
+          : null;
+
+      throw Exception(errorMessage ?? e.message ?? 'Failed to Invite Person');
     }
   }
 }

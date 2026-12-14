@@ -17,6 +17,16 @@ class UserProfile {
     required this.language,
     required this.certificates,
     this.healthSupport,
+    this.countryId,
+    this.jobTradeId,
+    this.languageId,
+    this.addressLine1,
+    this.addressLine2,
+    this.townCity,
+    this.region,
+    this.postcode,
+    this.addressCountryId,
+    this.addressCountryName,
   });
 
   final String name;
@@ -34,4 +44,14 @@ class UserProfile {
   final String language;
   final List<CertificateEntity> certificates;
   final String? healthSupport;
+  final String? countryId;
+  final String? jobTradeId;
+  final String? languageId;
+  final String? addressLine1;
+  final String? addressLine2;
+  final String? townCity;
+  final String? region;
+  final String? postcode;
+  final String? addressCountryId;
+  final String? addressCountryName;
 }
