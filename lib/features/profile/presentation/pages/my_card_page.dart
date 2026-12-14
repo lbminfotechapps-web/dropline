@@ -1,11 +1,14 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:dropline/core/api_constant/api_client.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/features/certificate/domain/entity/certificate_entity.dart';
-import 'package:dropline/features/certificate/presentation/services/certificate_documents.dart';
+import 'package:dropline/core/utility/widgets/verify_mobile_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../domain/repositories/profile_cache.dart';
 import '../../domain/usecases/get_user_profile.dart';
@@ -126,48 +129,58 @@ class _MyCardPageState extends State<MyCardPage> {
     return 'Expires ${parsed == null ? date : DateFormat('d MMM y').format(parsed)}';
   }
 
-  Future<void> _share(List<_CardSection> sections, BuildContext anchor) async {
+  static const _shareFlags = {
+    'name': 'is_name_share',
+    'trade': 'is_job_trade_share',
+    'phone': 'is_mobile_no_share',
+    'email': 'is_email_share',
+    'kin': 'is_next_kin_share',
+    'support': 'is_medical_info_share',
+  };
+
+  Future<void> _share(List<_CardSection> sections) async {
     if (_selected.isEmpty || _sharing) return;
-    final rows = [
-      for (final section in sections)
-        for (final row in section.fields)
-          if (row.available && _selected.contains(row.id)) row,
-    ];
-    final box = anchor.findRenderObject() as RenderBox?;
-    final origin = box == null
-        ? null
-        : box.localToGlobal(Offset.zero) & box.size;
+    final recipient = await verifyMobileForShare(context);
+    if (!mounted || recipient == null || _sharing) return;
     setState(() => _sharing = true);
     try {
       final signedInId = (await sl<SecureStorage>().getUserId()).trim();
-      if (signedInId != _userId) {
-        if (mounted) _message('Your sign-in changed. Reopen My card to share.');
+      if (!mounted) return;
+      if (signedInId.isEmpty || signedInId != _userId) {
+        _message('Your sign-in changed. Reopen My card to share.');
         return;
       }
-      final certificates = rows
-          .map((row) => row.certificate)
-          .whereType<CertificateEntity>()
-          .where((item) => item.certificateFile.trim().isNotEmpty)
-          .toList();
-      final files = certificates.isEmpty
-          ? null
-          : await downloadCertificateDocuments(certificates);
+      final certificateIds = <String>{
+        for (final section in sections)
+          for (final row in section.fields)
+            if (_selected.contains(row.id) && row.certificate != null)
+              row.certificate!.certificateId.trim(),
+      };
+      final response = await sl<Dio>().post(
+        ApiClient.submitShareProfile,
+        data: FormData.fromMap({
+          'login_user_id': signedInId,
+          'share_to_mobile_no': recipient.mobile,
+          'share_to_user_id': recipient.userId,
+          for (final flag in _shareFlags.entries)
+            flag.value: _selected.contains(flag.key) ? '1' : '',
+          'certificate_arr': jsonEncode([
+            for (final id in certificateIds) {'certificate_id': id, 'flag': 1},
+          ]),
+        }),
+      );
       if (!mounted) return;
-      await SharePlus.instance.share(
-        ShareParams(
-          title: 'Dropline card',
-          text: rows
-              .map((row) {
-                final details = [
-                  row.subtitle,
-                  row.certificate?.issuedBy.trim() ?? '',
-                ].where((part) => part.isNotEmpty).join(' · ');
-                return details.isEmpty ? row.title : '${row.title} — $details';
-              })
-              .join('\n'),
-          files: files,
-          sharePositionOrigin: origin,
-        ),
+      final data = response.data is String
+          ? jsonDecode(response.data as String)
+          : response.data;
+      final success = data is Map && data['status'] == true;
+      final message = data is Map ? data['message']?.toString().trim() : null;
+      _message(
+        message != null && message.isNotEmpty
+            ? message
+            : success
+            ? 'Profile shared successfully.'
+            : 'Unable to share profile.',
       );
     } catch (_) {
       if (mounted) _message('Unable to share the selected details. Try again.');
@@ -197,35 +210,41 @@ class _MyCardPageState extends State<MyCardPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!widget.embedded) Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        style: IconButton.styleFrom(
-                          backgroundColor: context.surfaceColor(_surface),
-                          foregroundColor: muted,
-                          minimumSize: const Size(44, 44),
-                          side: BorderSide(color: context.borderColor(_border)),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(13),
+                  if (!widget.embedded)
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Back',
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          style: IconButton.styleFrom(
+                            backgroundColor: context.surfaceColor(_surface),
+                            foregroundColor: muted,
+                            minimumSize: const Size(44, 44),
+                            side: BorderSide(
+                              color: context.borderColor(_border),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.chevron_left_rounded,
+                            size: 28,
                           ),
                         ),
-                        icon: const Icon(Icons.chevron_left_rounded, size: 28),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          'My card',
-                          style: TextStyle(
-                            color: foreground,
-                            fontSize: 27,
-                            fontWeight: FontWeight.w800,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            'My card',
+                            style: TextStyle(
+                              color: foreground,
+                              fontSize: 27,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                   if (!widget.embedded) const SizedBox(height: 12),
                   Text(
                     'Tick what you want to share',
@@ -283,26 +302,24 @@ class _MyCardPageState extends State<MyCardPage> {
                               ),
                             ),
                             const SizedBox(height: 16),
-                            Builder(
-                              builder: (anchor) => FilledButton(
-                                onPressed: _selected.isEmpty || _sharing
-                                    ? null
-                                    : () => _share(sections, anchor),
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(0, 52),
-                                  backgroundColor: _accent,
-                                  foregroundColor: _background,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  textStyle: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                            FilledButton(
+                              onPressed: _selected.isEmpty || _sharing
+                                  ? null
+                                  : () => _share(sections),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 52),
+                                backgroundColor: _accent,
+                                foregroundColor: _background,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
-                                child: Text(
-                                  _sharing ? 'Preparing…' : 'Share selected',
+                                textStyle: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
                                 ),
+                              ),
+                              child: Text(
+                                _sharing ? 'Sharing…' : 'Share selected',
                               ),
                             ),
                           ],
@@ -353,7 +370,12 @@ class _MyCardPageState extends State<MyCardPage> {
               for (final row in section.fields) ...[
                 CheckboxListTile(
                   value: _selected.contains(row.id),
-                  onChanged: _sharing || !row.available
+                  onChanged:
+                      _sharing ||
+                          !row.available ||
+                          (!_shareFlags.containsKey(row.id) &&
+                              (row.certificate?.certificateId.trim().isEmpty ??
+                                  true))
                       ? null
                       : (checked) => setState(() {
                           if (checked == true) {

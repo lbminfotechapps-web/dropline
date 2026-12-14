@@ -22,6 +22,8 @@ class ApiClient {
   static const String getSubCompany = '/get_sub_company';
   //static const String baseUrl = "https://lbmsites.in/dropline/MobileApi/App";
 
+  static const String submitShareProfile = '/submit_share_profile';
+  static const String verifyMobileNo = '/verify_mobile_no';
   static const String userLoginVerify = '/user_login_verify';
   static const String login = '/login';
   static const String getCountry = '/get_country';
