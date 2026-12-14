@@ -12,6 +12,9 @@ import '../../domain/repositories/profile_cache.dart';
 import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/load_profile_options.dart';
 import '../../domain/usecases/update_user_profile.dart';
+import '../bloc/profilebloc.dart';
+import '../bloc/profileevent.dart';
+import '../bloc/profilestate.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:flutter/material.dart';
 
@@ -32,6 +35,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
   String _healthSupport = '';
   late final Future<void> _healthSupportLoad;
   bool _openingHealthSupport = false;
+  late final Profilebloc _profileBloc;
+  bool _profileLoadFailed = false;
 
   static const _healthSupportChoices = [
     'Request a private conversation',
@@ -58,7 +63,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
   @override
   void initState() {
     super.initState();
-    _healthSupportLoad = _restoreProfile().then((_) => _loadHealthSupport());
+    _profileBloc = Profilebloc(getUserProfile: sl<GetUserProfile>());
+    _healthSupportLoad = _restoreProfile();
     _loadOptions();
   }
 
@@ -67,41 +73,103 @@ class _MyProfilePageState extends State<MyProfilePage> {
       final userId = (await sl<SecureStorage>().getUserId()).trim();
       if (!mounted) return;
       _profileUserId = userId;
-      final cached = await sl<ProfileCache>().read(userId);
-      if (!mounted || cached == null) return;
-      final update = cached.update;
-      setState(() {
-        _details = update.details;
-        _country = _savedOption(update.countryId, cached.countryName);
-        _jobTitle = _savedOption(update.jobTradeId, cached.jobTradeName);
-        _savedAddressCountry = _savedOption(
-          update.details.addressCountryId,
-          cached.addressCountryName,
-        );
-        _kinNameController.text = update.kinName;
-        _kinRelationshipController.text = update.kinRelationship;
-        _kinPhoneController.text = update.kinPhoneNumber;
-        _healthSupport = update.healthSupport;
-      });
+      SavedProfile? cached;
+      try {
+        cached = await sl<ProfileCache>().read(userId);
+      } catch (error) {
+        debugPrint('Profile cache read failed (${error.runtimeType}).');
+      }
+      if (!mounted) return;
+      if (cached != null) {
+        final update = cached.update;
+        setState(() {
+          _details = update.details;
+          _country = _savedOption(update.countryId, cached!.countryName);
+          _jobTitle = _savedOption(update.jobTradeId, cached.jobTradeName);
+          _savedAddressCountry = _savedOption(
+            update.details.addressCountryId,
+            cached.addressCountryName,
+          );
+          _kinNameController.text = update.kinName;
+          _kinRelationshipController.text = update.kinRelationship;
+          _kinPhoneController.text = update.kinPhoneNumber;
+          _healthSupport = update.healthSupport;
+        });
+      }
+      await _loadServerProfile();
     } catch (error) {
-      debugPrint('Profile cache read failed (${error.runtimeType}).');
+      debugPrint('Profile load failed (${error.runtimeType}).');
+      if (mounted) setState(() => _profileLoadFailed = true);
     } finally {
       if (mounted) setState(() => _restoring = false);
     }
   }
 
-  Future<void> _loadHealthSupport() async {
-    if (!mounted || _profileUserId.isEmpty) return;
-    try {
-      final profile = await sl<GetUserProfile>()(_profileUserId);
-      final preference = profile.healthSupport;
-      if (mounted && preference != null) {
-        setState(() => _healthSupport = preference);
-      }
-    } catch (error) {
-      debugPrint(
-        'Profile health preference request failed (${error.runtimeType}).',
+  Future<void> _loadServerProfile() async {
+    if (!mounted || _profileUserId.isEmpty) {
+      if (mounted) setState(() => _profileLoadFailed = true);
+      return;
+    }
+    setState(() {
+      _restoring = true;
+      _profileLoadFailed = false;
+    });
+    final result = _profileBloc.stream.firstWhere(
+      (state) =>
+          state.status == Profilestatus.success ||
+          state.status == Profilestatus.failure,
+    );
+    _profileBloc.add(GetMyProfileEvent(userId: _profileUserId));
+    final state = await result;
+    if (!mounted) return;
+    final profile = state.userProfile;
+    if (state.status != Profilestatus.success || profile == null) {
+      setState(() => _profileLoadFailed = true);
+      return;
+    }
+    final previous = _details;
+    setState(() {
+      _details = ProfileDetails(
+        fullName: profile.name,
+        contactNumber: profile.phone,
+        email: profile.email,
+        userType: profile.userType,
+        languageId: profile.languageId ?? previous?.languageId ?? '',
+        addressLine1: profile.addressLine1 ?? previous?.addressLine1 ?? '',
+        addressLine2: profile.addressLine2 ?? previous?.addressLine2 ?? '',
+        townCity: profile.townCity ?? previous?.townCity ?? '',
+        stateCountryRegion:
+            profile.region ?? previous?.stateCountryRegion ?? '',
+        postcodeZipcode: profile.postcode ?? previous?.postcodeZipcode ?? '',
+        addressCountryId:
+            profile.addressCountryId ?? previous?.addressCountryId ?? '',
+        photoPath: previous?.photoPath ?? '',
       );
+      if (profile.countryId != null) {
+        _country = _savedOption(profile.countryId!, profile.country);
+      }
+      if (profile.jobTradeId != null) {
+        _jobTitle = _savedOption(profile.jobTradeId!, profile.jobTrade);
+      }
+      if (profile.addressCountryId != null) {
+        _savedAddressCountry = _savedOption(
+          profile.addressCountryId!,
+          profile.addressCountryName ?? '',
+        );
+      }
+      _kinNameController.text = profile.kinName;
+      _kinRelationshipController.text = profile.kinRelationship;
+      _kinPhoneController.text = profile.kinPhone;
+      _healthSupport = profile.healthSupport ?? _healthSupport;
+    });
+  }
+
+  Future<void> _retryProfile() async {
+    if (_restoring || _hasChanges) return;
+    try {
+      await _loadServerProfile();
+    } finally {
+      if (mounted) setState(() => _restoring = false);
     }
   }
 
@@ -143,6 +211,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
 
   @override
   void dispose() {
+    _profileBloc.close();
     _kinNameController.dispose();
     _kinPhoneController.dispose();
     _kinRelationshipController.dispose();
@@ -742,6 +811,13 @@ class _MyProfilePageState extends State<MyProfilePage> {
                             children: [
                               if (_loadingOptions || _restoring)
                                 const LinearProgressIndicator(),
+                              if (_profileLoadFailed)
+                                TextButton(
+                                  onPressed: _hasChanges ? null : _retryProfile,
+                                  child: const Text(
+                                    'Unable to load profile. Retry',
+                                  ),
+                                ),
                               if (_optionsFailed)
                                 TextButton(
                                   onPressed: _loadOptions,

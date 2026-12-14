@@ -59,5 +59,8 @@ class ApiClient {
 
   static const String getProjectShift = '/get_project_shift_det';
   static const String verifyOtp = '/verify_otp';
+  static const String submitInvitePerson = '/submit_invite_person';
+  
+
 
 }

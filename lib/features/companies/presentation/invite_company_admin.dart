@@ -3,14 +3,13 @@ import 'package:dropline/core/theme/app_theme.dart';
 import 'dart:async';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
-import '../domain/entities/company_admin_entity.dart';
+import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'bloc/company_admin_bloc.dart';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
 import 'package:dropline/core/api_constant/dio_client.dart';
 import 'package:flutter/material.dart';
-import 'invitation_ready.dart';
 
 class InviteCompanyAdminPage extends StatefulWidget {
   const InviteCompanyAdminPage({
@@ -62,25 +61,26 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
       if (!mounted) return;
       if (userId.isEmpty ||
           widget.projectId.isEmpty ||
+          widget.companyId.isEmpty ||
           widget.subCompanyId.isEmpty) {
         throw Exception(
           'Missing project or subcompany details. Reopen the subcompany from the list.',
         );
       }
       _adminBloc.add(
-        SubmitCompanyAdminEvent(
-          CompanyAdminRequest(
-            loginUserId: userId,
-            companyId: widget.companyId,
-            projectId: widget.projectId,
-            subCompanyId: widget.subCompanyId,
-            fld_subcom_admin_det_id: widget.fld_subcom_admin_det_id,
-            name: _name.text.trim(),
-            mobile: _mobile.text.trim(),
-            roleId: _roleId!,
-            tasks: _permissions,
-          ),
-        ),
+        InvitePeopleEvent({
+          'login_user_id': userId,
+          'project_id': widget.projectId,
+          'company_id': widget.companyId,
+          'sub_company_id': widget.subCompanyId,
+          'admin_owner_name': _name.text.trim(),
+          'mobile_no': _mobile.text.trim(),
+          'role_id': _roleId!,
+          'task_define_arr': jsonEncode([
+            for (final task in _permissions.entries)
+              {'task_define_id': task.key, 'flag': task.value ? 1 : 0},
+          ]),
+        }),
       );
     } catch (error) {
       if (!mounted) return;
@@ -93,23 +93,17 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
 
   void _onAdminState(CompanyAdminState state) {
     if (!mounted) return;
-    if (state.error != null) {
+    if (state is InvitePeopleError) {
       setState(() => _saving = false);
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(state.error!)));
-    } else if (state.admin != null) {
+      ).showSnackBar(SnackBar(content: Text(state.message)));
+    } else if (state is InvitePeopleSuccess) {
       setState(() => _saving = false);
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => InvitationReadyPage(
-            admin: state.admin,
-            adminName: state.admin!.name,
-            companyName: widget.companyName,
-            projectName: widget.projectName,
-          ),
-        ),
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Invitation created successfully.')),
       );
+      Navigator.of(context).pop();
     }
   }
 
@@ -225,6 +219,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.backgroundColor(_background),
+      appBar: const CustomAppBar(title: 'Invite company admin'),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -302,40 +297,6 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 22 * s,
-                          height: 22 * s,
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.of(context).maybePop(),
-                            style: OutlinedButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              side: BorderSide(
-                                color: context.borderColor(_border),
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(5 * s),
-                              ),
-                            ),
-                            child: Icon(
-                              Icons.chevron_left,
-                              color: context.mutedColor(_muted),
-                              size: 12 * s,
-                            ),
-                          ),
-                        ),
-                        SizedBox(width: 8 * s),
-                        Expanded(
-                          child: label(
-                            'Invite company admin',
-                            size: 12,
-                            bold: true,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 10 * s),
                     Container(
                       padding: EdgeInsets.all(8 * s),
                       decoration: panel(),
@@ -383,7 +344,10 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                       validator: (value) =>
                           value == null ? 'Select a role' : null,
                       dropdownColor: context.surfaceColor(_surface),
-                      style: TextStyle(color: context.foregroundColor(Colors.white), fontSize: 8 * s),
+                      style: TextStyle(
+                        color: context.foregroundColor(Colors.white),
+                        fontSize: 8 * s,
+                      ),
                       icon: Icon(
                         Icons.keyboard_arrow_down,
                         color: context.mutedColor(_muted),

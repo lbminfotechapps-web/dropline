@@ -26,4 +26,9 @@ class CompanyAdminRepoImpl implements CompanyAdminRepo {
   @override
   Future<CompanyAdminEntity> submit(CompanyAdminRequest request) =>
       datasource.submit(request);
+
+  @override
+  Future<void> invitePerson(Map<String, dynamic> jsonData) {
+    return datasource.invitePerson(jsonData);
+  }
 }

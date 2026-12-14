@@ -5,6 +5,7 @@ import '../../domain/entities/user_profile.dart';
 class UserProfileModel {
   static UserProfile fromJson(Map<String, dynamic> json) {
     String field(String key) => json[key]?.toString().trim() ?? '';
+    String? optionalField(String key) => json[key]?.toString().trim();
 
     final certificates = json['certificate'];
     if (certificates != null && certificates is! List) {
@@ -31,6 +32,16 @@ class UserProfileModel {
       kinPhone: field('fld_kin_phone_number'),
       jobTrade: field('fld_job_trade'),
       language: field('fld_language'),
+      countryId: optionalField('fld_country_id'),
+      jobTradeId: optionalField('fld_job_trade_id'),
+      languageId: optionalField('fld_language_id'),
+      addressLine1: optionalField('fld_address_line_1'),
+      addressLine2: optionalField('fld_address_line_2'),
+      townCity: optionalField('fld_town_city'),
+      region: optionalField('fld_state_country_region'),
+      postcode: optionalField('fld_postcode_zipcode'),
+      addressCountryId: optionalField('fld_address_country_id'),
+      addressCountryName: optionalField('fld_address_country_name'),
       healthSupport: (json['fld_health_support'] ?? json['health_support'])
           ?.toString()
           .trim(),

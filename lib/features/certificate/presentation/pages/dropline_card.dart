@@ -54,14 +54,11 @@ class DroplineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (receivedCards.isEmpty && sentCards.isEmpty) {
-      return const MyCardPage();
-    }
     return DefaultTabController(
       length: 3,
       child: Scaffold(
         backgroundColor: context.backgroundColor(AppColors.background),
-        appBar: const CustomAppBar(title: 'Dropline Cards'),
+        appBar: const CustomAppBar(title: 'Dropline Cardsfwefe'),
         body: SafeArea(
           top: false,
           child: Column(
@@ -83,7 +80,7 @@ class DroplineCard extends StatelessWidget {
               Expanded(
                 child: TabBarView(
                   children: [
-                    const MyCardPage(),
+                    const MyCardPage(embedded: true),
                     _CardList(
                       cards: receivedCards,
                       emptyMessage: 'No received cards yet',

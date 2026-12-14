@@ -6,4 +6,8 @@ class SubmitCompanyAdminUsecase {
   SubmitCompanyAdminUsecase(this.repository);
   Future<CompanyAdminEntity> call(CompanyAdminRequest request) =>
       repository.submit(request);
+
+  Future<void> invitePerson(Map<String, dynamic> jsonData) {
+    return repository.invitePerson(jsonData);
+  }
 }

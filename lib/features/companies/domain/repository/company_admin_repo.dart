@@ -10,4 +10,6 @@ abstract class CompanyAdminRepo {
     required String adminOwnerId,
   });
   Future<CompanyAdminEntity> submit(CompanyAdminRequest request);
+
+  Future<void> invitePerson(Map<String, dynamic> jsonData);
 }

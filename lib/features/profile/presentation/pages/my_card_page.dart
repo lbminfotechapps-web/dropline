@@ -18,7 +18,9 @@ const _muted = Color(0xFFAAC1D2);
 const _accent = Color(0xFFC7F47D);
 
 class MyCardPage extends StatefulWidget {
-  const MyCardPage({super.key});
+  const MyCardPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<MyCardPage> createState() => _MyCardPageState();
@@ -195,7 +197,7 @@ class _MyCardPageState extends State<MyCardPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
+                  if (!widget.embedded) Row(
                     children: [
                       IconButton(
                         tooltip: 'Back',
@@ -224,7 +226,7 @@ class _MyCardPageState extends State<MyCardPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  if (!widget.embedded) const SizedBox(height: 12),
                   Text(
                     'Tick what you want to share',
                     style: TextStyle(color: muted, fontSize: 15),
