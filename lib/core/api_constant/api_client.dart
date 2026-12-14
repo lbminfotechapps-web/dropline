@@ -22,6 +22,7 @@ class ApiClient {
   static const String getSubCompany = '/get_sub_company';
   //static const String baseUrl = "https://lbmsites.in/dropline/MobileApi/App";
 
+  static const String userLoginVerify = '/user_login_verify';
   static const String login = '/login';
   static const String getCountry = '/get_country';
   static const String getJobTrade = '/get_job_trade';
@@ -45,6 +46,7 @@ class ApiClient {
 
   static const String submitSubCompanies = '/submit_sub_company';
   static const String getCompanies = '/get_company';
+  static const String getContractorsType = '/get_contractors_type';
   static const String getContractors = '/get_contractors';
   static const String getProjectArea = '/get_project_area';
   static const String getProjectTimeSlotFiles = '/get_project_time_slot_files';

@@ -6,9 +6,11 @@ import 'dart:convert';
 
 import 'package:dropline/core/api_constant/api_client.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dropline/core/api_constant/dio_client.dart';
+import '../data/datasource/contractor_types.dart';
 import 'find_company.dart';
 import 'share_invitation.dart';
 import 'package:dropline/core/di/global_di.dart';
@@ -20,14 +22,16 @@ import 'bloc/sub_company_state.dart';
 class AddCompaniesPage extends StatefulWidget {
   const AddCompaniesPage({
     super.key,
-    this.projectId = '',
-    this.companyId = '',
+    required this.projectId,
+    required this.companyId,
+    this.projectMobile = '',
     this.projectName = '',
     this.companyName = '',
   });
 
   final String projectId;
   final String companyId;
+  final String projectMobile;
   final String projectName;
   final String companyName;
   @override
@@ -55,6 +59,9 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
   String? _companiesLoadError;
   StreamSubscription<SubCompanyState>? _submitSubscription;
   bool _saving = false;
+  List<String> _contractTypes = [];
+  bool _loadingTypes = true;
+  String? _typeError;
   String? _contractType;
   String? _worksUnderId;
   Map<String, String> _contractors = {};
@@ -62,6 +69,8 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
   bool _contractorsLoaded = false;
   bool _contractorsLoadFailed = false;
   bool get _otherTradeSelected => _selectedTradeIds.contains('0');
+  bool get _missingProjectDetails =>
+      widget.projectId.trim().isEmpty || widget.companyId.trim().isEmpty;
   bool get _usesContractors => _contractType == 'Sub Sub Contractor';
   bool get _needsWorksUnder =>
       _contractType == 'Sub Contractor' || _usesContractors;
@@ -144,6 +153,11 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
     _companiesBloc = sl<SubCompanyBloc>();
     _loadCompanies();
     _submitSubscription = _submitBloc.stream.listen(_onSubmitState);
+    if (_missingProjectDetails) {
+      _loadingTypes = false;
+    } else {
+      _loadContractTypes();
+    }
     _loadTrades();
   }
 
@@ -209,6 +223,51 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
       setState(() {
         _loadingTrades = false;
         _tradeError = 'Unable to load trades. Please retry.';
+      });
+    }
+  }
+
+  Future<void> _loadContractTypes() async {
+    setState(() {
+      _loadingTypes = true;
+      _typeError = null;
+    });
+    try {
+      final login = await sl<SecureStorage>().readLoginResponse();
+      if (!mounted) return;
+      final user = login?.result.firstOrNull;
+      if (user == null || user.userId.trim().isEmpty) {
+        throw StateError('Missing login details. Sign in again');
+      }
+      final types = await loadContractorTypes(
+        dio: DioClient().client,
+        userId: user.userId,
+        loginMobile: user.mobileNo,
+        projectMobile: widget.projectMobile,
+        projectId: widget.projectId,
+        companyId: widget.companyId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _contractTypes = types;
+        _loadingTypes = false;
+        if (types.isEmpty) _typeError = 'No contractor types available';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      if (kDebugMode) {
+        debugPrint('get_contractors_type failed: $error');
+      }
+      setState(() {
+        _loadingTypes = false;
+        _typeError = switch (error) {
+          StateError() => error.message,
+          FormatException() => 'Invalid contractor type response',
+          DioException() when error.response != null =>
+            'Contractor type request failed (HTTP ${error.response?.statusCode})',
+          DioException() => 'Could not reach the contractor type service',
+          _ => 'Could not load contractor types',
+        };
       });
     }
   }
@@ -529,30 +588,43 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
                             _fieldLabel('Contractor type'),
                             DropdownButtonFormField<String>(
                               initialValue: _contractType,
-                              decoration: _decoration(
-                                hint: 'Select contractor type',
+                              decoration: _decoration().copyWith(
+                                fillColor: AppColors.surface,
                               ),
-                              dropdownColor: _surface,
-                              style: inputStyle,
-                              items: const [
-                                DropdownMenuItem(
-                                  value: 'Main contractor',
-                                  child: Text('Main contractor'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'Sub contractor',
-                                  child: Text('Sub contractor'),
-                                ),
-                                DropdownMenuItem(
-                                  value: 'Sub Sub Contractor',
-                                  child: Text('Sub Sub Contractor'),
-                                ),
+                              hint: Text(
+                                _loadingTypes
+                                    ? 'Loading contractor types…'
+                                    : 'Select contractor type',
+                                style: inputStyle.copyWith(color: Colors.white),
+                              ),
+                              dropdownColor: AppColors.surface,
+                              iconEnabledColor: Colors.white,
+                              style: inputStyle.copyWith(color: Colors.white),
+                              items: [
+                                for (final type in _contractTypes)
+                                  DropdownMenuItem(
+                                    value: type,
+                                    child: Text(type),
+                                  ),
                               ],
-                              onChanged: _saving ? null : _selectContractType,
+                              onChanged: _saving || _contractTypes.isEmpty
+                                  ? null
+                                  : _selectContractType,
                               validator: (value) => value == null
                                   ? 'Select a contractor type'
                                   : null,
                             ),
+                            if (_missingProjectDetails)
+                              Text(
+                                widget.projectId.trim().isEmpty
+                                    ? 'Missing project ID. Reopen My workspace.'
+                                    : 'The selected project has no company ID.',
+                              )
+                            else if (_typeError != null)
+                              TextButton(
+                                onPressed: _loadContractTypes,
+                                child: Text('$_typeError. Retry'),
+                              ),
                             if (_needsWorksUnder) ...[
                               const SizedBox(height: 14),
                               _fieldLabel('Works under'),

@@ -1,3 +1,6 @@
+import 'core/session/session_monitor.dart';
+import 'package:dropline/core/session/session_verification_service.dart';
+import 'features/splash.dart' show showDeactivationMessage;
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/features/areas/presentation/bloc/areabloc.dart';
 import 'package:flutter/material.dart';
@@ -8,14 +11,6 @@ import 'core/theme/app_text_styles.dart';
 import 'core/theme/app_theme.dart';
 
 import 'features/dashboard/presentation/bloc/dashboard_bloc.dart';
-import 'features/dashboard/presentation/bloc/dashboard_event.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-
-// Keep your existing project imports.
-// Ensure DashboardBloc, Areabloc, GetProjectList, sl,
-// AppThemeController, AppTextStyles, WhiteAppTheme,
-// and AppRouter are imported.
 
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
@@ -27,8 +22,30 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   final _themeController = AppThemeController();
 
+  late final SessionMonitor _monitor;
+
+  @override
+  void initState() {
+    super.initState();
+    _monitor = SessionMonitor(_verifySession);
+  }
+
+  Future<void> _verifySession() async {
+    final router = AppRouter.router;
+    final path = router.routeInformationProvider.value.uri.path;
+    if (path == AppRouter.splash || path == AppRouter.login) return;
+    final deactivated = await sl<SessionVerificationService>().verify();
+    if (!mounted || !deactivated) return;
+    router.go(AppRouter.login);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = AppRouter.navigatorKey.currentContext;
+      if (context != null) showDeactivationMessage(context);
+    });
+  }
+
   @override
   void dispose() {
+    _monitor.dispose();
     _themeController.dispose();
     super.dispose();
   }

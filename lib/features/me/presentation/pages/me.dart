@@ -344,6 +344,7 @@ class _MePageState extends State<MePage> {
                   MaterialPageRoute<void>(
                     builder: (_) => ProjectSetupPage(
                       projectId: project.projectId,
+                      projectMobile: project.createdByMobNo,
                       companyId: project.companyId,
                       projectName: project.projectName,
                       companyName: project.companyName,

@@ -20,6 +20,7 @@ class CompaniesPeoplePage extends StatefulWidget {
     super.key,
     this.projectId = '',
     this.companyId = '',
+    this.projectMobile = '',
     this.projectName = 'Laxmi Gauri',
     this.companyName = 'Apex Build',
     this.onInvitePeople,
@@ -27,6 +28,7 @@ class CompaniesPeoplePage extends StatefulWidget {
 
   final String projectId;
   final String companyId;
+  final String projectMobile;
   final String projectName;
   final String companyName;
   final VoidCallback? onInvitePeople;
@@ -123,6 +125,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
       MaterialPageRoute<String>(
         builder: (_) => AddCompaniesPage(
           projectId: widget.projectId,
+          projectMobile: widget.projectMobile,
           companyId: widget.companyId,
           projectName: widget.projectName,
           companyName: widget.companyName,
