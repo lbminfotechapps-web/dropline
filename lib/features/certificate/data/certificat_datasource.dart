@@ -84,6 +84,10 @@ class Certificatedatasource {
         : response.data;
 
     if (data is Map && data['status'] == false) {
+      if (data['message']?.toString().trim().toLowerCase() ==
+          'records not found') {
+        return [];
+      }
       throw Exception(
         data['message']?.toString() ?? 'Failed to load certificates',
       );

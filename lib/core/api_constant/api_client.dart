@@ -29,7 +29,6 @@ class ApiClient {
   static const String updateUserProfile = '/update_user_profile';
 
   static const String getProject = "/get_project";
-  // static const String get_Project = "/get_project";
 
   static const String getTimeSlot = '/get_time_slot';
 
@@ -59,4 +58,5 @@ class ApiClient {
 
   static const String getProjectShift = '/get_project_shift_det';
   static const String verifyOtp = '/verify_otp';
+
 }
