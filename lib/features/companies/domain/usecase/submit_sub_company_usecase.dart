@@ -1,4 +1,5 @@
 import 'package:dropline/features/companies/data/models/company_model.dart';
+import 'package:dropline/features/companies/data/models/invite_people_model.dart';
 
 import '../entities/sub_company_entity.dart';
 import '../repository/sub_company_repo.dart';
@@ -28,13 +29,17 @@ class SubmitSubCompanyUsecase {
     );
   }
 
+  Future<List<CompanyModel>> getMainCompany({required String loginUserId}) {
+    return repository.getMainCompany(loginUserId: loginUserId);
+  }
 
-    Future<List<CompanyModel>> getMainCompany({
+  Future<InvitePeopleResponseModel> getInvitePeopleList({
     required String loginUserId,
-
+    required String projectId,
   }) {
-    return repository.getMainCompany(
+    return repository.getInvitePeopleList(
       loginUserId: loginUserId,
+      projectId: projectId
 
     );
   }

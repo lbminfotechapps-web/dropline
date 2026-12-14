@@ -1,4 +1,5 @@
 import 'package:dropline/features/companies/data/models/company_model.dart';
+import 'package:dropline/features/companies/data/models/invite_people_model.dart';
 
 import '../../domain/entities/sub_company_entity.dart';
 import '../../domain/repository/sub_company_repo.dart';
@@ -44,5 +45,18 @@ class SubCompanyRepoImp implements SubCompanyRepo {
   @override
   Future<List<CompanyModel>> getMainCompany({required String loginUserId}) {
     return datasource.getMainCompany(loginUserId: loginUserId);
+  }
+
+  @override
+  Future<InvitePeopleResponseModel> getInvitePeopleList({
+    required String loginUserId,
+    required String projectId,
+
+  }) {
+    return datasource.getInvitePeopleList(
+      loginUserId: loginUserId,
+      projectId: projectId
+   
+    );
   }
 }

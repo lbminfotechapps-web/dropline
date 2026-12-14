@@ -12,6 +12,7 @@ class SubCompanyBloc extends Bloc<SubCompanyEvent, SubCompanyState> {
   SubCompanyBloc(this.submitSubCompanyUsecase) : super(SubCompanyInitial()) {
     on<SubmitSubCompanyEvent>(_submitSubCompany);
     on<GetCompanyEvent>(_getCompany);
+    on<GetInvitePeopleEvent>(_onGetInvitedPeople);
   }
 
   Future<void> _submitSubCompany(
@@ -49,6 +50,24 @@ class SubCompanyBloc extends Bloc<SubCompanyEvent, SubCompanyState> {
       );
 
       emit(GetCompanySuccess(result));
+    } catch (e) {
+      emit(SubCompanyError(e.toString().replaceFirst('Exception: ', '')));
+    }
+  }
+
+  FutureOr<void> _onGetInvitedPeople(
+    GetInvitePeopleEvent event,
+    Emitter<SubCompanyState> emit,
+  ) async {
+    emit(SubCompanyLoading());
+
+    try {
+      final result = await submitSubCompanyUsecase.getInvitePeopleList(
+        loginUserId: event.loginUserId,
+        projectId: event.projectId
+      );
+
+      emit(GetInvitePeopleSuccess(result));
     } catch (e) {
       emit(SubCompanyError(e.toString().replaceFirst('Exception: ', '')));
     }

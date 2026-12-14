@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
 import 'package:dropline/features/companies/data/models/company_model.dart';
+import 'package:dropline/features/companies/data/models/invite_people_model.dart';
 import '../models/sub_company_model.dart';
 
 abstract class SubCompanyDatasource {
@@ -21,7 +22,12 @@ abstract class SubCompanyDatasource {
     String otherTradeName = '',
   });
 
-  Future<List<CompanyModel>> getMainCompany({required String loginUserId});
+  Future<List<CompanyModel>> getMainCompany({required String loginUserId,});
+
+  Future<InvitePeopleResponseModel> getInvitePeopleList({
+    required String loginUserId,
+    required String projectId,
+  });
 }
 
 class SubCompanyDatasourceImpl implements SubCompanyDatasource {
@@ -126,7 +132,9 @@ class SubCompanyDatasourceImpl implements SubCompanyDatasource {
   }
 
   @override
-  Future<List<CompanyModel>> getMainCompany({required String loginUserId}) async {
+  Future<List<CompanyModel>> getMainCompany({
+    required String loginUserId,
+  }) async {
     try {
       final params = <String, String>{'login_user_id': loginUserId};
 
@@ -149,9 +157,13 @@ class SubCompanyDatasourceImpl implements SubCompanyDatasource {
         final result = data['result'];
 
         if (result is List) {
-          return result.map((item) => CompanyModel.fromJson(
-            Map<String, dynamic>.from(item as Map),
-          )).toList();
+          return result
+              .map(
+                (item) => CompanyModel.fromJson(
+                  Map<String, dynamic>.from(item as Map),
+                ),
+              )
+              .toList();
         }
 
         throw Exception('Get companys not found');
@@ -166,6 +178,68 @@ class SubCompanyDatasourceImpl implements SubCompanyDatasource {
                   'Network error')
             : (e.message ?? 'Network error'),
       );
+    }
+  }
+
+  @override
+  Future<InvitePeopleResponseModel> getInvitePeopleList({
+    required String loginUserId,
+    required String projectId,
+  }) async {
+    try {
+      final params = <String, String>{
+        'login_user_id': loginUserId,
+        if (projectId.trim().isNotEmpty) 'project_id': projectId,
+      };
+
+      print('GET INVITE PEOPLE PARAMETERS: $params');
+
+      final response = await dio.post(
+        ApiClient.getAdminInvite,
+        data: FormData.fromMap(params),
+      );
+
+      final dynamic decoded = response.data is String
+          ? jsonDecode(response.data as String)
+          : response.data;
+
+      if (decoded is! Map) {
+        throw const FormatException('Invalid invite people response');
+      }
+
+      final data = Map<String, dynamic>.from(decoded);
+
+      if (data['status'] != true) {
+        throw Exception(
+          data['message']?.toString() ?? 'Failed to get invite people list',
+        );
+      }
+
+      if (data['result'] is! List) {
+        throw const FormatException('Invalid invite people list');
+      }
+
+      return InvitePeopleResponseModel.fromJson(data);
+    } on DioException catch (e) {
+      final responseData = e.response?.data;
+
+      String? serverMessage;
+
+      if (responseData is Map) {
+        serverMessage = responseData['message']?.toString();
+      } else if (responseData is String) {
+        try {
+          final decoded = jsonDecode(responseData);
+
+          if (decoded is Map) {
+            serverMessage = decoded['message']?.toString();
+          }
+        } on FormatException {
+          // The server response is not JSON.
+        }
+      }
+
+      throw Exception(serverMessage ?? e.message ?? 'Network error');
     }
   }
 }

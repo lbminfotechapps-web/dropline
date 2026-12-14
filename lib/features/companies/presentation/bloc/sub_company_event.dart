@@ -46,3 +46,16 @@ class GetCompanyEvent extends SubCompanyEvent {
   @override
   List<Object?> get props => [loginUserId];
 }
+
+class GetInvitePeopleEvent extends SubCompanyEvent {
+  final String loginUserId;
+  final String projectId;
+
+  const GetInvitePeopleEvent({
+    required this.loginUserId,
+    this.projectId = '',
+  });
+
+  @override
+  List<Object?> get props => [loginUserId,projectId];
+}
