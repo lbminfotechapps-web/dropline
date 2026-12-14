@@ -383,7 +383,10 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                       validator: (value) =>
                           value == null ? 'Select a role' : null,
                       dropdownColor: context.surfaceColor(_surface),
-                      style: TextStyle(color: context.foregroundColor(Colors.white), fontSize: 8 * s),
+                      style: TextStyle(
+                        color: context.foregroundColor(Colors.white),
+                        fontSize: 8 * s,
+                      ),
                       icon: Icon(
                         Icons.keyboard_arrow_down,
                         color: context.mutedColor(_muted),

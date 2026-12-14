@@ -1,3 +1,4 @@
+import 'package:dropline/core/session/session_verification_service.dart';
 import 'dart:async';
 
 import 'package:dropline/core/di/global_di.dart';
@@ -6,6 +7,12 @@ import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
+
+void showDeactivationMessage(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Your account has been deactivated.')),
+  );
+}
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -69,6 +76,12 @@ class _SplashScreenState extends State<SplashScreen>
       // ==========================================
 
       if (userId.isNotEmpty) {
+        if (await sl<SessionVerificationService>().verify()) {
+          if (!mounted) return;
+          context.go(AppRouter.login);
+          showDeactivationMessage(context);
+          return;
+        }
         // Default navigation for logged-in user
         destination = AppRouter.dashboard;
 

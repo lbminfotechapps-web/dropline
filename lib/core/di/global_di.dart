@@ -1,3 +1,4 @@
+import 'package:dropline/core/session/session_verification_service.dart';
 import 'package:dio/dio.dart';
 import 'package:dropline/features/event/data/repositories/remote_time_slot_records_repository.dart';
 import 'package:dropline/features/event/domain/repositories/time_slot_records_repository.dart';
@@ -34,6 +35,9 @@ import 'package:dropline/features/myMoney/presentation/bloc/myworkbloc.dart';
 final sl = GetIt.instance;
 
 Future<void> initGlobalDi() async {
+  sl.registerLazySingleton<SessionVerificationService>(
+    () => SessionVerificationService(sl<Dio>(), sl<SecureStorage>()),
+  );
   sl.registerLazySingleton<Dio>(() => DioClient().client);
   sl.registerLazySingleton<Mymoneydatasource>(() => Mymoneydatasource(DioClient()));
   sl.registerLazySingleton<Myworkmoneyrepo>(() => Myworkmoneyrepoimp(sl<Mymoneydatasource>()));

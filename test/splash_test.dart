@@ -1,4 +1,6 @@
+import 'package:dropline/core/session/session_verification_service.dart';
 import 'dart:convert';
+import 'package:dio/dio.dart';
 
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/router/app_router.dart';
@@ -13,6 +15,11 @@ void main() {
   final cases = <String, String?>{
     'saved user': jsonEncode({
       'status': true,
+      'result': [
+        {'fld_user_id': '123'},
+      ],
+    }),
+    'deactivated user': jsonEncode({
       'result': [
         {'fld_user_id': '123'},
       ],
@@ -34,6 +41,20 @@ void main() {
       });
       sl.registerSingleton<SecureStorage>(
         SecureStorage(const FlutterSecureStorage()),
+      );
+      final dio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (request, handler) => handler.resolve(
+              Response(
+                requestOptions: request,
+                data: {'flag': entry.key == 'deactivated user' ? 1 : 0},
+              ),
+            ),
+          ),
+        );
+      sl.registerSingleton<SessionVerificationService>(
+        SessionVerificationService(dio, sl<SecureStorage>()),
       );
       addTearDown(() => sl.reset());
       final router = GoRouter(
@@ -60,6 +81,10 @@ void main() {
         ),
         findsOneWidget,
       );
+      if (entry.key == 'deactivated user') {
+        expect(find.text('Your account has been deactivated.'), findsOneWidget);
+        expect(await sl<SecureStorage>().getUserId(), isEmpty);
+      }
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }

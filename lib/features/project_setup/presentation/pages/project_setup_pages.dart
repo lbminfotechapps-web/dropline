@@ -21,6 +21,7 @@ class ProjectSetupPage extends StatelessWidget {
     super.key,
     this.projectId = '',
     this.companyId = '',
+    this.projectMobile = '',
     this.projectName = 'Laxmi Gauri',
     this.companyName = 'Apex Build',
     this.showCompanyInSubtitle = true,
@@ -33,6 +34,7 @@ class ProjectSetupPage extends StatelessWidget {
 
   final String projectId;
   final String companyId;
+  final String projectMobile;
   final String projectName;
   final String companyName;
   final bool showCompanyInSubtitle;
@@ -168,6 +170,7 @@ class ProjectSetupPage extends StatelessWidget {
                                   MaterialPageRoute<void>(
                                     builder: (_) => CompaniesPeoplePage(
                                       projectId: projectId,
+                                      projectMobile: projectMobile,
                                       companyId: companyId,
                                       projectName: projectName,
                                       companyName: companyName,
