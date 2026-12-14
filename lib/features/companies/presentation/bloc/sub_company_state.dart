@@ -1,4 +1,6 @@
 import 'package:dropline/features/companies/domain/entities/company_entity.dart';
+import 'package:dropline/features/companies/domain/entities/invite_people_entity.dart';
+
 import 'package:equatable/equatable.dart';
 import '../../domain/entities/sub_company_entity.dart';
 
@@ -21,6 +23,7 @@ class SubCompanySuccess extends SubCompanyState {
   List<Object?> get props => [subCompany];
 }
 
+
 class GetCompanySuccess extends SubCompanyState {
   const GetCompanySuccess(this.companies);
   final List<CompanyEntity> companies;
@@ -36,4 +39,14 @@ class SubCompanyError extends SubCompanyState {
 
   @override
   List<Object?> get props => [message];
+}
+
+
+class GetInvitePeopleSuccess extends SubCompanyState {
+  final InvitePeopleResponseEntity response;
+
+  const GetInvitePeopleSuccess(this.response);
+
+  @override
+  List<Object?> get props => [response];
 }

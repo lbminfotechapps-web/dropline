@@ -455,7 +455,7 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
     return Scaffold(
       backgroundColor: _background,
       appBar: CustomAppBar(
-        title: 'Add company 322',
+        title: 'Add company',
         subtitle: widget.projectName,
         backgroundColor: _background,
       ),

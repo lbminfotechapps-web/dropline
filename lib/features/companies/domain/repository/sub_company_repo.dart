@@ -1,4 +1,5 @@
 import 'package:dropline/features/companies/data/models/company_model.dart';
+import 'package:dropline/features/companies/data/models/invite_people_model.dart';
 
 import '../entities/sub_company_entity.dart';
 
@@ -19,4 +20,6 @@ abstract class SubCompanyRepo {
   });
 
   Future<List<CompanyModel>> getMainCompany({required String loginUserId});
+
+    Future<InvitePeopleResponseModel> getInvitePeopleList({required String loginUserId,required String projectId,});
 }
