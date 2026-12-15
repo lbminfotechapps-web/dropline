@@ -52,6 +52,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
       : AppColors.primaryText;
 
   bool _showCompanies = true;
+  bool _searchOpen = false;
   String _query = '';
   String _peopleCompanyId = '';
   String? _peopleLoadError;
@@ -181,9 +182,16 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     }
   }
 
+  void _closeSearch() {
+    _searchOpen = false;
+    _searchController.clear();
+    _query = '';
+  }
+
   void _showPeople([SubCompanyEntity? company]) {
     setState(() {
       _peopleCompanyId = company?.companyId ?? '';
+      _closeSearch();
       _showCompanies = false;
     });
     if (!_peopleRequested) {
@@ -351,6 +359,11 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     child: _label(label, size: 10, color: _accent),
   );
 
+  static final _missingRecords = RegExp(
+    r'\brecords?\s+not\s+found\b',
+    caseSensitive: false,
+  );
+
   Widget _companyList(FindCompanyState state) {
     bool matches(String value) => value.toLowerCase().contains(_query);
     final error = state.error;
@@ -403,6 +416,11 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
               ),
             ),
           )
+        else if (error != null) ...[
+          if (!_missingRecords.hasMatch(error))
+            Center(child: _label(error, color: _muted)),
+        ] else if (companies.isEmpty && _query.isNotEmpty)
+          Center(child: _label('No matching companies', color: _muted))
         else
           for (final company in companies)
             _companyCard(
@@ -486,6 +504,8 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
           ),
         ),
         if (error != null || (state is GetCompanySuccess && companies.isEmpty))
+        if ((error != null && !_missingRecords.hasMatch(error)) ||
+            (state is GetCompanySuccess && companies.isEmpty))
           SizedBox(
             height: 220,
             child: Center(
@@ -534,6 +554,18 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
             if (inviteState is SubCompanyError) {
               return Column(
                 children: [
+        if (company != null)
+          BlocBuilder<SubCompanyBloc, SubCompanyState>(
+            bloc: _invitesBloc,
+            builder: (context, inviteState) {
+              if (inviteState is SubCompanyLoading || inviteState is SubCompanyInitial) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (inviteState is SubCompanyError) {
+                if (_missingRecords.hasMatch(inviteState.message)) {
+                  return const SizedBox.shrink();
+                }
+                return Column(children: [
                   Text(inviteState.message, style: TextStyle(color: _muted)),
                   TextButton(
                     onPressed: _loadInvitations,
@@ -662,6 +694,39 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
       appBar: CustomAppBar(
         title: _showCompanies ? 'Companies & people' : 'People',
         subtitle: widget.projectName,
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _showCompanies ? 'Companies' : 'People',
+              style: TextStyle(
+                fontSize: _showCompanies ? 16 : 21,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (widget.projectName.isNotEmpty)
+              _label(widget.projectName, size: 10, color: _muted),
+          ],
+        ),
+        actions: [
+          if (_showCompanies)
+            IconButton(
+              tooltip: _searchOpen ? 'Close search' : 'Search companies',
+              icon: Icon(_searchOpen ? Icons.close : Icons.search),
+              onPressed: () => setState(() {
+                if (_searchOpen) {
+                  _closeSearch();
+                } else {
+                  _searchOpen = true;
+                }
+              }),
+            ),
+        ],
+        toolbarHeight: 48,
+        foregroundColor: _text,
+        backgroundColor: _background,
+        surfaceTintColor: Colors.transparent,
       ),
       body: SafeArea(
         minimum: const EdgeInsets.fromLTRB(15, 0, 15, 10),
@@ -674,37 +739,40 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                 const SizedBox(height: 12),
                 _tabs(),
                 const SizedBox(height: 15),
+                if (_showCompanies && _searchOpen) ...[
+                  TextField(
+                    controller: _searchController,
+                    autofocus: true,
+                    cursorColor: _accent,
+                    onChanged: (value) => setState(
+                      () => _query = value.trim().toLowerCase(),
+                    ),
+                    style: TextStyle(fontSize: 13, color: _text),
+                    decoration: InputDecoration(
+                      hintText: 'Company name or Dropline ID',
+                      hintStyle: TextStyle(fontSize: 13, color: _muted),
+                      isDense: true,
+                      filled: true,
+                      fillColor: _field,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      border: searchBorder,
+                      enabledBorder: searchBorder,
+                      focusedBorder: searchBorder.copyWith(
+                        borderSide: BorderSide(color: _accent),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 13),
+                ],
                 Expanded(
                   child: ListView(
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     children: [
                       if (_showCompanies) ...[
-                        TextField(
-                          controller: _searchController,
-                          cursorColor: _accent,
-                          onChanged: (value) => setState(
-                            () => _query = value.trim().toLowerCase(),
-                          ),
-                          style: TextStyle(fontSize: 13, color: _text),
-                          decoration: InputDecoration(
-                            hintText: 'Company name or Dropline ID',
-                            hintStyle: TextStyle(fontSize: 13, color: _muted),
-                            isDense: true,
-                            filled: true,
-                            fillColor: _field,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            ),
-                            border: searchBorder,
-                            enabledBorder: searchBorder,
-                            focusedBorder: searchBorder.copyWith(
-                              borderSide: BorderSide(color: _accent),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 13),
                         BlocBuilder<FindCompanyBloc, FindCompanyState>(
                           bloc: _companiesBloc,
                           builder: (_, state) => _companyList(state),

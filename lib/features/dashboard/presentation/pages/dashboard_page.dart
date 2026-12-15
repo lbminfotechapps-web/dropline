@@ -508,12 +508,13 @@ class _DashboardPageState extends State<DashboardPage> {
               await context.push(
                 AppRouter.addEvent,
                 extra: {
+                  'isPersonal': _isPersonalProject,
                   'projectId': _selectedProject?.projectId,
                   'projectName': _selectedProject?.projectName,
                 },
               );
               if (!context.mounted) return;
-              context.push(AppRouter.punchOut);
+              context.push(AppRouter.punchOut, extra: _isPersonalProject);
             }
           },
           builder: (context, state) => _buildDashboard(context, state),

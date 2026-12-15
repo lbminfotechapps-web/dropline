@@ -59,6 +59,7 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
 
     try {
       final navigator = Navigator.of(context);
+      SubmittedProject? createdProject;
       final route = ModalBottomSheetRoute<ProjectEntity>(
         isScrollControlled: true,
         useSafeArea: true,
@@ -77,7 +78,10 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
         builder: (sheetContext) {
           return BlocProvider.value(
             value: _projectBloc,
-            child: _ProjectBottomSheet(addedProjects: _addedProjects),
+            child: _ProjectBottomSheet(
+              addedProjects: _addedProjects,
+              onCreated: (project) => createdProject = project,
+            ),
           );
         },
       );
@@ -88,6 +92,8 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
 
       if (selectedProject != null) {
         widget.onProjectSelected?.call(selectedProject);
+        final created = createdProject;
+        if (created != null) openCreatedProjectSetup(navigator, created);
       }
     } finally {
       if (mounted) {
@@ -200,7 +206,12 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
 class _ProjectBottomSheet extends StatefulWidget {
   final List<ProjectEntity> addedProjects;
 
-  const _ProjectBottomSheet({required this.addedProjects});
+  final ValueChanged<SubmittedProject> onCreated;
+
+  const _ProjectBottomSheet({
+    required this.addedProjects,
+    required this.onCreated,
+  });
 
   @override
   State<_ProjectBottomSheet> createState() => _ProjectBottomSheetState();
@@ -346,6 +357,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
       projectType: result.projectType,
     );
     widget.addedProjects.add(project);
+    widget.onCreated(result);
     _selectProject(project);
   }
 

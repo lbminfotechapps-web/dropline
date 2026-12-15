@@ -28,6 +28,26 @@ class _Drafts extends EventDraftStore {
 }
 
 void main() {
+  testWidgets('Add Event button only appears for business projects', (tester) async {
+    for (final personal in [false, true]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AddEventPage(
+            projectId: '1',
+            projectName: 'Project',
+            isPersonal: personal,
+            draftStore: _Drafts(),
+            timeSlotDataSource: _Slots(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Add Event'), personal ? findsNothing : findsOneWidget);
+      expect(find.byType(BackButton), findsWidgets);
+    }
+  });
+
+
   testWidgets('timeline and time slot menu stay in sync', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

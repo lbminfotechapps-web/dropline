@@ -169,6 +169,7 @@ class AppRouter {
           final extra = state.extra as Map<String, dynamic>? ?? {};
 
           return AddEventPage(
+            isPersonal: extra['isPersonal'] == true,
             projectId: extra['projectId']?.toString() ?? '',
             projectName: extra['projectName']?.toString() ?? '',
           );
@@ -191,7 +192,7 @@ class AppRouter {
       GoRoute(
         path: punchOut,
         name: 'punchOut',
-        builder: (context, state) => const PunchOutPage(),
+        builder: (context, state) => PunchOutPage(isPersonal: state.extra == true),
       ),
 
       GoRoute(

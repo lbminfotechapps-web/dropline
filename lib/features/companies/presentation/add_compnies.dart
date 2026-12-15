@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dropline/core/api_constant/dio_client.dart';
 import '../data/datasource/contractor_types.dart';
-import 'find_company.dart';
 import 'share_invitation.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
@@ -337,21 +336,8 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
     super.dispose();
   }
 
-  void _findCompany() {
-    final navigator = Navigator.of(context);
-    navigator.push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => FindCompanyScreen(
-          projectId: widget.projectId,
-          companyId: widget.companyId,
-          projectName: widget.projectName,
-          onCreateCompany: () => navigator.pop(),
-        ),
-      ),
-    );
-  }
-
   Future<void> _selectTrades() async {
+    FocusScope.of(context).unfocus();
     final selectedIds = {..._selectedTradeIds};
     final selected = await showDialog<Set<String>>(
       context: context,
@@ -448,6 +434,11 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
   @override
   Widget build(BuildContext context) {
     final inputStyle = TextStyle(fontSize: 13, color: _text);
+    final showTrades = _company.text.trim().isNotEmpty;
+    final showContract =
+        showTrades &&
+        _selectedTradeIds.isNotEmpty &&
+        (!_otherTradeSelected || _tradeName.text.trim().isNotEmpty);
     final busy = _loadingTrades || _saving;
     final canAddTrade = !busy && _tradeError == null;
     final canSelectTrade = canAddTrade && _trades.isNotEmpty;
@@ -478,24 +469,18 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton(
-                                style: TextButton.styleFrom(
-                                  foregroundColor: _accent,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                  ),
-                                  textStyle: const TextStyle(fontSize: 11),
-                                ),
-                                onPressed: _saving ? null : _findCompany,
-                                child: const Text('Find by company name or ID'),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 16),
                             _fieldLabel('Company name'),
                             TextFormField(
                               controller: _company,
+                              autofocus: true,
+                              onChanged: (_) => setState(() {}),
+                              onFieldSubmitted: (_) {
+                                if (_company.text.trim().isNotEmpty &&
+                                    canSelectTrade) {
+                                  _selectTrades();
+                                }
+                              },
                               readOnly: _saving,
                               textCapitalization: TextCapitalization.words,
                               textInputAction: TextInputAction.next,
@@ -509,220 +494,235 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
                                   ? 'Enter a company name'
                                   : null,
                             ),
-                            const SizedBox(height: 14),
-                            _fieldLabel('Trades'),
-                            FormField<Set<String>>(
-                              key: _tradeFieldKey,
-                              validator: (_) => _validateTrades(),
-                              builder: (field) => OutlinedButton(
-                                onPressed: canSelectTrade
-                                    ? _selectTrades
-                                    : null,
-                                style: OutlinedButton.styleFrom(
-                                  alignment: Alignment.centerLeft,
-                                  padding: EdgeInsets.zero,
-                                  side: BorderSide.none,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(9),
-                                  ),
-                                ),
-                                child: InputDecorator(
-                                  decoration: _decoration().copyWith(
-                                    fillColor: AppColors.surface,
-                                    errorText: field.errorText,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          _loadingTrades
-                                              ? 'Loading trades…'
-                                              : _selectedTradeIds.isEmpty
-                                              ? 'Select Trades'
-                                              : _selectedTradeIds
-                                                    .map((id) => _trades[id]!)
-                                                    .join(', '),
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                      const Icon(
-                                        Icons.arrow_drop_down,
-                                        color: Colors.white54,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            if (_tradeError != null)
-                              TextButton(
-                                onPressed: _loadTrades,
-                                child: Text(_tradeError!),
-                              )
-                            else if (!_loadingTrades && _trades.isEmpty)
-                              const Text(
-                                'No trades available',
-                                style: TextStyle(fontSize: 11),
-                              ),
-                            if (_otherTradeSelected) ...[
-                              const SizedBox(height: 12),
-                              _fieldLabel('Another trade'),
-                              TextFormField(
-                                controller: _tradeName,
-                                enabled: !_saving,
-                                style: inputStyle,
-                                textCapitalization: TextCapitalization.words,
-                                decoration: _decoration(
-                                  hint: 'Enter trade name',
-                                ),
-                                validator: (value) =>
-                                    value == null || value.trim().isEmpty
-                                    ? 'Enter a trade name'
-                                    : null,
-                              ),
-                            ],
-                            const SizedBox(height: 14),
-                            _fieldLabel('Contractor type'),
-                            DropdownButtonFormField<String>(
-                              initialValue: _contractType,
-                              decoration: _decoration().copyWith(
-                                fillColor: AppColors.surface,
-                              ),
-                              hint: Text(
-                                _loadingTypes
-                                    ? 'Loading contractor types…'
-                                    : 'Select contractor type',
-                                style: inputStyle.copyWith(color: Colors.white),
-                              ),
-                              dropdownColor: AppColors.surface,
-                              iconEnabledColor: Colors.white,
-                              style: inputStyle.copyWith(color: Colors.white),
-                              items: [
-                                for (final type in _contractTypes)
-                                  DropdownMenuItem(
-                                    value: type,
-                                    child: Text(type),
-                                  ),
-                              ],
-                              onChanged: _saving || _contractTypes.isEmpty
-                                  ? null
-                                  : _selectContractType,
-                              validator: (value) => value == null
-                                  ? 'Select a contractor type'
-                                  : null,
-                            ),
-                            if (_missingProjectDetails)
-                              Text(
-                                widget.projectId.trim().isEmpty
-                                    ? 'Missing project ID. Reopen My workspace.'
-                                    : 'The selected project has no company ID.',
-                              )
-                            else if (_typeError != null)
-                              TextButton(
-                                onPressed: _loadContractTypes,
-                                child: Text('$_typeError. Retry'),
-                              ),
-                            if (_needsWorksUnder) ...[
+                            if (showTrades) ...[
                               const SizedBox(height: 14),
-                              _fieldLabel('Works under'),
-                              BlocBuilder<SubCompanyBloc, SubCompanyState>(
-                                bloc: _companiesBloc,
-                                builder: (context, state) {
-                                  final companies = _usesContractors
-                                      ? _contractors
-                                      : <String, String>{
-                                          if (state is GetCompanySuccess)
-                                            for (final company
-                                                in state.companies)
-                                              if (company.companyId
-                                                      .trim()
-                                                      .isNotEmpty &&
-                                                  company.companyName
-                                                      .trim()
-                                                      .isNotEmpty)
-                                                company.companyId:
-                                                    company.companyName,
-                                        };
-                                  final loading = _usesContractors
-                                      ? _loadingContractors
-                                      : state is SubCompanyLoading ||
-                                            (state is SubCompanyInitial &&
-                                                _companiesLoadError == null);
-                                  final error = _usesContractors
-                                      ? _contractorsLoadFailed
-                                      : state is SubCompanyError ||
-                                            _companiesLoadError != null;
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      DropdownButtonFormField<String>(
-                                        key: ValueKey(_contractType),
-                                        initialValue:
-                                            companies.containsKey(_worksUnderId)
-                                            ? _worksUnderId
-                                            : null,
-                                        isExpanded: true,
-                                        decoration: _decoration(
-                                          hint: loading
-                                              ? 'Loading companies...'
-                                              : companies.isEmpty
-                                              ? 'No companies found'
-                                              : 'Select company',
-                                        ),
-                                        dropdownColor: _surface,
-                                        style: inputStyle,
-                                        items: [
-                                          for (final company
-                                              in companies.entries)
-                                            DropdownMenuItem(
-                                              value: company.key,
-                                              child: Text(
-                                                company.value,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
+                              _fieldLabel('Trades'),
+                              FormField<Set<String>>(
+                                key: _tradeFieldKey,
+                                validator: (_) => _validateTrades(),
+                                builder: (field) => OutlinedButton(
+                                  onPressed: canSelectTrade
+                                      ? _selectTrades
+                                      : null,
+                                  style: OutlinedButton.styleFrom(
+                                    alignment: Alignment.centerLeft,
+                                    padding: EdgeInsets.zero,
+                                    side: BorderSide.none,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                  ),
+                                  child: InputDecorator(
+                                    decoration: _decoration().copyWith(
+                                      fillColor: AppColors.surface,
+                                      errorText: field.errorText,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            _loadingTrades
+                                                ? 'Loading trades…'
+                                                : _selectedTradeIds.isEmpty
+                                                ? 'Select Trades'
+                                                : _selectedTradeIds
+                                                      .map((id) => _trades[id]!)
+                                                      .join(', '),
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              color: Colors.white,
                                             ),
-                                        ],
-                                        onChanged:
-                                            _saving ||
-                                                loading ||
-                                                error ||
-                                                companies.isEmpty
-                                            ? null
-                                            : (value) => setState(
-                                                () => _worksUnderId = value,
-                                              ),
-                                        validator: (value) =>
-                                            value == null || value.isEmpty
-                                            ? 'Select a company'
-                                            : null,
-                                      ),
-                                      if (error)
-                                        TextButton(
-                                          onPressed: _loadingTrades || _saving
-                                              ? null
-                                              : _usesContractors
-                                              ? _loadContractors
-                                              : _loadCompanies,
-                                          child: const Text(
-                                            'Could not load companies. Retry',
                                           ),
                                         ),
-                                    ],
-                                  );
-                                },
+                                        const Icon(
+                                          Icons.arrow_drop_down,
+                                          color: Colors.white54,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (_tradeError != null)
+                                TextButton(
+                                  onPressed: _loadTrades,
+                                  child: Text(_tradeError!),
+                                )
+                              else if (!_loadingTrades && _trades.isEmpty)
+                                const Text(
+                                  'No trades available',
+                                  style: TextStyle(fontSize: 11),
+                                ),
+                              if (_otherTradeSelected) ...[
+                                const SizedBox(height: 12),
+                                _fieldLabel('Another trade'),
+                                TextFormField(
+                                  controller: _tradeName,
+                                  onChanged: (_) => setState(() {}),
+                                  enabled: !_saving,
+                                  style: inputStyle,
+                                  textCapitalization: TextCapitalization.words,
+                                  decoration: _decoration(
+                                    hint: 'Enter trade name',
+                                  ),
+                                  validator: (value) =>
+                                      value == null || value.trim().isEmpty
+                                      ? 'Enter a trade name'
+                                      : null,
+                                ),
+                              ],
+                            ],
+                            if (showContract) ...[
+                              const SizedBox(height: 14),
+                              _fieldLabel('Contractor type'),
+                              DropdownButtonFormField<String>(
+                                initialValue: _contractType,
+                                decoration: _decoration().copyWith(
+                                  fillColor: AppColors.surface,
+                                ),
+                                hint: Text(
+                                  _loadingTypes
+                                      ? 'Loading contractor types…'
+                                      : 'Select contractor type',
+                                  style: inputStyle.copyWith(
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                dropdownColor: AppColors.surface,
+                                iconEnabledColor: Colors.white,
+                                style: inputStyle.copyWith(color: Colors.white),
+                                items: [
+                                  for (final type in _contractTypes)
+                                    DropdownMenuItem(
+                                      value: type,
+                                      child: Text(type),
+                                    ),
+                                ],
+                                onChanged: _saving || _contractTypes.isEmpty
+                                    ? null
+                                    : _selectContractType,
+                                validator: (value) => value == null
+                                    ? 'Select a contractor type'
+                                    : null,
+                              ),
+                              if (_missingProjectDetails)
+                                Text(
+                                  widget.projectId.trim().isEmpty
+                                      ? 'Missing project ID. Reopen My workspace.'
+                                      : 'The selected project has no company ID.',
+                                )
+                              else if (_typeError != null)
+                                TextButton(
+                                  onPressed: _loadContractTypes,
+                                  child: Text('$_typeError. Retry'),
+                                ),
+                              if (_needsWorksUnder) ...[
+                                const SizedBox(height: 14),
+                                _fieldLabel('Works under'),
+                                BlocBuilder<SubCompanyBloc, SubCompanyState>(
+                                  bloc: _companiesBloc,
+                                  builder: (context, state) {
+                                    final companies = _usesContractors
+                                        ? _contractors
+                                        : <String, String>{
+                                            if (state is GetCompanySuccess)
+                                              for (final company
+                                                  in state.companies)
+                                                if (company.companyId
+                                                        .trim()
+                                                        .isNotEmpty &&
+                                                    company.companyName
+                                                        .trim()
+                                                        .isNotEmpty)
+                                                  company.companyId:
+                                                      company.companyName,
+                                          };
+                                    final loading = _usesContractors
+                                        ? _loadingContractors
+                                        : state is SubCompanyLoading ||
+                                              (state is SubCompanyInitial &&
+                                                  _companiesLoadError == null);
+                                    final error = _usesContractors
+                                        ? _contractorsLoadFailed
+                                        : state is SubCompanyError ||
+                                              _companiesLoadError != null;
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        DropdownButtonFormField<String>(
+                                          key: ValueKey(_contractType),
+                                          initialValue:
+                                              companies.containsKey(
+                                                _worksUnderId,
+                                              )
+                                              ? _worksUnderId
+                                              : null,
+                                          isExpanded: true,
+                                          decoration: _decoration(
+                                            hint: loading
+                                                ? 'Loading companies...'
+                                                : companies.isEmpty
+                                                ? 'No companies found'
+                                                : 'Select company',
+                                          ),
+                                          dropdownColor: _surface,
+                                          style: inputStyle,
+                                          items: [
+                                            for (final company
+                                                in companies.entries)
+                                              DropdownMenuItem(
+                                                value: company.key,
+                                                child: Text(
+                                                  company.value,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                          ],
+                                          onChanged:
+                                              _saving ||
+                                                  loading ||
+                                                  error ||
+                                                  companies.isEmpty
+                                              ? null
+                                              : (value) => setState(
+                                                  () => _worksUnderId = value,
+                                                ),
+                                          validator: (value) =>
+                                              value == null || value.isEmpty
+                                              ? 'Select a company'
+                                              : null,
+                                        ),
+                                        if (error)
+                                          TextButton(
+                                            onPressed: _loadingTrades || _saving
+                                                ? null
+                                                : _usesContractors
+                                                ? _loadContractors
+                                                : _loadCompanies,
+                                            child: const Text(
+                                              'Could not load companies. Retry',
+                                            ),
+                                          ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ],
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  5,
+                                  14,
+                                  5,
+                                  12,
+                                ),
+                                child: Text(
+                                  'Invite the company admin next.',
+                                  style: TextStyle(fontSize: 10, color: _muted),
+                                ),
                               ),
                             ],
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(5, 14, 5, 12),
-                              child: Text(
-                                'Invite the company admin next.',
-                                style: TextStyle(fontSize: 10, color: _muted),
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -743,7 +743,10 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  onPressed: canSelectTrade ? _saveCompany : null,
+                  onPressed:
+                      canSelectTrade && showContract && _contractType != null
+                      ? _saveCompany
+                      : null,
                   child: Text(_saving ? 'Saving…' : 'Add company'),
                 ),
               ],

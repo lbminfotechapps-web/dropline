@@ -20,7 +20,9 @@ import '../widgets/punch_event_records.dart';
 import '../widgets/punch_out_slide_bar.dart';
 
 class PunchOutPage extends StatefulWidget {
-  const PunchOutPage({super.key});
+  const PunchOutPage({super.key, this.isPersonal = false});
+
+  final bool isPersonal;
 
   @override
   State<PunchOutPage> createState() => _PunchOutPageState();
@@ -216,6 +218,7 @@ class _PunchOutPageState extends State<PunchOutPage>
       await context.push(
         AppRouter.addEvent,
         extra: {
+          'isPersonal': widget.isPersonal,
           'projectId': selectedProjectId,
           'projectName': selectedProjectName,
         },

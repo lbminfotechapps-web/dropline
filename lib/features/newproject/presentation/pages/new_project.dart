@@ -2,12 +2,31 @@ import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/features/project_setup/presentation/pages/project_setup_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:dropline/features/companies/domain/usecase/submit_sub_company_usecase.dart';
 
 import '../../domain/entity/project_submission.dart';
 import '../../domain/usecase/submit_project_usecase.dart';
+
+void openCreatedProjectSetup(
+  NavigatorState navigator,
+  SubmittedProject project,
+) {
+  navigator.push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => ProjectSetupPage(
+        projectId: project.projectId,
+        projectName: project.projectName,
+        companyId: project.companyId,
+        companyName: project.companyName,
+        showCompanyInSubtitle: false,
+        onBackToProject: () => navigator.pop(),
+      ),
+    ),
+  );
+}
 
 class NewProjectPage extends StatefulWidget {
   const NewProjectPage({super.key, this.showProjectTypeSelector = true});

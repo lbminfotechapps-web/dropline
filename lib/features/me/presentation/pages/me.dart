@@ -287,6 +287,7 @@ class _MePageState extends State<MePage> {
         );
     if (mounted && project != null) {
       _projectBloc.add(FetchProjectsEvent(userId));
+      openCreatedProjectSetup(Navigator.of(context, rootNavigator: true), project);
     }
   }
 

@@ -40,8 +40,15 @@ void main() {
       'company_id': '15',
     });
   });
+  test('different mobiles exclude Main Contractor from API types', () async {
+    response = {
+      'status': true,
+      'result': ['Main Contractor', ' MAIN CONTRACTOR ', ...types],
+    };
+    expect(await load('123', '456'), types);
+  });
   test('matching mobiles skip the API', () async {
-    expect(await load('123', '123'), ['Main Contractor', ...types]);
+    expect(await load('123', '123'), types);
     expect(requests, isEmpty);
   });
   test('blank mobiles use the API and accept string status', () async {
