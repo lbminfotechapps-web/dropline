@@ -55,6 +55,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
   bool _loadingOptions = false;
   bool _optionsFailed = false;
   bool _saving = false;
+  bool _isLoggingOut = false;
   ProfileDetails? _details;
   bool _restoring = true;
   String _profileUserId = '';
@@ -728,6 +729,63 @@ class _MyProfilePageState extends State<MyProfilePage> {
     });
   }
 
+  Future<void> _logout() async {
+    if (_isLoggingOut) {
+      return;
+    }
+    setState(() => _isLoggingOut = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: context.surfaceColor(AppColors.cardBackground),
+          surfaceTintColor: AppColors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: context.borderColor(AppColors.cardBorder)),
+          ),
+          titleTextStyle: Theme.of(dialogContext).textTheme.titleLarge
+              ?.copyWith(
+                color: context.foregroundColor(AppColors.textPrimary),
+                fontWeight: FontWeight.w500,
+              ),
+          contentTextStyle: Theme.of(dialogContext).textTheme.bodyMedium
+              ?.copyWith(color: context.mutedColor(AppColors.textSecondary)),
+          title: const Text('Log out?'),
+          content: const Text('Are you sure you want to log out?'),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: context.mutedColor(AppColors.textSecondary),
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.buttonPrimary,
+                foregroundColor: AppColors.buttonText,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Log out'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+
+      final storage = sl<SecureStorage>();
+      await storage.clearPunchInResult();
+      await storage.clearLoginResponse();
+      if (!mounted) return;
+      context.go(AppRouter.login);
+    } catch (_) {
+      if (mounted) _showMessage('Unable to log out. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isLoggingOut = false);
+    }
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(
       context,
@@ -793,7 +851,20 @@ class _MyProfilePageState extends State<MyProfilePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.backgroundColor(AppColors.background),
-      appBar: const CustomAppBar(title: 'Profile', showBackButton: true),
+      appBar: CustomAppBar(
+        title: 'Profile',
+        showBackButton: true,
+        actions: [
+          IconButton(
+            tooltip: 'Log out',
+            onPressed: _isLoggingOut ? null : _logout,
+            icon: Icon(
+              Icons.logout_outlined,
+              color: context.mutedColor(const Color(0xFFADC6D9)),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {

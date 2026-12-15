@@ -26,7 +26,7 @@ abstract class SubCompanyDatasource {
 
   Future<InvitePeopleResponseModel> getInvitePeopleList({
     required String loginUserId,
-    required String projectId,
+    required String companyId,
   });
 }
 
@@ -184,12 +184,12 @@ class SubCompanyDatasourceImpl implements SubCompanyDatasource {
   @override
   Future<InvitePeopleResponseModel> getInvitePeopleList({
     required String loginUserId,
-    required String projectId,
+    required String companyId,
   }) async {
     try {
       final params = <String, String>{
         'login_user_id': loginUserId,
-        if (projectId.trim().isNotEmpty) 'project_id': projectId,
+        if (companyId.trim().isNotEmpty) 'company_id': companyId.trim(),
       };
 
       print('GET INVITE PEOPLE PARAMETERS: $params');

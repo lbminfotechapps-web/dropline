@@ -8,6 +8,7 @@ import 'sub_company_state.dart';
 
 class SubCompanyBloc extends Bloc<SubCompanyEvent, SubCompanyState> {
   final SubmitSubCompanyUsecase submitSubCompanyUsecase;
+  int _invitationRequest = 0;
 
   SubCompanyBloc(this.submitSubCompanyUsecase) : super(SubCompanyInitial()) {
     on<SubmitSubCompanyEvent>(_submitSubCompany);
@@ -59,17 +60,20 @@ class SubCompanyBloc extends Bloc<SubCompanyEvent, SubCompanyState> {
     GetInvitePeopleEvent event,
     Emitter<SubCompanyState> emit,
   ) async {
+    final request = ++_invitationRequest;
     emit(SubCompanyLoading());
 
     try {
       final result = await submitSubCompanyUsecase.getInvitePeopleList(
         loginUserId: event.loginUserId,
-        projectId: event.projectId
+        companyId: event.companyId
       );
 
-      emit(GetInvitePeopleSuccess(result));
+      if (request == _invitationRequest) emit(GetInvitePeopleSuccess(result));
     } catch (e) {
-      emit(SubCompanyError(e.toString().replaceFirst('Exception: ', '')));
+      if (request == _invitationRequest) {
+        emit(SubCompanyError(e.toString().replaceFirst('Exception: ', '')));
+      }
     }
   }
 }

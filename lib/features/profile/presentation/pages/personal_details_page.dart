@@ -40,12 +40,10 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
   late final TextEditingController _cityController = TextEditingController();
   late final TextEditingController _regionController = TextEditingController();
   late final TextEditingController _postalController = TextEditingController();
-
   String _phoneCountryCode = 'GB';
   String _addressCountry = '';
   String _photoPath = '';
   String? _dialCode;
-
   bool _addressExpanded = false;
   bool _hasChanges = false;
 
@@ -117,10 +115,6 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
     }
   }
 
-  // ===========================================
-  // SAVE DETAILS
-  // ===========================================
-
   void _saveDetails() {
     final valid = _formKey.currentState?.validate() ?? false;
 
@@ -149,7 +143,6 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
       ),
     );
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -258,15 +251,15 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                         requiredField: true,
                       ),
 
-                      _buildInput(
-                        label: 'Preferred language ID',
-                        hint: 'Enter your language ID',
-                        controller: _languageIdController,
-                        keyboardType: TextInputType.number,
-                        requiredField: true,
-                      ),
+                      // _buildInput(
+                      //   label: 'Preferred language ID',
+                      //   hint: 'Enter your language ID',
+                      //   controller: _languageIdController,
+                      //   keyboardType: TextInputType.number,
+                      //   requiredField: true,
+                      // ),
 
-                      const SizedBox(height: 18),
+                      // const SizedBox(height: 18),
 
                       _buildAddressSection(),
                     ],

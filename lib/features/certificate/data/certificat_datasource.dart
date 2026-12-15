@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
 import 'package:dropline/core/api_constant/dio_client.dart';
 import 'package:dropline/features/certificate/data/certificate_model.dart';
+import 'package:dropline/features/certificate/data/shared_profile_model.dart';
 import 'package:flutter/widgets.dart';
 
 class Certificatedatasource {
@@ -103,4 +104,57 @@ class Certificatedatasource {
         )
         .toList();
   }
+
+
+Future<SharedProfileResponseModel> getSentReceivedCardList(
+  String userId,
+  String type,
+) async {
+  final response = await dioClient.client.post(
+    ApiClient.getCertificate,
+    data: FormData.fromMap({
+      'login_user_id': userId,
+      'type': type,
+    }),
+  );
+
+  debugPrint('Shared Profile STATUS CODE: ${response.statusCode}');
+  debugPrint('Shared Profile API URL: ${response.requestOptions.uri}');
+
+  final dynamic data = response.data is String
+      ? jsonDecode(response.data as String)
+      : response.data;
+
+  if (data is! Map) {
+    throw const FormatException('Invalid shared profile response');
+  }
+
+  final responseJson = Map<String, dynamic>.from(data);
+  final message = responseJson['message']?.toString() ?? '';
+
+  if (responseJson['status'] == false) {
+    if (message.trim().toLowerCase() == 'records not found') {
+      // Preserve the API's status and message, with an empty result.
+      return SharedProfileResponseModel(
+        status: false,
+        message: message,
+        result: const [],
+      );
+    }
+
+    throw Exception(
+      message.isNotEmpty ? message : 'Failed to load shared profiles',
+    );
+  }
+
+  if (responseJson['status'] != true) {
+    throw const FormatException('Invalid shared profile status');
+  }
+
+  if (responseJson['result'] is! List) {
+    throw const FormatException('Invalid shared profile list');
+  }
+
+  return SharedProfileResponseModel.fromJson(responseJson);
+}
 }
