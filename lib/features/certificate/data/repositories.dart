@@ -1,5 +1,6 @@
 import 'package:dropline/features/certificate/data/certificat_datasource.dart';
 import 'package:dropline/features/certificate/data/certificate_model.dart';
+import 'package:dropline/features/certificate/data/shared_profile_model.dart';
 import 'package:dropline/features/certificate/domain/repository/repository.dart';
 
 class CertificateRepositoryImp implements CertificateRepository {
@@ -13,7 +14,18 @@ class CertificateRepositoryImp implements CertificateRepository {
   }
 
   @override
-  Future<List<CertificateModel>> getCertificateList(String userId,String type) {
-    return certificatedatasource.getCertificateList(userId,type);
+  Future<List<CertificateModel>> getCertificateList(
+    String userId,
+    String type,
+  ) {
+    return certificatedatasource.getCertificateList(userId, type);
+  }
+
+  @override
+  Future<SharedProfileResponseModel> getSentReceivedCardList(
+    String userId,
+    String type,
+  ) {
+    return certificatedatasource.getSentReceivedCardList(userId, type);
   }
 }

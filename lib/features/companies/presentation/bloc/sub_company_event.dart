@@ -49,13 +49,13 @@ class GetCompanyEvent extends SubCompanyEvent {
 
 class GetInvitePeopleEvent extends SubCompanyEvent {
   final String loginUserId;
-  final String projectId;
+  final String companyId;
 
   const GetInvitePeopleEvent({
     required this.loginUserId,
-    this.projectId = '',
+    this.companyId = '',
   });
 
   @override
-  List<Object?> get props => [loginUserId,projectId];
+  List<Object?> get props => [loginUserId,companyId];
 }

@@ -467,35 +467,35 @@ class _DashboardPageState extends State<DashboardPage> {
                   onChanged: themeController.setWhiteTheme,
                 ),
               ),
-            IconButton(
-              tooltip: 'Log out',
-              onPressed: _isLoggingOut ? null : _logout,
-              icon: Icon(
-                Icons.logout_outlined,
-                color: context.mutedColor(const Color(0xFFADC6D9)),
-              ),
-            ),
-            BlocBuilder<DashboardBloc, DashboardState>(
-              builder: (context, state) {
-                final isLoading =
-                    _isPreparingPunchIn ||
-                    state.punchInStatus == DashboardStatus.loading;
-                return IconButton(
-                  tooltip: 'Scan QR code',
-                  onPressed: isLoading || _isLoggingOut || _isApprovingQrLogin
-                      ? null
-                      : _openQrScanner,
-                  icon: _isApprovingQrLogin
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.qr_code_scanner),
-                  color: context.mutedColor(const Color(0xFFADC6D9)),
-                );
-              },
-            ),
+            // IconButton(
+            //   tooltip: 'Log out',
+            //   onPressed: _isLoggingOut ? null : _logout,
+            //   icon: Icon(
+            //     Icons.logout_outlined,
+            //     color: context.mutedColor(const Color(0xFFADC6D9)),
+            //   ),
+            // ),
+            // BlocBuilder<DashboardBloc, DashboardState>(
+            //   builder: (context, state) {
+            //     final isLoading =
+            //         _isPreparingPunchIn ||
+            //         state.punchInStatus == DashboardStatus.loading;
+            //     return IconButton(
+            //       tooltip: 'Scan QR code',
+            //       onPressed: isLoading || _isLoggingOut || _isApprovingQrLogin
+            //           ? null
+            //           : _openQrScanner,
+            //       icon: _isApprovingQrLogin
+            //           ? const SizedBox(
+            //               width: 24,
+            //               height: 24,
+            //               child: CircularProgressIndicator(strokeWidth: 2),
+            //             )
+            //           : const Icon(Icons.qr_code_scanner),
+            //       color: context.mutedColor(const Color(0xFFADC6D9)),
+            //     );
+            //   },
+            // ),
           ],
         ),
         body: BlocConsumer<DashboardBloc, DashboardState>(

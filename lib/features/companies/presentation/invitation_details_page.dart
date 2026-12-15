@@ -183,16 +183,7 @@ class InvitationDetailsPage extends StatelessWidget {
                     onPressed: () => Navigator.of(context).pop(),
                     child: const Text('Back to people'),
                   ),
-                  TextButton(
-                    onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Editing invitations is not available yet.',
-                        ),
-                      ),
-                    ),
-                    child: const Text('Edit invitation'),
-                  ),
+
                 ],
               ),
             ),

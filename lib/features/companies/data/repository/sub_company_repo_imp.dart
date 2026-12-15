@@ -50,12 +50,12 @@ class SubCompanyRepoImp implements SubCompanyRepo {
   @override
   Future<InvitePeopleResponseModel> getInvitePeopleList({
     required String loginUserId,
-    required String projectId,
+    required String companyId,
 
   }) {
     return datasource.getInvitePeopleList(
       loginUserId: loginUserId,
-      projectId: projectId
+      companyId: companyId
    
     );
   }

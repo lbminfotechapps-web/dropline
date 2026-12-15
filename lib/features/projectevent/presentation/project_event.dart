@@ -693,9 +693,20 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                                     TextButton(
                                       onPressed: closing || isCategorySubmitting
                                           ? null
-                                          : () => setState(
-                                              () => newCategory = true,
-                                            ),
+                                          : () {
+                                              setState(
+                                                () => newCategory = true,
+                                              );
+                                              WidgetsBinding.instance
+                                                  .addPostFrameCallback((_) {
+                                                    if (mounted &&
+                                                        newCategory &&
+                                                        !closing) {
+                                                      _categoryFocus
+                                                          .requestFocus();
+                                                    }
+                                                  });
+                                            },
                                       child: Text(
                                         '+ New',
                                         style: TextStyle(color: accent),

@@ -286,9 +286,11 @@ class _PunchOutPageState extends State<PunchOutPage>
           size: 22,
         ),
       ),
-      body: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Column(
+      body: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
           children: [
             Expanded(
               child: SingleChildScrollView(
@@ -464,6 +466,7 @@ class _PunchOutPageState extends State<PunchOutPage>
               ),
             ),
           ],
+          ),
         ),
       ),
     );

@@ -35,11 +35,11 @@ class SubmitSubCompanyUsecase {
 
   Future<InvitePeopleResponseModel> getInvitePeopleList({
     required String loginUserId,
-    required String projectId,
+    required String companyId,
   }) {
     return repository.getInvitePeopleList(
       loginUserId: loginUserId,
-      projectId: projectId
+      companyId: companyId
 
     );
   }
