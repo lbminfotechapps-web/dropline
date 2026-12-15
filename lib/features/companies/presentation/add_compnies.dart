@@ -12,6 +12,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dropline/core/api_constant/dio_client.dart';
 import '../data/datasource/contractor_types.dart';
 import 'share_invitation.dart';
+import 'trade_selector.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'bloc/sub_company_bloc.dart';
@@ -337,63 +338,10 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
   }
 
   Future<void> _selectTrades() async {
-    FocusScope.of(context).unfocus();
-    final selectedIds = {..._selectedTradeIds};
-    final selected = await showDialog<Set<String>>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            backgroundColor: AppColors.surface,
-            surfaceTintColor: Colors.transparent,
-            title: const Text(
-              'Select trades',
-              style: TextStyle(color: Colors.white),
-            ),
-            content: SizedBox(
-              width: 360,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final trade in _trades.entries)
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        checkColor: Colors.white,
-                        activeColor: Colors.blue.shade800,
-                        side: const BorderSide(color: Colors.white54),
-                        title: Text(
-                          trade.value,
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                        value: selectedIds.contains(trade.key),
-                        onChanged: (checked) => setDialogState(() {
-                          if (checked == true) {
-                            selectedIds.add(trade.key);
-                          } else {
-                            selectedIds.remove(trade.key);
-                          }
-                        }),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: Colors.white),
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(foregroundColor: Colors.white),
-                onPressed: () => Navigator.of(dialogContext).pop(selectedIds),
-                child: const Text('Done'),
-              ),
-            ],
-          );
-        },
-      ),
+    final selected = await showTradeSelection(
+      context,
+      _trades,
+      _selectedTradeIds,
     );
     if (!mounted || selected == null) return;
     setState(() => _selectedTradeIds = selected);

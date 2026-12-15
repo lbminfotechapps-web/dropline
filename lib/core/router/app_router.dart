@@ -170,6 +170,7 @@ class AppRouter {
 
           return AddEventPage(
             isPersonal: extra['isPersonal'] == true,
+            hideAddEvent: extra['hideAddEvent'] == true,
             projectId: extra['projectId']?.toString() ?? '',
             projectName: extra['projectName']?.toString() ?? '',
           );

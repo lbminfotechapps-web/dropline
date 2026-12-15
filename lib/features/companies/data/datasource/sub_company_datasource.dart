@@ -189,7 +189,7 @@ class SubCompanyDatasourceImpl implements SubCompanyDatasource {
     try {
       final params = <String, String>{
         'login_user_id': loginUserId,
-        if (companyId.trim().isNotEmpty) 'company_id': companyId.trim(),
+        if (companyId.trim().isNotEmpty) 'comapny_id': companyId.trim(),
       };
 
       print('GET INVITE PEOPLE PARAMETERS: $params');

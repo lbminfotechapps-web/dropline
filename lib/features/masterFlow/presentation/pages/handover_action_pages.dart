@@ -347,7 +347,6 @@ class _HandOverAreaPageState extends State<HandOverAreaPage> {
         allowedExtensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx'],
       );
 
-      if (!mounted || result == null) return;
 
       final path = result.single.path;
 

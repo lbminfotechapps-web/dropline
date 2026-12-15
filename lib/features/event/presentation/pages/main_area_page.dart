@@ -1,7 +1,7 @@
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/router/app_router.dart';
 import 'package:dropline/core/theme/appcolors.dart';
-import 'package:dropline/core/utility/widgets/app_background.dart';
+
 import 'package:dropline/features/event/domain/entities/location_flow_args.dart';
 import 'package:dropline/features/event/helper/finish_location_setup.dart';
 import 'package:flutter/material.dart';
