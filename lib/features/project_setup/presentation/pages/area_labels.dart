@@ -238,62 +238,6 @@ class _AreaLabelsState extends State<AreaLabels> {
                               : 'assets/images/area_dark.jpeg',
                         ),
 
-                        // const SizedBox(height: 12),
-                        // Container(
-                        //   padding: const EdgeInsets.all(8),
-                        //   decoration: BoxDecoration(
-                        //     color: surface,
-                        //     borderRadius: BorderRadius.circular(12),
-                        //     border: Border.all(color: border),
-                        //   ),
-                        //   child: Column(
-                        //     children: [
-                        //       for (var i = 0; i < 4; i++) ...[
-                        //         if (i > 0)
-                        //           Icon(Icons.south, size: 14, color: muted),
-                        //         Container(
-                        //           width: double.infinity,
-                        //           padding: const EdgeInsets.symmetric(
-                        //             horizontal: 10,
-                        //             vertical: 5,
-                        //           ),
-                        //           decoration: BoxDecoration(
-                        //             color: i == 0
-                        //                 ? AppColors.primary.withValues(
-                        //                     alpha: .18,
-                        //                   )
-                        //                 : context.backgroundColor(
-                        //                     const Color(0xFF092A3B),
-                        //                   ),
-                        //             borderRadius: BorderRadius.circular(7),
-                        //             border: Border.all(
-                        //               color: i == 0
-                        //                   ? AppColors.primary
-                        //                   : border,
-                        //             ),
-                        //           ),
-                        //           child: Text(
-                        //             defaults[i],
-                        //             textAlign: TextAlign.center,
-                        //             maxLines: 1,
-                        //             overflow: TextOverflow.ellipsis,
-                        //             style: TextStyle(
-                        //               color: foreground,
-                        //               fontSize: 12,
-                        //               fontWeight: FontWeight.w600,
-                        //             ),
-                        //           ),
-                        //         ),
-                        //       ],
-                        //     ],
-                        //   ),
-                        // ),
-                        // const SizedBox(height: 6),
-                        // Text(
-                        //   'Add as many as you need.',
-                        //   textAlign: TextAlign.center,
-                        //   style: TextStyle(color: muted, fontSize: 12),
-                        // ),
                         const SizedBox(height: 10),
                         for (var i = 0; i < 4; i++)
                           Padding(
