@@ -773,12 +773,22 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                                   ),
                                   const SizedBox(height: 22),
                                 ],
-                                Text(
-                                  '${_levelNames[_step]}: ${_labels[_step]}',
+                                Text.rich(
+                                  TextSpan(
+                                    text: '${_levelNames[_step]}: ',
+                                    children: [
+                                      TextSpan(
+                                        text: _labels[_step],
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                   style: TextStyle(
                                     color: context.foregroundColor(_white),
                                     fontSize: 18,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.normal,
                                   ),
                                 ),
                                 const SizedBox(height: 9),
@@ -805,7 +815,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                                           ),
                                           decoration: _decoration(
                                             _step == 0
-                                                ? '${_labels[0]} A, ${_labels[0]} B'
+                                                ? 'e.g. ${_labels[0]} A, ${_labels[0]} B'
                                                 : _step == 1
                                                 ? 'Ground, First, Roof, Parking'
                                                 : _step == 2

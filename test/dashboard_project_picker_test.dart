@@ -48,6 +48,9 @@ class _ProjectRepository implements ProjectRepository {
   @override
   Future<List<me.ProjectEntity>> getProjects(String userId) async => [
     const me.ProjectEntity(
+      createdByName: 'Owner',
+      createdById: '1',
+      createdByMobNo: '',
       projectId: '1',
       projectName: 'Office',
       projectType: 'Business',
@@ -55,6 +58,9 @@ class _ProjectRepository implements ProjectRepository {
       companyName: '',
     ),
     const me.ProjectEntity(
+      createdByName: 'Owner',
+      createdById: '1',
+      createdByMobNo: '',
       projectId: '1',
       projectName: 'Office',
       projectType: 'Business',
@@ -201,6 +207,12 @@ void main() {
     expect(selected?.projectId, '5');
     expect(selected?.projectName, 'New site');
     expect(selected?.typeLabel, 'Personal');
+    expect(find.text('Project setup'), findsOneWidget);
+    expect(find.text('Events'), findsOneWidget);
+    expect(find.text('Areas'), findsOneWidget);
+    expect(find.text('New site'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Select project'));
     await tester.pumpAndSettle();
     expect(find.text('New site'), findsOneWidget);

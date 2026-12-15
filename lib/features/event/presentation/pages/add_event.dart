@@ -36,6 +36,7 @@ class AddEventPage extends StatefulWidget {
     super.key,
     required this.projectId,
     required this.projectName,
+    this.isPersonal = false,
     this.onCamera,
     this.onRecordAudio,
     this.timeSlotDataSource,
@@ -45,6 +46,7 @@ class AddEventPage extends StatefulWidget {
   });
   final String projectId;
   final String projectName;
+  final bool isPersonal;
 
   final VoidCallback? onCamera;
   final VoidCallback? onRecordAudio;
@@ -1053,58 +1055,48 @@ class _AddEventPageState extends State<AddEventPage> {
                   ignoring: _picking || _eventFlowOpen,
                   child: BackButton(
                     color: context.foregroundColor(_ink),
-                    onPressed: () => context.go(AppRouter.punchOut),
-                  ),
-                ),
-              ),
-              const SizedBox(width: _actionSpacing),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: FilledButton(
-                    onPressed:
-                        _eventFlowOpen ||
-                            _picking ||
-                            _loadingDraft ||
-                            _pendingSaves > 0
-                        ? null
-                        : () async {
-                            debugPrint('Add Event Button Clicked');
-
-                            if (_saveFailed) {
-                              await _saveDraft();
-                            } else {
-                              if (_cameraOpen) _closeCamera();
-                              await _completeEvent();
-                            }
-                          },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _green,
-                      foregroundColor: AppColors.primaryText,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: _actionBorderRadius,
-                      ),
+                    onPressed: () => context.go(
+                      AppRouter.punchOut,
+                      extra: widget.isPersonal,
                     ),
-                    child: Text(_saveFailed ? 'Retry' : 'Add Event'),
                   ),
-                  //  FilledButton(
-                  //   onPressed: !_canEdit || _pendingSaves > 0
-                  //       ? null
-                  //       : _saveFailed
-                  //       ? _saveDraft
-                  //       : _completeEvent,
-                  //   style: FilledButton.styleFrom(
-                  //     backgroundColor: _green,
-                  //     foregroundColor: Colors.white,
-                  //     shape: const RoundedRectangleBorder(
-                  //       borderRadius: _actionBorderRadius,
-                  //     ),
-                  //   ),
-                  //   child: Text(_saveFailed ? 'Retry' : 'Add Event'),
-                  // ),
                 ),
               ),
-              const SizedBox(width: _backButtonSize + _actionSpacing),
+              if (!widget.isPersonal || _saveFailed) ...[
+                const SizedBox(width: _actionSpacing),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: FilledButton(
+                      onPressed:
+                          _eventFlowOpen ||
+                              _picking ||
+                              _loadingDraft ||
+                              _pendingSaves > 0
+                          ? null
+                          : () async {
+                              debugPrint('Add Event Button Clicked');
+
+                              if (_saveFailed) {
+                                await _saveDraft();
+                              } else {
+                                if (_cameraOpen) _closeCamera();
+                                await _completeEvent();
+                              }
+                            },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _green,
+                        foregroundColor: AppColors.primaryText,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: _actionBorderRadius,
+                        ),
+                      ),
+                      child: Text(_saveFailed ? 'Retry' : 'Add Event'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: _backButtonSize + _actionSpacing),
+              ],
             ],
           ),
         ],

@@ -14,7 +14,7 @@ Future<List<String>> loadContractorTypes({
 }) async {
   if (loginMobile.trim().isNotEmpty &&
       loginMobile.trim() == projectMobile.trim()) {
-    return const ['Main Contractor', 'Sub Contractor', 'Sub Sub Contractor'];
+    return const ['Sub Contractor', 'Sub Sub Contractor'];
   }
 
   final params = {
@@ -54,7 +54,7 @@ Future<List<String>> loadContractorTypes({
   return result
       .cast<String>()
       .map((type) => type.trim())
-      .where((type) => type.isNotEmpty)
+      .where((type) => type.isNotEmpty && type.toLowerCase() != 'main contractor')
       .toSet()
       .toList();
 }
