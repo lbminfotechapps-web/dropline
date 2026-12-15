@@ -14,7 +14,6 @@ import '../domain/entities/sub_company_entity.dart';
 import '../domain/entities/company_entity.dart';
 import '../domain/entities/invite_people_entity.dart';
 import 'invitation_details_page.dart';
-import 'invite_people.dart';
 import 'invite_company_admin.dart';
 
 class CompaniesPeoplePage extends StatefulWidget {
@@ -55,13 +54,12 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
   bool _searchOpen = false;
   String _query = '';
   String _peopleCompanyId = '';
+  String? _peopleSubCompanyId;
   String? _peopleLoadError;
   bool _peopleRequested = false;
 
   Iterable<SubCompanyEntity> _listedCompanies(FindCompanyState state) =>
       state.companies.where((company) => company.id.trim().isNotEmpty);
-
-  CompanyEntity? get _peopleCompany => _selectedCompany(_peopleBloc.state);
 
   CompanyEntity? _selectedCompany(SubCompanyState state) {
     if (state is! GetCompanySuccess) return null;
@@ -134,34 +132,72 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     if (mounted) _loadCompanies();
   }
 
-  void _invitePeople() {
-    final company = _peopleCompany;
-    if (company == null) {
-      if (widget.onInvitePeople != null) {
-        widget.onInvitePeople!();
-        return;
-      }
+  Future<void> _invitePeople() async {
+    final selectedCompany = _selectedCompany(_peopleBloc.state);
+    if (selectedCompany != null) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => InviteCompanyAdminPage(
+            title: 'Invite people',
+            requireSubCompany: false,
+            companyId: selectedCompany.companyId,
+            projectId: widget.projectId,
+            subCompanyId: _peopleSubCompanyId ?? '',
+            companyName: selectedCompany.companyName,
+            projectName: widget.projectName,
+          ),
+        ),
+      );
+      if (mounted) _loadInvitations();
+      return;
+    }
+    final candidates = _listedCompanies(_companiesBloc.state)
+        .where(
+          (company) =>
+              _peopleCompanyId.isEmpty || company.companyId == _peopleCompanyId,
+        )
+        .toList();
+    if (candidates.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Select an available company to invite people.'),
+          content: Text('No project companies are available to invite people.'),
         ),
       );
       return;
     }
-    Navigator.of(context).push<void>(
+    SubCompanyEntity? selected;
+    for (final company in candidates) {
+      if (company.id == _peopleSubCompanyId) selected = company;
+    }
+    if (selected == null && candidates.length == 1) selected = candidates.first;
+    selected ??= await showDialog<SubCompanyEntity>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Select company'),
+        children: [
+          for (final company in candidates)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, company),
+              child: Text(company.subCompanyName),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || selected == null) return;
+    final chosenCompany = selected;
+    await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => InvitePeoplePage(
-          companyId: company.companyId,
+        builder: (_) => InviteCompanyAdminPage(
+          title: 'Invite people',
+          companyId: chosenCompany.companyId,
           projectId: widget.projectId,
-          companyName: company.companyName,
+          subCompanyId: chosenCompany.id,
+          companyName: chosenCompany.subCompanyName,
           projectName: widget.projectName,
-          onInvited: (members) {
-            if (!mounted) return;
-            _loadInvitations();
-          },
         ),
       ),
     );
+    if (mounted) _loadInvitations();
   }
 
   Future<void> _loadInvitations() async {
@@ -191,6 +227,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
   void _showPeople([SubCompanyEntity? company]) {
     setState(() {
       _peopleCompanyId = company?.companyId ?? '';
+      _peopleSubCompanyId = company?.id;
       _closeSearch();
       _showCompanies = false;
     });
@@ -488,7 +525,10 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
           onChanged: companies.isEmpty
               ? null
               : (id) {
-                  setState(() => _peopleCompanyId = id ?? '');
+                  setState(() {
+                    _peopleCompanyId = id ?? '';
+                    _peopleSubCompanyId = null;
+                  });
                   _loadInvitations();
                 },
           decoration: InputDecoration(
@@ -503,7 +543,6 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
             enabledBorder: border,
           ),
         ),
-        if (error != null || (state is GetCompanySuccess && companies.isEmpty))
         if ((error != null && !_missingRecords.hasMatch(error)) ||
             (state is GetCompanySuccess && companies.isEmpty))
           SizedBox(
@@ -552,20 +591,11 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
               return const Center(child: CircularProgressIndicator());
             }
             if (inviteState is SubCompanyError) {
+              if (_missingRecords.hasMatch(inviteState.message)) {
+                return const SizedBox.shrink();
+              }
               return Column(
                 children: [
-        if (company != null)
-          BlocBuilder<SubCompanyBloc, SubCompanyState>(
-            bloc: _invitesBloc,
-            builder: (context, inviteState) {
-              if (inviteState is SubCompanyLoading || inviteState is SubCompanyInitial) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (inviteState is SubCompanyError) {
-                if (_missingRecords.hasMatch(inviteState.message)) {
-                  return const SizedBox.shrink();
-                }
-                return Column(children: [
                   Text(inviteState.message, style: TextStyle(color: _muted)),
                   TextButton(
                     onPressed: _loadInvitations,
@@ -692,23 +722,8 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     return Scaffold(
       backgroundColor: _background,
       appBar: CustomAppBar(
-        title: _showCompanies ? 'Companies & people' : 'People',
+        title: _showCompanies ? 'Companies' : 'People',
         subtitle: widget.projectName,
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _showCompanies ? 'Companies' : 'People',
-              style: TextStyle(
-                fontSize: _showCompanies ? 16 : 21,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            if (widget.projectName.isNotEmpty)
-              _label(widget.projectName, size: 10, color: _muted),
-          ],
-        ),
         actions: [
           if (_showCompanies)
             IconButton(
@@ -723,10 +738,6 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
               }),
             ),
         ],
-        toolbarHeight: 48,
-        foregroundColor: _text,
-        backgroundColor: _background,
-        surfaceTintColor: Colors.transparent,
       ),
       body: SafeArea(
         minimum: const EdgeInsets.fromLTRB(15, 0, 15, 10),
@@ -744,9 +755,8 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                     controller: _searchController,
                     autofocus: true,
                     cursorColor: _accent,
-                    onChanged: (value) => setState(
-                      () => _query = value.trim().toLowerCase(),
-                    ),
+                    onChanged: (value) =>
+                        setState(() => _query = value.trim().toLowerCase()),
                     style: TextStyle(fontSize: 13, color: _text),
                     decoration: InputDecoration(
                       hintText: 'Company name or Dropline ID',

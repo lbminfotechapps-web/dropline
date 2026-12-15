@@ -82,12 +82,13 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         event.id,
       );
 
-      if (response.status && response.result.isNotEmpty) {
+      if (response.status &&
+          (event.type == 'Outpunch' || response.result.isNotEmpty)) {
         emit(
           state.copyWith(
             punchInStatus: DashboardStatus.success,
             errorMessage: response.message,
-            inPunchData: response.result.first,
+            inPunchData: response.result.isEmpty ? null : response.result.first,
           ),
         );
 
@@ -98,6 +99,8 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
             punchInStatus: DashboardStatus.failure,
             errorMessage: response.message.isNotEmpty
                 ? response.message
+                : event.type == 'Outpunch'
+                ? 'Punch out failed'
                 : 'Punch In failed',
           ),
         );

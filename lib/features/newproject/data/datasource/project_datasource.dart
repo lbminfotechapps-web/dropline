@@ -22,6 +22,9 @@ class ProjectDatasource {
         'project_name': request.projectName,
         'company_id': request.companyId,
         'new_company_name': request.newCompanyName,
+        if (request.tradeId.isNotEmpty) 'trade_id': request.tradeId,
+        if (request.otherTradeName.isNotEmpty)
+          'trade_other': request.otherTradeName,
       }),
     );
 

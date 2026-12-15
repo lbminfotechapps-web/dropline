@@ -28,21 +28,22 @@ class _Drafts extends EventDraftStore {
 }
 
 void main() {
-  testWidgets('Add Event button only appears for business projects', (tester) async {
-    for (final personal in [false, true]) {
+  testWidgets('Add Event is hidden only when requested by the dashboard', (tester) async {
+    for (final (personal, hideButton) in [(false, false), (true, false), (true, true)]) {
       await tester.pumpWidget(
         MaterialApp(
           home: AddEventPage(
             projectId: '1',
             projectName: 'Project',
             isPersonal: personal,
+            hideAddEvent: hideButton,
             draftStore: _Drafts(),
             timeSlotDataSource: _Slots(),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Add Event'), personal ? findsNothing : findsOneWidget);
+      expect(find.text('Add Event'), hideButton ? findsNothing : findsOneWidget);
       expect(find.byType(BackButton), findsWidgets);
     }
   });

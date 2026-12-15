@@ -2,9 +2,9 @@ import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/utility/showcase_once.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'package:dropline/core/theme/app_text_styles.dart';
-import 'package:dio/dio.dart';
-import 'package:dropline/features/dashboard/data/datasource/qr_login_datasource.dart';
+
 
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/theme/appcolors.dart';
@@ -19,10 +19,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:showcaseview/showcaseview.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/dashboard_project_card.dart';
 import '../widgets/dashboard_slide_button.dart';
-import 'qr_scanner_page.dart';
+
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -46,9 +47,11 @@ class _DashboardPageState extends State<DashboardPage> {
 
   DateTime get _displayClockInTime => _editedClockInTime ?? _currentTime;
   ProjectEntity? _selectedProject;
+  bool _projectSelectionChanged = false;
+  Future<void> _selectionSave = Future.value();
   bool _isPreparingPunchIn = false;
   bool _isLoggingOut = false;
-  bool _isApprovingQrLogin = false;
+
 
   String _userName = '';
 
@@ -81,6 +84,7 @@ class _DashboardPageState extends State<DashboardPage> {
     });
 
     loadLoginInData();
+    _restoreSelectedProject();
   }
 
   Future<void> _editClockInTime() async {
@@ -97,112 +101,154 @@ class _DashboardPageState extends State<DashboardPage> {
     try {
       selectedTime = await showDialog<TimeOfDay>(
         context: context,
-        builder: (dialogContext) {
-          Widget numberWheel({
-            required FixedExtentScrollController controller,
-            required int count,
-            required ValueChanged<int> onChanged,
-          }) => Expanded(
-            child: Container(
-              height: 112,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: context.surfaceColor(AppColors.inputBackground),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: ListWheelScrollView.useDelegate(
-                controller: controller,
-                itemExtent: 32,
-                diameterRatio: 2,
-                useMagnifier: true,
-                magnification: 1.1,
-                overAndUnderCenterOpacity: 0.6,
-                physics: const FixedExtentScrollPhysics(),
-                onSelectedItemChanged: onChanged,
-                childDelegate: ListWheelChildLoopingListDelegate(
-                  children: List.generate(
-                    count,
-                    (value) => Center(
-                      child: Text(
-                        value.toString().padLeft(2, '0'),
-                        style: TextStyle(
-                          fontSize: 22,
-                          color: context.foregroundColor(AppColors.textPrimary),
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            Widget numberWheel({
+              required FixedExtentScrollController controller,
+              required int count,
+              required int selected,
+              required ValueChanged<int> onChanged,
+            }) => Expanded(
+              child: Container(
+                    height: 176,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: context.surfaceColor(AppColors.inputBackground),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: ListWheelScrollView.useDelegate(
+                  controller: controller,
+                  itemExtent: 32,
+                  diameterRatio: 2,
+                  useMagnifier: true,
+                  magnification: 1.1,
+                  overAndUnderCenterOpacity: 0.55,
+                  physics: const FixedExtentScrollPhysics(),
+                  onSelectedItemChanged: onChanged,
+                  childDelegate: ListWheelChildLoopingListDelegate(
+                    children: List.generate(
+                      count,
+                      (value) => Center(
+                        child: Text(
+                          value.toString().padLeft(2, '0'),
+                          style: TextStyle(
+                            fontSize: value == selected ? 24 : 20,
+                            fontWeight: value == selected
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: value == selected
+                                ? context.accentColor(AppColors.primary)
+                                : context.mutedColor(AppColors.textSecondary),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          );
+            );
 
-          return AlertDialog(
-            backgroundColor: context.surfaceColor(AppColors.surface),
-            title: Text(
-              'Select Time',
-              style: TextStyle(
-                fontSize: 16,
-                color: context.foregroundColor(AppColors.textPrimary),
+            return AlertDialog(
+              backgroundColor: context.surfaceColor(AppColors.surface),
+              title: Text(
+                'Select Time',
+                style: TextStyle(
+                  fontSize: 16,
+                  color: context.foregroundColor(AppColors.textPrimary),
+                ),
               ),
-            ),
-            content: SizedBox(
-              width: 264,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      numberWheel(
-                        controller: hourController,
-                        count: 24,
-                        onChanged: (value) => selectedHour = value,
-                      ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          ':',
-                          style: TextStyle(
-                            fontSize: 28,
-                            color: context.foregroundColor(
-                              AppColors.textPrimary,
+              content: SizedBox(
+                width: 350,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        numberWheel(
+                          controller: hourController,
+                          count: 24,
+                          selected: selectedHour,
+                          onChanged: (value) =>
+                              setDialogState(() => selectedHour = value),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            ':',
+                            style: TextStyle(
+                              fontSize: 28,
+                              color: context.foregroundColor(
+                                AppColors.textPrimary,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      numberWheel(
-                        controller: minuteController,
-                        count: 60,
-                        onChanged: (value) => selectedMinute = value,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Row(
-                    children: [
-                      Expanded(child: Center(child: Text('Hour'))),
-                      SizedBox(width: 36),
-                      Expanded(child: Center(child: Text('Minute'))),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(
-                  dialogContext,
-                  TimeOfDay(hour: selectedHour, minute: selectedMinute),
+                        numberWheel(
+                          controller: minuteController,
+                          count: 60,
+                          selected: selectedMinute,
+                          onChanged: (value) =>
+                              setDialogState(() => selectedMinute = value),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              'Hour',
+                              style: TextStyle(
+                                color: context.mutedColor(
+                                  AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 36),
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              'Minute',
+                              style: TextStyle(
+                                color: context.mutedColor(
+                                  AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                child: const Text('OK'),
               ),
-            ],
-          );
-        },
+              actions: [
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.mutedColor(
+                      AppColors.textSecondary,
+                    ),
+                  ),
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.accentColor(AppColors.primary),
+                  ),
+                  onPressed: () => Navigator.pop(
+                    dialogContext,
+                    TimeOfDay(hour: selectedHour, minute: selectedMinute),
+                  ),
+                  child: const Text('OK'),
+                ),
+              ],
+            );
+          },
+        ),
       );
     } finally {
       hourController.dispose();
@@ -223,54 +269,54 @@ class _DashboardPageState extends State<DashboardPage> {
     });
   }
 
-  Future<void> _openQrScanner() async {
-    if (_isApprovingQrLogin) return;
-    setState(() => _isApprovingQrLogin = true);
-    try {
-      final login = await sl<SecureStorage>().readLoginResponse();
-      if (!mounted) return;
-      if (login == null ||
-          !login.status ||
-          login.result.isEmpty ||
-          login.result.first.userId.trim().isEmpty ||
-          login.result.first.mobileNo.trim().isEmpty) {
-        _showMessage('Please sign in again before approving QR login.');
-        return;
-      }
-      final result = await Navigator.of(
-        context,
-      ).push<String>(MaterialPageRoute(builder: (_) => const QrScannerPage()));
-      if (!mounted || result == null || result.trim().isEmpty) return;
-      final user = login.result.first;
-      final message = await QrLoginDatasource(
-        sl<Dio>(),
-      ).approve(loginId: user.userId, mobileNo: user.mobileNo, token: result);
-      if (mounted) _showMessage(message);
-    } on DioException catch (error) {
-      if (mounted) {
-        final statusCode = error.response?.statusCode;
-        final timedOut =
-            error.type == DioExceptionType.connectionTimeout ||
-            error.type == DioExceptionType.receiveTimeout ||
-            error.type == DioExceptionType.sendTimeout;
-        _showMessage(
-          statusCode != null
-              ? 'QR login request failed (HTTP $statusCode). Please try again.'
-              : timedOut
-              ? 'QR login request timed out. Please try again.'
-              : 'Cannot connect to ${error.requestOptions.uri.host}. Check that your phone is on the server’s network.',
-        );
-      }
-    } on FormatException catch (error) {
-      if (mounted) _showMessage(error.message);
-    } catch (_) {
-      if (mounted) {
-        _showMessage('Unable to approve QR login. Please try again.');
-      }
-    } finally {
-      if (mounted) setState(() => _isApprovingQrLogin = false);
-    }
-  }
+  // Future<void> _openQrScanner() async {
+  //   if (_isApprovingQrLogin) return;
+  //   setState(() => _isApprovingQrLogin = true);
+  //   try {
+  //     final login = await sl<SecureStorage>().readLoginResponse();
+  //     if (!mounted) return;
+  //     if (login == null ||
+  //         !login.status ||
+  //         login.result.isEmpty ||
+  //         login.result.first.userId.trim().isEmpty ||
+  //         login.result.first.mobileNo.trim().isEmpty) {
+  //       _showMessage('Please sign in again before approving QR login.');
+  //       return;
+  //     }
+  //     final result = await Navigator.of(
+  //       context,
+  //     ).push<String>(MaterialPageRoute(builder: (_) => const QrScannerPage()));
+  //     if (!mounted || result == null || result.trim().isEmpty) return;
+  //     final user = login.result.first;
+  //     final message = await QrLoginDatasource(
+  //       sl<Dio>(),
+  //     ).approve(loginId: user.userId, mobileNo: user.mobileNo, token: result);
+  //     if (mounted) _showMessage(message);
+  //   } on DioException catch (error) {
+  //     if (mounted) {
+  //       final statusCode = error.response?.statusCode;
+  //       final timedOut =
+  //           error.type == DioExceptionType.connectionTimeout ||
+  //           error.type == DioExceptionType.receiveTimeout ||
+  //           error.type == DioExceptionType.sendTimeout;
+  //       _showMessage(
+  //         statusCode != null
+  //             ? 'QR login request failed (HTTP $statusCode). Please try again.'
+  //             : timedOut
+  //             ? 'QR login request timed out. Please try again.'
+  //             : 'Cannot connect to ${error.requestOptions.uri.host}. Check that your phone is on the server’s network.',
+  //       );
+  //     }
+  //   } on FormatException catch (error) {
+  //     if (mounted) _showMessage(error.message);
+  //   } catch (_) {
+  //     if (mounted) {
+  //       _showMessage('Unable to approve QR login. Please try again.');
+  //     }
+  //   } finally {
+  //     if (mounted) setState(() => _isApprovingQrLogin = false);
+  //   }
+  // }
 
   @override
   void dispose() {
@@ -287,11 +333,58 @@ class _DashboardPageState extends State<DashboardPage> {
   // SEARCH PROJECT
   // ==========================================
 
-  void _onProjectSelected(ProjectEntity project) {
+  Future<void> _restoreSelectedProject() async {
+    try {
+      final userId = (await sl<SecureStorage>().getUserId()).trim();
+      if (userId.isEmpty) return;
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.getString('dashboard_selected_project_$userId');
+      if (saved == null || !mounted || _projectSelectionChanged) return;
+      final data = jsonDecode(saved);
+      if (data is! Map ||
+          data['id'] is! String ||
+          data['name'] is! String ||
+          data['type'] is! String ||
+          (data['id'] as String).trim().isEmpty)
+        return;
+      setState(() {
+        _selectedProject = ProjectEntity(
+          projectId: data['id'] as String,
+          projectName: data['name'] as String,
+          projectType: data['type'] as String,
+        );
+      });
+    } catch (_) {
+      // Ignore an unavailable or invalid saved selection.
+    }
+  }
+
+  Future<void> _onProjectSelected(ProjectEntity project) async {
+    _projectSelectionChanged = true;
     setState(() {
       _selectedProject = project;
       if (project.typeLabel == 'Business') _editedClockInTime = null;
     });
+
+    try {
+      _selectionSave = _selectionSave.catchError((_) {}).then((_) async {
+        final userId = (await sl<SecureStorage>().getUserId()).trim();
+        if (userId.isEmpty) throw StateError('No signed-in user');
+        final preferences = await SharedPreferences.getInstance();
+        final saved = await preferences.setString(
+          'dashboard_selected_project_$userId',
+          jsonEncode({
+            'id': project.projectId,
+            'name': project.projectName,
+            'type': project.projectType,
+          }),
+        );
+        if (!saved) throw StateError('Unable to save project');
+      });
+      await _selectionSave;
+    } catch (_) {
+      if (mounted) _showMessage('Unable to save the selected project.');
+    }
 
     debugPrint('Selected Project ID: ${project.projectId}');
     debugPrint('Selected Project Name: ${project.projectName}');
@@ -347,66 +440,6 @@ class _DashboardPageState extends State<DashboardPage> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  Future<void> _logout() async {
-    if (_isLoggingOut ||
-        _isPreparingPunchIn ||
-        context.read<DashboardBloc>().state.punchInStatus ==
-            DashboardStatus.loading) {
-      return;
-    }
-    setState(() => _isLoggingOut = true);
-    try {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          backgroundColor: context.surfaceColor(AppColors.cardBackground),
-          surfaceTintColor: AppColors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: context.borderColor(AppColors.cardBorder)),
-          ),
-          titleTextStyle: Theme.of(dialogContext).textTheme.titleLarge
-              ?.copyWith(
-                color: context.foregroundColor(AppColors.textPrimary),
-                fontWeight: FontWeight.w500,
-              ),
-          contentTextStyle: Theme.of(dialogContext).textTheme.bodyMedium
-              ?.copyWith(color: context.mutedColor(AppColors.textSecondary)),
-          title: const Text('Log out?'),
-          content: const Text('Are you sure you want to log out?'),
-          actions: [
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: context.mutedColor(AppColors.textSecondary),
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.buttonPrimary,
-                foregroundColor: AppColors.buttonText,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Log out'),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || confirmed != true) return;
-
-      final storage = sl<SecureStorage>();
-      await storage.clearPunchInResult();
-      await storage.clearLoginResponse();
-      if (!mounted) return;
-      context.go(AppRouter.login);
-    } catch (_) {
-      if (mounted) _showMessage('Unable to log out. Please try again.');
-    } finally {
-      if (mounted) setState(() => _isLoggingOut = false);
-    }
   }
 
   Future<void> loadLoginInData() async {
@@ -509,6 +542,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 AppRouter.addEvent,
                 extra: {
                   'isPersonal': _isPersonalProject,
+                  'hideAddEvent': _isPersonalProject,
                   'projectId': _selectedProject?.projectId,
                   'projectName': _selectedProject?.projectName,
                 },
@@ -634,8 +668,6 @@ class _DashboardPageState extends State<DashboardPage> {
                                 _projectValidationAttempted &&
                                 _selectedProject == null,
                             onProjectSelected: _onProjectSelected,
-                            onRemoveProject: () =>
-                                setState(() => _selectedProject = null),
                           ),
                         ),
                         SizedBox(height: compact ? 20 : 28),

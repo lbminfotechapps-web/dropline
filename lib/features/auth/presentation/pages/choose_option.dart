@@ -12,7 +12,7 @@ class ChooseOptionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scale = MediaQuery.sizeOf(context).width / 591;
+
     return Scaffold(
       body: AppBackground(
         child: SafeArea(

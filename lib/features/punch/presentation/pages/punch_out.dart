@@ -2,7 +2,6 @@ import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/showcase_once.dart';
 import 'dart:async';
-import 'dart:io';
 
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/router/app_router.dart';
@@ -11,8 +10,10 @@ import 'package:dropline/core/utility/widgets/app_toast.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:dropline/features/dashboard/presentation/bloc/dashboard_bloc.dart';
+import 'package:dropline/features/dashboard/presentation/bloc/dashboard_event.dart';
+import 'package:dropline/features/dashboard/presentation/bloc/dashboard_state.dart';
 import 'package:showcaseview/showcaseview.dart';
 
 import 'package:dropline/features/event/data/repositories/event_draft_store.dart';
@@ -34,6 +35,7 @@ class _PunchOutPageState extends State<PunchOutPage>
   late final String _showcaseScope;
   late final ShowcaseView _showcaseView;
   final _draftStore = EventDraftStore();
+  late final DashboardBloc _clockOutBloc;
   List<EventDraftRecord> _records = [];
   String? _recordsError;
   Timer? _clockTimer;
@@ -43,6 +45,7 @@ class _PunchOutPageState extends State<PunchOutPage>
   @override
   void initState() {
     super.initState();
+    _clockOutBloc = sl<DashboardBloc>();
     _showcaseScope = 'punch-out-${identityHashCode(this)}';
     _showcaseView = ShowcaseView.register(
       scope: _showcaseScope,
@@ -99,6 +102,7 @@ class _PunchOutPageState extends State<PunchOutPage>
   void dispose() {
     _showcaseView.unregister();
     _clockTimer?.cancel();
+    _clockOutBloc.close();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -236,30 +240,31 @@ class _PunchOutPageState extends State<PunchOutPage>
     setState(() => _isClockingOut = true);
 
     try {
-      final documents = await getApplicationDocumentsDirectory();
-      for (final name in ['event_drafts', 'event_location_drafts']) {
-        final directory = Directory('${documents.path}/$name');
-        if (await directory.exists()) {
-          await directory.delete(recursive: true);
-        }
-      }
-
-      final preferences = await SharedPreferences.getInstance();
-      if (!await preferences.clear()) {
-        throw StateError('Unable to clear local preferences');
-      }
-      await sl<SecureStorage>().clearAll();
-
+      final storage = sl<SecureStorage>();
+      final userId = (await storage.getUserId()).trim();
+      final punches = await storage.readPunchInResult();
       if (!mounted) return;
-      context.go(AppRouter.dashboard);
-      AppToast.success('Clocked out successfully.');
+      if (userId.isEmpty ||
+          punches.isEmpty ||
+          punches.first.inpunchId.trim().isEmpty) {
+        throw StateError('Unable to find the active clock-in.');
+      }
+      final punch = punches.first;
+      _clockOutBloc.add(
+        PunchInEvent(
+          loginUserId: userId,
+          projectName: punch.projectName,
+          projectId: punch.projectId,
+          type: 'Outpunch',
+          id: punch.inpunchId,
+        ),
+      );
     } catch (error) {
       debugPrint('Error clocking out: $error');
       if (mounted) {
+        setState(() => _isClockingOut = false);
         AppToast.error('Unable to clock out. Please try again.');
       }
-    } finally {
-      if (mounted) setState(() => _isClockingOut = false);
     }
   }
 
@@ -270,7 +275,21 @@ class _PunchOutPageState extends State<PunchOutPage>
     return MediaQuery.withClampedTextScaling(
       minScaleFactor: 0.85,
       maxScaleFactor: 1.1,
-      child: _buildPage(context),
+      child: BlocListener<DashboardBloc, DashboardState>(
+        bloc: _clockOutBloc,
+        listenWhen: (previous, current) =>
+            previous.punchInStatus != current.punchInStatus,
+        listener: (context, state) {
+          if (state.punchInStatus == DashboardStatus.success) {
+            context.go(AppRouter.dashboard);
+            AppToast.success('Clocked out successfully.');
+          } else if (state.punchInStatus == DashboardStatus.failure) {
+            setState(() => _isClockingOut = false);
+            AppToast.error(state.errorMessage);
+          }
+        },
+        child: _buildPage(context),
+      ),
     );
   }
 
@@ -291,181 +310,186 @@ class _PunchOutPageState extends State<PunchOutPage>
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          'Clocked in',
-                          style: TextStyle(color: context.foregroundColor(Colors.white), fontSize: 16),
-                        ),
-                        const Spacer(),
-                        Icon(
-                          Icons.circle,
-                          color: context.accentColor(AppColors.primary),
-                          size: 11,
-                        ),
-                        const Spacer(),
-                        Text(
-                          'Started ${inTime.isEmpty ? '--:--' : inTime.split(':').take(2).join(':')}',
-                          style: TextStyle(
-                            color: context.mutedColor(AppColors.textSecondary),
-                            fontSize: 14,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'Clocked in',
+                            style: TextStyle(
+                              color: context.foregroundColor(Colors.white),
+                              fontSize: 16,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text.rich(
-                                  TextSpan(
-                                    children: [
-                                      TextSpan(
-                                        text: workedDuration.substring(
-                                          0,
-                                          workedDuration.lastIndexOf(':'),
+                          const Spacer(),
+                          Icon(
+                            Icons.circle,
+                            color: context.accentColor(AppColors.primary),
+                            size: 11,
+                          ),
+                          const Spacer(),
+                          Text(
+                            'Started ${inTime.isEmpty ? '--:--' : inTime.split(':').take(2).join(':')}',
+                            style: TextStyle(
+                              color: context.mutedColor(
+                                AppColors.textSecondary,
+                              ),
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text.rich(
+                                    TextSpan(
+                                      children: [
+                                        TextSpan(
+                                          text: workedDuration.substring(
+                                            0,
+                                            workedDuration.lastIndexOf(':'),
+                                          ),
                                         ),
+                                        TextSpan(
+                                          text: workedDuration.substring(
+                                            workedDuration.lastIndexOf(':'),
+                                          ),
+                                          style: const TextStyle(
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    style: TextStyle(
+                                      color: context.foregroundColor(
+                                        Colors.white,
                                       ),
-                                      TextSpan(
-                                        text: workedDuration.substring(
-                                          workedDuration.lastIndexOf(':'),
-                                        ),
-                                        style: const TextStyle(
-                                          fontSize: 22,
+                                      fontSize: 42,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Time worked · hrs:min:sec',
+                                  style: TextStyle(
+                                    color: context.mutedColor(
+                                      AppColors.textSecondary,
+                                    ),
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Showcase(
+                            key: _workDetailsShowcaseKey,
+                            scope: _showcaseScope,
+                            title: 'Add your work details',
+                            description:
+                                'Tap Add More to record photos, notes, audio and PDFs.',
+                            disposeOnTap: true,
+                            onTargetClick: _onAddWorkDetails,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                FilledButton(
+                                  onPressed: isLoading || _isClockingOut
+                                      ? null
+                                      : _onAddWorkDetails,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: AppColors.primary,
+                                    foregroundColor: AppColors.primaryText,
+                                    minimumSize: const Size(150, 60),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      const Text(
+                                        'Add More',
+                                        style: TextStyle(
+                                          fontSize: 16,
                                           fontWeight: FontWeight.w500,
                                         ),
                                       ),
+                                      const Text(
+                                        'PDF, Note, Photo, Audio',
+                                        style: TextStyle(fontSize: 10),
+                                      ),
                                     ],
                                   ),
-                                  style: TextStyle(
-                                    color: context.foregroundColor(
-                                      Colors.white,
-                                    ),
-                                    fontSize: 42,
-                                    fontWeight: FontWeight.w500,
-                                    height: 1.1,
-                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Time worked · hrs:min:sec',
-                                style: TextStyle(
-                                  color: context.mutedColor(
-                                    AppColors.textSecondary,
-                                  ),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
+                                const SizedBox(height: 6),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 16),
-                        Showcase(
-                          key: _workDetailsShowcaseKey,
-                          scope: _showcaseScope,
-                          title: 'Add your work details',
-                          description:
-                              'Tap Add More to record photos, notes, audio and PDFs.',
-                          disposeOnTap: true,
-                          onTargetClick: _onAddWorkDetails,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              FilledButton(
-                                onPressed: isLoading || _isClockingOut
-                                    ? null
-                                    : _onAddWorkDetails,
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  foregroundColor: AppColors.primaryText,
-                                  minimumSize: const Size(150, 60),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                  ),
-                                ),
-                                child: Column(
-                                  children: [
-                                    const Text(
-                                      'Add More',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    const Text(
-                                      'PDF, Note, Photo, Audio',
-                                      style: TextStyle(fontSize: 10),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    if (_recordsError != null)
-                      TextButton(
-                        onPressed: _loadRecords,
-                        child: Text('$_recordsError Tap to retry.'),
+                        ],
                       ),
-                    PunchEventRecords(records: _records),
+                      const SizedBox(height: 14),
+                      if (_recordsError != null)
+                        TextButton(
+                          onPressed: _loadRecords,
+                          child: Text('$_recordsError Tap to retry.'),
+                        ),
+                      PunchEventRecords(records: _records),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+                child: PunchOutSlideBar(
+                  isLoading: isLoading || _isClockingOut,
+                  onCompleted: _onClockOut,
+                ),
+              ),
+              SizedBox(
+                height: 58,
+                child: Row(
+                  children: [
+                    _navigationTab(
+                      'Dashboard',
+                      Icons.dashboard_rounded,
+                      AppRouter.dashboard,
+                      true,
+                    ),
+                    _navigationTab(
+                      'Workspace',
+                      Icons.scatter_plot_outlined,
+                      AppRouter.me,
+                      false,
+                    ),
+                    _navigationTab(
+                      'Records',
+                      Icons.folder_outlined,
+                      AppRouter.myUpdates,
+                      false,
+                    ),
                   ],
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
-              child: PunchOutSlideBar(
-                isLoading: isLoading || _isClockingOut,
-                onCompleted: _onClockOut,
-              ),
-            ),
-            SizedBox(
-              height: 58,
-              child: Row(
-                children: [
-                  _navigationTab(
-                    'Dashboard',
-                    Icons.dashboard_rounded,
-                    AppRouter.dashboard,
-                    true,
-                  ),
-                  _navigationTab(
-                    'Workspace',
-                    Icons.scatter_plot_outlined,
-                    AppRouter.me,
-                    false,
-                  ),
-                  _navigationTab(
-                    'Records',
-                    Icons.folder_outlined,
-                    AppRouter.myUpdates,
-                    false,
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
           ),
         ),
       ),

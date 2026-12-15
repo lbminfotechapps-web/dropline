@@ -6,6 +6,7 @@ import 'package:dropline/features/project_setup/presentation/pages/project_setup
 import 'package:flutter/material.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:dropline/features/companies/domain/usecase/submit_sub_company_usecase.dart';
+import 'package:dropline/features/companies/presentation/trade_selector.dart';
 
 import '../../domain/entity/project_submission.dart';
 import '../../domain/usecase/submit_project_usecase.dart';
@@ -46,6 +47,11 @@ class _NewProjectPageState extends State<NewProjectPage> {
   final _formKey = GlobalKey<FormState>();
   final _project = TextEditingController();
   final _company = TextEditingController();
+  final _otherTrade = TextEditingController();
+  Map<String, String> _trades = {};
+  Set<String> _selectedTrades = {};
+  bool _loadingTrades = true;
+  String? _tradeError;
   bool _business = true;
   bool _showNewCompany = false;
   bool _isSubmitting = false;
@@ -57,7 +63,45 @@ class _NewProjectPageState extends State<NewProjectPage> {
   @override
   void initState() {
     super.initState();
+    _project.addListener(_refreshForm);
+    _company.addListener(_refreshForm);
+    _otherTrade.addListener(_refreshForm);
     _loadCompanies();
+    _loadTrades();
+  }
+
+  Future<void> _loadTrades() async {
+    setState(() {
+      _loadingTrades = true;
+      _tradeError = null;
+    });
+    try {
+      final trades = await loadTrades();
+      if (mounted)
+        setState(() {
+          _trades = trades;
+          _loadingTrades = false;
+        });
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _loadingTrades = false;
+          _tradeError = 'Unable to load trades. Please retry.';
+        });
+    }
+  }
+
+  Future<void> _selectTrades() async {
+    final selected = await showTradeSelection(
+      context,
+      _trades,
+      _selectedTrades,
+    );
+    if (mounted && selected != null) setState(() => _selectedTrades = selected);
+  }
+
+  void _refreshForm() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadCompanies() async {
@@ -98,6 +142,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
   void dispose() {
     _project.dispose();
     _company.dispose();
+    _otherTrade.dispose();
     _companyFocus.dispose();
     super.dispose();
   }
@@ -135,6 +180,10 @@ class _NewProjectPageState extends State<NewProjectPage> {
           projectName: projectName,
           companyId: companyId,
           newCompanyName: companyName,
+          tradeId: _business ? _selectedTrades.join(',') : '',
+          otherTradeName: _business && _selectedTrades.contains('0')
+              ? _otherTrade.text.trim()
+              : '',
         ),
       );
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
@@ -310,10 +359,10 @@ class _NewProjectPageState extends State<NewProjectPage> {
                           hint: 'Enter project name',
                           autofocus: true,
                         ),
-                        if (_business) ...[
+                        if (_business && _project.text.trim().isNotEmpty) ...[
                           SizedBox(height: 15 * s),
                           if (_loadingCompanies) label('Loading companies…'),
-                          if (_companies.isNotEmpty) ...[
+                          if (_companies.isNotEmpty && !_showNewCompany) ...[
                             label('Your company', bold: true),
                             SizedBox(height: 3 * s),
                             Row(
@@ -399,7 +448,14 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                               _showNewCompany = true;
                                               _selectedCompanyId = null;
                                             });
-                                            _companyFocus.requestFocus();
+                                            WidgetsBinding.instance
+                                                .addPostFrameCallback((_) {
+                                                  if (mounted &&
+                                                      _showNewCompany) {
+                                                    _companyFocus
+                                                        .requestFocus();
+                                                  }
+                                                });
                                           },
                                     child: label(
                                       '+ New',
@@ -413,7 +469,24 @@ class _NewProjectPageState extends State<NewProjectPage> {
                           ],
                           if (_showNewCompany) ...[
                             SizedBox(height: 10 * s),
-                            label('New company name', bold: true),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                label('New company name', bold: true),
+                                if (_companies.isNotEmpty)
+                                  TextButton(
+                                    onPressed: _isSubmitting
+                                        ? null
+                                        : () {
+                                            setState(
+                                              () => _showNewCompany = false,
+                                            );
+                                            _companyFocus.unfocus();
+                                          },
+                                    child: const Text('Cancel'),
+                                  ),
+                              ],
+                            ),
                             SizedBox(height: 3 * s),
                             field(
                               _company,
@@ -421,50 +494,144 @@ class _NewProjectPageState extends State<NewProjectPage> {
                               focus: _companyFocus,
                             ),
                           ],
-                          SizedBox(height: 16 * s),
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 7 * s,
-                              vertical: 6 * s,
+                          if (_selectedCompanyId != null ||
+                              (_showNewCompany &&
+                                  _company.text.trim().isNotEmpty)) ...[
+                            SizedBox(height: 16 * s),
+                            label('Trades', bold: true),
+                            SizedBox(height: 3 * s),
+                            OutlinedButton(
+                              onPressed:
+                                  _isSubmitting ||
+                                      _loadingTrades ||
+                                      _tradeError != null
+                                  ? null
+                                  : _selectTrades,
+                              style: OutlinedButton.styleFrom(
+                                alignment: Alignment.centerLeft,
+                                padding: EdgeInsets.zero,
+                                side: BorderSide.none,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                              ),
+                              child: InputDecorator(
+                                decoration: InputDecoration(
+                                  filled: true,
+                                  fillColor: context.surfaceColor(
+                                    AppColors.surface,
+                                  ),
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 10,
+                                  ),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(9),
+                                    borderSide: BorderSide(
+                                      color: context.borderColor(_border),
+                                    ),
+                                  ),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(9),
+                                    borderSide: BorderSide(
+                                      color: context.borderColor(_border),
+                                    ),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        _loadingTrades
+                                            ? 'Loading trades…'
+                                            : _selectedTrades.isEmpty
+                                            ? 'Select Trades'
+                                            : _selectedTrades
+                                                  .map(
+                                                    (id) => _trades[id] ?? id,
+                                                  )
+                                                  .join(', '),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: context.foregroundColor(
+                                            Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.arrow_drop_down,
+                                      color: context.mutedColor(Colors.white54),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                            decoration: BoxDecoration(
-                              color: context
-                                  .surfaceColor(_surface)
-                                  .withValues(alpha: .6),
-                              borderRadius: BorderRadius.circular(5 * s),
+                            if (_tradeError != null)
+                              TextButton(
+                                onPressed: _loadTrades,
+                                child: Text('$_tradeError Retry'),
+                              ),
+                            if (_selectedTrades.contains('0')) ...[
+                              SizedBox(height: 8 * s),
+                              label('Another trade', bold: true),
+                              SizedBox(height: 3 * s),
+                              field(_otherTrade, hint: 'Enter trade name'),
+                            ],
+                            SizedBox(height: 16 * s),
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 7 * s,
+                                vertical: 6 * s,
+                              ),
+                              decoration: BoxDecoration(
+                                color: context
+                                    .surfaceColor(_surface)
+                                    .withValues(alpha: .6),
+                                borderRadius: BorderRadius.circular(5 * s),
+                              ),
+                              child: label(
+                                'Your role on this project: Company owner',
+                              ),
                             ),
-                            child: label(
-                              'Your role on this project: Company owner',
-                            ),
-                          ),
+                          ],
                           // SizedBox(height: 24 * s),
                           // if (_companies.isNotEmpty)
                           //   label('Select an existing company or tap + New.'),
                         ],
 
                         const Spacer(),
-                        SizedBox(
-                          height: 27 * s,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _primaryAccent,
-                              foregroundColor: _background,
-                              padding: EdgeInsets.zero,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6 * s),
+                        if (_project.text.trim().isNotEmpty &&
+                            (!_business ||
+                                (_showNewCompany
+                                        ? _company.text.trim().isNotEmpty
+                                        : _selectedCompanyId != null) &&
+                                    _selectedTrades.isNotEmpty &&
+                                    (!_selectedTrades.contains('0') ||
+                                        _otherTrade.text.trim().isNotEmpty)))
+                          SizedBox(
+                            height: 27 * s,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: _primaryAccent,
+                                foregroundColor: _background,
+                                padding: EdgeInsets.zero,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6 * s),
+                                ),
+                              ),
+                              onPressed: _isSubmitting ? null : _submit,
+                              child: label(
+                                _isSubmitting
+                                    ? 'Creating project…'
+                                    : 'Create project',
+                                size: 7,
+                                color: _background,
+                                bold: true,
                               ),
                             ),
-                            onPressed: _isSubmitting ? null : _submit,
-                            child: label(
-                              _isSubmitting
-                                  ? 'Creating project…'
-                                  : 'Create project',
-                              size: 7,
-                              color: _background,
-                              bold: true,
-                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

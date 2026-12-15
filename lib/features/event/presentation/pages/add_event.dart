@@ -30,6 +30,7 @@ import 'package:dropline/core/theme/app_text_styles.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AddEventPage extends StatefulWidget {
   const AddEventPage({
@@ -37,6 +38,7 @@ class AddEventPage extends StatefulWidget {
     required this.projectId,
     required this.projectName,
     this.isPersonal = false,
+    this.hideAddEvent = false,
     this.onCamera,
     this.onRecordAudio,
     this.timeSlotDataSource,
@@ -47,6 +49,7 @@ class AddEventPage extends StatefulWidget {
   final String projectId;
   final String projectName;
   final bool isPersonal;
+  final bool hideAddEvent;
 
   final VoidCallback? onCamera;
   final VoidCallback? onRecordAudio;
@@ -97,6 +100,7 @@ class _AddEventPageState extends State<AddEventPage> {
   }
 
   bool _eventFlowOpen = false;
+  bool _editingTag = false;
   bool _cameraOpen = false;
   bool _noteVoiceOpen = false;
   bool _voiceActive = false;
@@ -785,7 +789,8 @@ class _AddEventPageState extends State<AddEventPage> {
 
   @override
   Widget build(BuildContext context) {
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final keyboardVisible =
+        !_editingTag && MediaQuery.viewInsetsOf(context).bottom > 0;
     final noteSelected =
         !_cameraOpen && _selectedItem?.type == EventItemType.note;
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -820,7 +825,7 @@ class _AddEventPageState extends State<AddEventPage> {
         child: Scaffold(
           // backgroundColor: _canvas,jy
           backgroundColor: context.backgroundColor(AppColors.background),
-          resizeToAvoidBottomInset: true,
+          resizeToAvoidBottomInset: !_editingTag,
           appBar: _noteVoiceOpen || keyboardVisible
               ? null
               : CustomAppBar(title: 'Add event', subtitle: _projectName),
@@ -1062,7 +1067,7 @@ class _AddEventPageState extends State<AddEventPage> {
                   ),
                 ),
               ),
-              if (!widget.isPersonal || _saveFailed) ...[
+              if (!widget.hideAddEvent || _saveFailed) ...[
                 const SizedBox(width: _actionSpacing),
                 Expanded(
                   child: Padding(
@@ -1492,11 +1497,38 @@ class _AddEventPageState extends State<AddEventPage> {
     if (!_canEdit || item == null) return;
     final scope = _scope;
     FocusScope.of(context).unfocus();
-    final controller = TextEditingController(text: item.tag);
+    final userId = _userId;
+    final tagKey = 'event_tags_$userId';
+    var recentTags = <String>[];
+    SharedPreferences? preferences;
+    try {
+      preferences = await SharedPreferences.getInstance();
+      recentTags = preferences.getStringList(tagKey) ?? [];
+      final records = await _store.records(userId: userId);
+      for (final record in records) {
+        final value = record.item.tag.trim();
+        if (value.isNotEmpty &&
+            !recentTags.any(
+              (tag) => tag.toLowerCase() == value.toLowerCase(),
+            )) {
+          recentTags.add(value);
+        }
+      }
+    } catch (_) {
+      // Tag editing remains available if local history cannot be read.
+    }
+    if (!mounted || !_canEdit || scope != _scope) return;
+    final controller = TextEditingController(
+      text: item.tag.isNotEmpty
+          ? item.tag
+          : (recentTags.isEmpty ? '' : recentTags.first),
+    );
+    setState(() => _editingTag = true);
     String? tag;
     try {
       tag = await showDialog<String>(
         context: context,
+        barrierColor: Colors.black26,
         builder: (dialogContext) => AlertDialog(
           backgroundColor: context.surfaceColor(AppColors.surface),
           surfaceTintColor: AppColors.transparent,
@@ -1506,26 +1538,60 @@ class _AddEventPageState extends State<AddEventPage> {
               color: context.foregroundColor(AppColors.textPrimary),
             ),
           ),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            textInputAction: TextInputAction.done,
-            cursorColor: AppColors.primary,
-            style: TextStyle(
-              color: context.foregroundColor(AppColors.textPrimary),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  textInputAction: TextInputAction.done,
+                  cursorColor: AppColors.primary,
+                  style: TextStyle(
+                    color: context.foregroundColor(AppColors.textPrimary),
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Tag',
+                    hintText: 'Enter a tag',
+                    hintStyle: TextStyle(
+                      color: context.mutedColor(AppColors.hintText),
+                    ),
+                    labelStyle: TextStyle(
+                      color: context.mutedColor(AppColors.textSecondary),
+                    ),
+                  ),
+                  onSubmitted: (value) =>
+                      Navigator.of(dialogContext).pop(value.trim()),
+                ),
+                if (recentTags.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'Recent tags',
+                    style: TextStyle(
+                      color: context.mutedColor(AppColors.textSecondary),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final recent in recentTags)
+                        ActionChip(
+                          label: Text(recent),
+                          onPressed: () {
+                            controller.text = recent;
+                            controller.selection = TextSelection.collapsed(
+                              offset: recent.length,
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ],
             ),
-            decoration: InputDecoration(
-              labelText: 'Tag',
-              hintText: 'Enter a tag',
-              hintStyle: TextStyle(
-                color: context.mutedColor(AppColors.hintText),
-              ),
-              labelStyle: TextStyle(
-                color: context.mutedColor(AppColors.textSecondary),
-              ),
-            ),
-            onSubmitted: (value) =>
-                Navigator.of(dialogContext).pop(value.trim()),
           ),
           actions: [
             TextButton(
@@ -1550,6 +1616,7 @@ class _AddEventPageState extends State<AddEventPage> {
         ),
       );
     } finally {
+      if (mounted) setState(() => _editingTag = false);
       // Wait for the closing dialog animation before disposing its controller.
       await Future<void>.delayed(const Duration(milliseconds: 300));
       controller.dispose();
@@ -1558,7 +1625,20 @@ class _AddEventPageState extends State<AddEventPage> {
     final index = _items.indexWhere((entry) => entry.id == item.id);
     if (index < 0) return;
     setState(() => _items[index] = _items[index].withTag(tag!));
-    await _saveDraft();
+    final saved = await _saveDraft();
+    if (saved && tag.isNotEmpty && preferences != null) {
+      try {
+        final updated = [
+          tag,
+          ...recentTags.where(
+            (value) => value.toLowerCase() != tag!.toLowerCase(),
+          ),
+        ];
+        await preferences.setStringList(tagKey, updated.take(20).toList());
+      } catch (_) {
+        // The tag itself is already saved in the draft.
+      }
+    }
   }
 
   Widget _buildSelectedPreview() {

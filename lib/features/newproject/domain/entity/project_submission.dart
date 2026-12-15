@@ -5,6 +5,8 @@ class ProjectSubmission {
     required this.projectName,
     this.companyId = '',
     this.newCompanyName = '',
+    this.tradeId = '',
+    this.otherTradeName = '',
   });
 
   final String userId;
@@ -12,6 +14,8 @@ class ProjectSubmission {
   final String projectName;
   final String companyId;
   final String newCompanyName;
+  final String tradeId;
+  final String otherTradeName;
 }
 
 class SubmittedProject {

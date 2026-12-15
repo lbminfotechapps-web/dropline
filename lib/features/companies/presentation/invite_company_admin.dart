@@ -20,11 +20,15 @@ class InviteCompanyAdminPage extends StatefulWidget {
     this.fld_subcom_admin_det_id = '',
     this.companyName = 'PlasterCo',
     this.projectName = 'Laxmi Gauri',
+    this.title = 'Invite company admin',
+    this.requireSubCompany = true,
   });
 
   final String companyId, projectId, subCompanyId, fld_subcom_admin_det_id;
   final String companyName;
   final String projectName;
+  final String title;
+  final bool requireSubCompany;
 
   @override
   State<InviteCompanyAdminPage> createState() => _InviteCompanyAdminPageState();
@@ -62,7 +66,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
       if (userId.isEmpty ||
           widget.projectId.isEmpty ||
           widget.companyId.isEmpty ||
-          widget.subCompanyId.isEmpty) {
+          (widget.requireSubCompany && widget.subCompanyId.isEmpty)) {
         throw Exception(
           'Missing project or subcompany details. Reopen the subcompany from the list.',
         );
@@ -219,7 +223,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.backgroundColor(_background),
-      appBar: const CustomAppBar(title: 'Invite company admin'),
+      appBar: CustomAppBar(title: widget.title),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {

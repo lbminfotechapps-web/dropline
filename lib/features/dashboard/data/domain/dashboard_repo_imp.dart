@@ -33,8 +33,9 @@ class DashboardRepoImp implements DashboardRepo {
       id,
     );
 
-    // Save only when Punch In is successful.
-    if (response.status && response.result.isNotEmpty) {
+    if (response.status && type == 'Outpunch') {
+      await secureStorage.clearPunchInResult();
+    } else if (response.status && response.result.isNotEmpty) {
       await secureStorage.savePunchInResult(response.result);
 
       debugPrint('Punch In result saved securely.');

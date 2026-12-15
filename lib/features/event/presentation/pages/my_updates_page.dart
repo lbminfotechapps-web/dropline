@@ -1201,23 +1201,6 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     );
   }
 
-  Widget _imageActionButton({
-    required IconData icon,
-    required Color iconColor,
-    required String tooltip,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.65),
-      shape: CircleBorder(),
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onTap,
-        icon: Icon(icon, color: iconColor, size: 23),
-        constraints: BoxConstraints(minWidth: 44, minHeight: 44),
-      ),
-    );
-  }
 
   Widget _verticalDetail(String label, String value, {int? maxLines = 2}) {
     return Row(
