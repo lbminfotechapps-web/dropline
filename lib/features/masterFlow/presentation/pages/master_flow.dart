@@ -418,7 +418,7 @@ class _CreateMasterFlowScreenState extends State<CreateMasterFlowScreen> {
         setState(() {
           _companies = {
             ..._companies,
-            ...companies
+            ...companies.result
                 .map((company) => company.subCompanyName.trim())
                 .where((name) => name.isNotEmpty),
           }.toList();

@@ -16,10 +16,14 @@ class SearchSubCompanies {
 class FindCompanyState {
   final bool loading;
   final List<SubCompanyEntity> companies;
+  final String projectMainCompanyName;
+  final String projectTradeName;
   final String? error;
   const FindCompanyState({
     this.loading = false,
     this.companies = const [],
+    this.projectMainCompanyName = '',
+    this.projectTradeName = '',
     this.error,
   });
 }
@@ -38,7 +42,11 @@ class FindCompanyBloc extends Bloc<SearchSubCompanies, FindCompanyState> {
           companyId: event.companyId,
         );
         if (request == _request && !emit.isDone)
-          emit(FindCompanyState(companies: companies));
+          emit(FindCompanyState(
+            companies: companies.result,
+            projectMainCompanyName: companies.projectMainCompanyName,
+            projectTradeName: companies.projectTradeName,
+          ));
       } catch (error) {
         if (request == _request && !emit.isDone)
           emit(

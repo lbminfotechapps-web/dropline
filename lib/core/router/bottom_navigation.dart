@@ -13,6 +13,14 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  final ValueNotifier<int> _dashboardRefresh = ValueNotifier(0);
+
+  @override
+  void dispose() {
+    _dashboardRefresh.dispose();
+    super.dispose();
+  }
+
   static const List<_NavigationItem> _items = [
     _NavigationItem(
       icon: Icons.dashboard_outlined,
@@ -32,6 +40,7 @@ class _HomeShellState extends State<HomeShell> {
   ];
 
   void _onTabTapped(int index) {
+    if (index == 0) _dashboardRefresh.value++;
     widget.navigationShell.goBranch(
       index,
       initialLocation: index == widget.navigationShell.currentIndex,
@@ -46,12 +55,15 @@ class _HomeShellState extends State<HomeShell> {
       canPop: currentIndex == 0,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && widget.navigationShell.currentIndex != 0) {
-          widget.navigationShell.goBranch(0);
+          _onTabTapped(0);
         }
       },
       child: Scaffold(
         backgroundColor: context.backgroundColor(Color(0xFF0C2938)),
-        body: widget.navigationShell,
+        body: DashboardRefreshScope(
+          notifier: _dashboardRefresh,
+          child: widget.navigationShell,
+        ),
         bottomNavigationBar: SafeArea(
           top: false,
           child: SizedBox(
@@ -119,6 +131,21 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
   }
+}
+
+class DashboardRefreshScope extends InheritedNotifier<ValueNotifier<int>> {
+  const DashboardRefreshScope({
+    super.key,
+    required super.notifier,
+    required super.child,
+  });
+
+  static int versionOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<DashboardRefreshScope>()
+          ?.notifier
+          ?.value ??
+      0;
 }
 
 class _NavigationItem {

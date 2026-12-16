@@ -87,7 +87,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
   void _loadCompanies() => _companiesBloc.add(
     SearchSubCompanies(
       projectId: widget.projectId,
-      companyId: widget.companyId,
+      // companyId: widget.companyId,
     ),
   );
 
@@ -326,6 +326,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
 
   Widget _companyCard({
     required String name,
+    bool isMainCompany = false,
     String? description,
     String? details,
     String id = '',
@@ -336,7 +337,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     padding: const EdgeInsets.fromLTRB(10, 11, 10, 12),
     decoration: BoxDecoration(
       color: _surface,
-      border: Border.all(color: _border),
+      border: Border.all(color: isMainCompany ? _accent : _border),
       borderRadius: BorderRadius.circular(12),
     ),
     child: Column(
@@ -351,6 +352,11 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                 color: _field,
                 borderRadius: BorderRadius.circular(8),
               ),
+              child: Icon(
+                Icons.business_rounded,
+                size: 19,
+                color: isMainCompany ? _accent : _muted,
+              ),
             ),
             const SizedBox(width: 9),
             Expanded(
@@ -358,6 +364,20 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _label(name, size: 13, weight: FontWeight.w600),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: isMainCompany ? _accent.withValues(alpha: 0.15) : _field,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: _label(
+                      isMainCompany ? 'Main company' : 'Sub-company',
+                      size: 9,
+                      color: isMainCompany ? _accent : _muted,
+                      weight: FontWeight.w600,
+                    ),
+                  ),
                   if (id.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     _label(id, size: 9, color: _muted),
@@ -411,6 +431,9 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
               matches(company.subCompanyName) || matches(company.subCompanyNo),
         )
         .toList();
+    final mainCompanyName = state.projectMainCompanyName.trim();
+    final showMainCompany =
+        mainCompanyName.isNotEmpty && matches(mainCompanyName);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -420,13 +443,13 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
           children: [
             // _label('Project companies', weight: FontWeight.w600),
             if (!loading && error == null)
-              _label('${companies.length}', size: 10, color: _muted),
+              _label('${companies.length + (showMainCompany ? 1 : 0)}', size: 10, color: _muted),
           ],
         ),
         const SizedBox(height: 8),
         if (loading)
           const Center(child: CircularProgressIndicator())
-        else if (error != null || companies.isEmpty)
+        else if (error != null || (companies.isEmpty && !showMainCompany))
           SizedBox(
             height: 220,
             child: Center(
@@ -453,12 +476,15 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
               ),
             ),
           )
-        else if (error != null) ...[
-          if (!_missingRecords.hasMatch(error))
-            Center(child: _label(error, color: _muted)),
-        ] else if (companies.isEmpty && _query.isNotEmpty)
-          Center(child: _label('No matching companies', color: _muted))
-        else
+        else ...[
+          if (showMainCompany)
+            _companyCard(
+              name: mainCompanyName,
+              isMainCompany: true,
+              details: state.projectTradeName.trim().isEmpty
+                  ? null
+                  : 'Trade: ${state.projectTradeName.trim()}',
+            ),
           for (final company in companies)
             _companyCard(
               name: company.subCompanyName,
@@ -479,6 +505,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
               onInviteAdmin: () => _inviteAdmin(company),
               onPeople: () => _showPeople(company),
             ),
+        ],
       ],
     );
   }

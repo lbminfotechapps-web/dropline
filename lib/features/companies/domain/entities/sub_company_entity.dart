@@ -1,3 +1,22 @@
+class SubCompanyResponseEntity {
+  final bool status;
+  final String message;
+
+  // Top-level response fields
+  final String projectMainCompanyName;
+  final String projectTradeName;
+
+  final List<SubCompanyEntity> result;
+
+  const SubCompanyResponseEntity({
+    required this.status,
+    required this.message,
+    required this.projectMainCompanyName,
+    required this.projectTradeName,
+    required this.result,
+  });
+}
+
 class SubCompanyEntity {
   final String id;
   final String projectId;
@@ -11,6 +30,10 @@ class SubCompanyEntity {
   final String subCompanyNo;
   final String contractorType;
 
+  // Fields inside each result item
+  final String projectMainCompanyName;
+  final String projectTradeName;
+
   const SubCompanyEntity({
     required this.id,
     required this.projectId,
@@ -23,5 +46,7 @@ class SubCompanyEntity {
     required this.tradeName,
     required this.subCompanyNo,
     this.contractorType = '',
+    this.projectMainCompanyName = '',
+    this.projectTradeName = '',
   });
 }

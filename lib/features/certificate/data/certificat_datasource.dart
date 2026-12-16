@@ -111,7 +111,7 @@ Future<SharedProfileResponseModel> getSentReceivedCardList(
   String type,
 ) async {
   final response = await dioClient.client.post(
-    ApiClient.getCertificate,
+    ApiClient.getSendReceivedCards,
     data: FormData.fromMap({
       'login_user_id': userId,
       'type': type,

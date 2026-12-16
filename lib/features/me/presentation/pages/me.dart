@@ -287,7 +287,10 @@ class _MePageState extends State<MePage> {
         );
     if (mounted && project != null) {
       _projectBloc.add(FetchProjectsEvent(userId));
-      openCreatedProjectSetup(Navigator.of(context, rootNavigator: true), project);
+      openCreatedProjectSetup(
+        Navigator.of(context, rootNavigator: true),
+        project,
+      );
     }
   }
 
@@ -341,18 +344,20 @@ class _MePageState extends State<MePage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _panel(
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ProjectSetupPage(
-                      projectId: project.projectId,
-                      projectMobile: project.createdByMobNo,
-                      companyId: project.companyId,
-                      projectName: project.projectName,
-                      companyName: project.companyName,
-                      showCompanyInSubtitle: false,
-                    ),
-                  ),
-                ),
+                onTap: project.projectType.trim().toLowerCase() == 'business'
+                    ? () => Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ProjectSetupPage(
+                            projectId: project.projectId,
+                            projectMobile: project.createdByMobNo,
+                            companyId: project.companyId,
+                            projectName: project.projectName,
+                            companyName: project.companyName,
+                            showCompanyInSubtitle: false,
+                          ),
+                        ),
+                      )
+                    : null,
                 // onTap: () => Navigator.of(context).push<void>(
                 //   MaterialPageRoute<void>(
                 //     builder: (_) =>
@@ -404,12 +409,15 @@ class _MePageState extends State<MePage> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Icon(
-                        Icons.chevron_right,
-                        color: context.mutedColor(_muted),
-                        size: 24,
-                      ),
+                      if (project.projectType.trim().toLowerCase() ==
+                          'business') ...[
+                        const SizedBox(width: 10),
+                        Icon(
+                          Icons.chevron_right,
+                          color: context.mutedColor(_muted),
+                          size: 24,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -437,212 +445,223 @@ class _MePageState extends State<MePage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
           child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(child: _text('My workspace', 22, bold: true)),
-                TextButton.icon(
-                  onPressed: _showInvitations,
-                  icon: const Icon(Icons.mail_outline, size: 23),
-                  label: const Text('Invites'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: context.mutedColor(_muted),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: _text('My workspace', 22, bold: true)),
+                  TextButton.icon(
+                    onPressed: _showInvitations,
+                    icon: const Icon(Icons.mail_outline, size: 23),
+                    label: const Text('Invites'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.mutedColor(_muted),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _panel(
+                onTap: () => context.push(
+                  AppRouter.myMoney,
+                  // onTap: () => Navigator.of(context).push<void>(
+                  //   MaterialPageRoute<void>(
+                  //     builder: (_) =>
+                  //         StartWorkPage(onStartWork: widget.onStartWork),
+                  //   ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.work_outline,
+                        size: 26,
+                        color: context.mutedColor(_muted),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _text('My work, My Money', 18, bold: true),
+                            const SizedBox(height: 3),
+                            _text(
+                              'Shifts, rates & payments',
+                              14,
+                              color: context.mutedColor(_muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right,
+                        color: context.mutedColor(_muted),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _panel(
-              onTap: () => context.push(
-                AppRouter.myMoney,
-                // onTap: () => Navigator.of(context).push<void>(
-                //   MaterialPageRoute<void>(
-                //     builder: (_) =>
-                //         StartWorkPage(onStartWork: widget.onStartWork),
-                //   ),
               ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
+              const SizedBox(height: 12),
+              _panel(
+                child: IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _shortcut(
+                          Icons.badge_outlined,
+                          'Dropline card',
+                          chevron: true,
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const DroplineCard(),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: VerticalDivider(
+                          width: 1,
+                          color: context.borderColor(_border),
+                        ),
+                      ),
+                      Expanded(
+                        child: _shortcut(
+                          Icons.workspace_premium_outlined,
+                          'Certificates',
+                          chevron: true,
+                          onTap: () => context.push(AppRouter.certificateList),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.work_outline,
-                      size: 26,
-                      color: context.mutedColor(_muted),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              // const SizedBox(height: 12),
+              // Row(
+              //   children: [
+              //     Expanded(
+              //       child: _panel(
+              //         child: _shortcut(Icons.article_outlined, 'Reports'),
+              //       ),
+              //     ),
+              //     const SizedBox(width: 12),
+              //     Expanded(
+              //       child: _panel(
+              //         child: _shortcut(Icons.account_tree_outlined, 'Handovers'),
+              //       ),
+              //     ),
+              //   ],
+              // ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(child: _text('My projects', 20, bold: true)),
+                  PopupMenuButton<String>(
+                    tooltip: 'Filter projects',
+                    initialValue: _category,
+                    color: context.surfaceColor(_surface),
+                    onSelected: (value) => setState(() => _category = value),
+                    itemBuilder: (_) => [
+                      for (final category in ['All', 'Business', 'Personal'])
+                        CheckedPopupMenuItem(
+                          value: category,
+                          checked: _category == category,
+                          child: _text(category, 14),
+                        ),
+                    ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 12,
+                      ),
+                      child: Row(
                         children: [
-                          _text('My work, My Money', 18, bold: true),
-                          const SizedBox(height: 3),
                           _text(
-                            'Shifts, rates & payments',
+                            _category,
                             14,
+                            color: context.mutedColor(_muted),
+                          ),
+                          Icon(
+                            Icons.expand_more,
+                            size: 18,
                             color: context.mutedColor(_muted),
                           ),
                         ],
                       ),
                     ),
-                    Icon(
-                      Icons.chevron_right,
-                      color: context.mutedColor(_muted),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            _panel(
-              child: IntrinsicHeight(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _shortcut(
-                        Icons.badge_outlined,
-                        'Dropline card',
-                        chevron: true,
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const DroplineCard(),
-                          ),
-                        ),
+                  ),
+                  IconButton.outlined(
+                    tooltip: 'Search projects',
+                    onPressed: () => setState(() {
+                      _showSearch = !_showSearch;
+                      if (!_showSearch) _query = '';
+                    }),
+                    icon: Icon(_showSearch ? Icons.close : Icons.search),
+                    style: IconButton.styleFrom(
+                      foregroundColor: context.mutedColor(_muted),
+                      side: BorderSide(color: context.mutedColor(_muted)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: VerticalDivider(
-                        width: 1,
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: _newProject,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _primaryAccent,
+                      foregroundColor: _background,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      minimumSize: const Size(0, 40),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text(
+                      '+ New',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_showSearch) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  autofocus: true,
+                  onChanged: (value) => setState(() => _query = value),
+                  style: TextStyle(
+                    color: context.foregroundColor(Colors.white),
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'Search projects',
+                    hintStyle: TextStyle(color: context.mutedColor(_muted)),
+                    prefixIcon: Icon(
+                      Icons.search,
+                      color: context.mutedColor(_muted),
+                    ),
+                    filled: true,
+                    fillColor: context.surfaceColor(_surface),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(
                         color: context.borderColor(_border),
                       ),
                     ),
-                    Expanded(
-                      child: _shortcut(
-                        Icons.workspace_premium_outlined,
-                        'Certificates',
-                        chevron: true,
-                        onTap: () => context.push(AppRouter.certificateList),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            // const SizedBox(height: 12),
-            // Row(
-            //   children: [
-            //     Expanded(
-            //       child: _panel(
-            //         child: _shortcut(Icons.article_outlined, 'Reports'),
-            //       ),
-            //     ),
-            //     const SizedBox(width: 12),
-            //     Expanded(
-            //       child: _panel(
-            //         child: _shortcut(Icons.account_tree_outlined, 'Handovers'),
-            //       ),
-            //     ),
-            //   ],
-            // ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(child: _text('My projects', 20, bold: true)),
-                PopupMenuButton<String>(
-                  tooltip: 'Filter projects',
-                  initialValue: _category,
-                  color: context.surfaceColor(_surface),
-                  onSelected: (value) => setState(() => _category = value),
-                  itemBuilder: (_) => [
-                    for (final category in ['All', 'Business', 'Personal'])
-                      CheckedPopupMenuItem(
-                        value: category,
-                        checked: _category == category,
-                        child: _text(category, 14),
-                      ),
-                  ],
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        _text(_category, 14, color: context.mutedColor(_muted)),
-                        Icon(
-                          Icons.expand_more,
-                          size: 18,
-                          color: context.mutedColor(_muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                IconButton.outlined(
-                  tooltip: 'Search projects',
-                  onPressed: () => setState(() {
-                    _showSearch = !_showSearch;
-                    if (!_showSearch) _query = '';
-                  }),
-                  icon: Icon(_showSearch ? Icons.close : Icons.search),
-                  style: IconButton.styleFrom(
-                    foregroundColor: context.mutedColor(_muted),
-                    side: BorderSide(color: context.mutedColor(_muted)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: _newProject,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _primaryAccent,
-                    foregroundColor: _background,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    minimumSize: const Size(0, 40),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  child: const Text(
-                    '+ New',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                   ),
                 ),
               ],
-            ),
-            if (_showSearch) ...[
               const SizedBox(height: 10),
-              TextField(
-                autofocus: true,
-                onChanged: (value) => setState(() => _query = value),
-                style: TextStyle(color: context.foregroundColor(Colors.white)),
-                decoration: InputDecoration(
-                  hintText: 'Search projects',
-                  hintStyle: TextStyle(color: context.mutedColor(_muted)),
-                  prefixIcon: Icon(
-                    Icons.search,
-                    color: context.mutedColor(_muted),
-                  ),
-                  filled: true,
-                  fillColor: context.surfaceColor(_surface),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: context.borderColor(_border)),
-                  ),
-                ),
-              ),
+              _buildProjects(),
             ],
-            const SizedBox(height: 10),
-            _buildProjects(),
-          ],
           ),
         ),
       ),

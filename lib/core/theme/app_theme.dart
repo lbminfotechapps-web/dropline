@@ -9,7 +9,7 @@ class AppThemeController {
   }
 
   static const _preferenceKey = 'white_theme_enabled';
-  final _whiteTheme = ValueNotifier(false);
+  final _whiteTheme = ValueNotifier(true);
   ValueListenable<bool> get whiteTheme => _whiteTheme;
 
   bool _changed = false;
@@ -18,7 +18,7 @@ class AppThemeController {
     try {
       final preferences = await SharedPreferences.getInstance();
       if (!_changed) {
-        _whiteTheme.value = preferences.getBool(_preferenceKey) ?? false;
+        _whiteTheme.value = preferences.getBool(_preferenceKey) ?? true;
       }
     } catch (error) {
       debugPrint('Could not load theme preference: $error');

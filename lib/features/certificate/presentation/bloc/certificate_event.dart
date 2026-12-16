@@ -18,9 +18,20 @@ class StoreCertificateEvent extends CertificateEvent {
 
 class GetCertificateEvent extends CertificateEvent {
   final String userId;
-    final String type;
+  final String type;
 
   const GetCertificateEvent({required this.userId, required this.type});
+
+  @override
+  List<Object?> get props => [userId, type];
+}
+
+
+class GetSentReceivedCardEvent extends CertificateEvent {
+  final String userId;
+  final String type;
+
+  const GetSentReceivedCardEvent({required this.userId, required this.type});
 
   @override
   List<Object?> get props => [userId, type];

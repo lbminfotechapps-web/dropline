@@ -336,7 +336,14 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
       }
 
       sheetClosing = true;
-      _selectSubmittedProject(response.result.first);
+      final created = response.result.first;
+      _selectSubmittedProject(SubmittedProject(
+        projectId: created.projectId,
+        projectName: created.projectName,
+        projectType: 'Personal',
+        companyId: created.companyId,
+        companyName: created.companyName,
+      ));
     } catch (_) {
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         _showSubmissionError('Could not create project. Please try again.');

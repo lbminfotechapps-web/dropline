@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:dropline/features/certificate/domain/usecases/certificate_usecase.dart';
 import 'package:dropline/features/certificate/presentation/bloc/certificate_event.dart';
@@ -13,6 +14,7 @@ class Areabloc extends Bloc<CertificateEvent, Certificatestate> {
   Areabloc({required this.areausecase}) : super(const Certificatestate()) {
     on<StoreCertificateEvent>(_onStoreCertificate);
     on<GetCertificateEvent>(_onGetCertificates);
+    on<GetSentReceivedCardEvent>(_onGetSentReceivedCard);
   }
 
   Future<void> _onStoreCertificate(
@@ -66,6 +68,34 @@ class Areabloc extends Bloc<CertificateEvent, Certificatestate> {
         state.copyWith(
           status: CertificateStatus.failure,
           errorMessage: 'Unable to load certificates.',
+        ),
+      );
+    }
+  }
+
+  FutureOr<void> _onGetSentReceivedCard(
+    GetSentReceivedCardEvent event,
+    Emitter<Certificatestate> emit,
+  ) async {
+    emit(state.copyWith(status: CertificateStatus.loading));
+
+    try {
+      final profile = await areausecase.getSentReceivedCardList(
+        event.userId,
+        event.type,
+      );
+
+      emit(
+        state.copyWith(
+          status: CertificateStatus.success,
+          sharedProfileResponseEntity: profile,
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          status: CertificateStatus.failure,
+          errorMessage: e.toString().replaceFirst('Exception: ', ''),
         ),
       );
     }
