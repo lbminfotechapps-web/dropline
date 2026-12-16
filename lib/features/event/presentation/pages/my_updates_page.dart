@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dropline/core/router/app_router.dart';
 import 'package:intl/intl.dart';
@@ -805,20 +806,39 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
         final text = await showDialog<String>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: Text('Edit note'),
+            backgroundColor: _surface,
+            title: Text(
+              'Edit note',
+              style: TextStyle(color: context.foregroundColor(Colors.white)),
+            ),
             content: TextField(
               controller: controller,
               autofocus: true,
               minLines: 4,
               maxLines: 10,
+              cursorColor: _accent,
+              style: TextStyle(color: context.foregroundColor(Colors.white)),
+              decoration: InputDecoration(
+                enabledBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(color: _border),
+                ),
+                focusedBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(color: _accent),
+                ),
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
+                style: TextButton.styleFrom(foregroundColor: _accent),
                 child: Text('Cancel'),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(dialogContext, controller.text),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _accent,
+                  foregroundColor: _background,
+                ),
                 child: Text('Save'),
               ),
             ],
@@ -1295,6 +1315,55 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
       },
       child: Scaffold(
         backgroundColor: _background,
+        appBar: CustomAppBar(
+          title: 'Records',
+          backgroundColor: _background,
+          height: 52,
+          showBackButton: false,
+          actions: _tab == 0
+              ? [
+                  Tooltip(
+                    message: _filterCount == 0
+                        ? 'Filters'
+                        : 'Filters ($_filterCount active)',
+                    child: OutlinedButton(
+                      onPressed: _loadingProjects ? null : _showFilters,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(44, 44),
+                        padding: EdgeInsets.zero,
+                        foregroundColor: _filterCount == 0
+                            ? context.foregroundColor(Colors.white)
+                            : _accent,
+                        backgroundColor: _surface,
+                        side: BorderSide(color: _border),
+                        shape: const CircleBorder(),
+                      ),
+                      child: Badge(
+                        isLabelVisible: _filterCount > 0,
+                        label: Text('$_filterCount'),
+                        child: const Icon(Icons.filter_list_rounded, size: 23),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: () => setState(() {
+                      _selecting = !_selecting;
+                      _selectedRecords.clear();
+                    }),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      foregroundColor: context.foregroundColor(Colors.white),
+                      backgroundColor: _surface,
+                      side: BorderSide(color: _border),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(_selecting ? 'Cancel' : 'Select'),
+                  ),
+                ]
+              : null,
+        ),
         bottomNavigationBar: _selecting && _tab == 0
             ? SafeArea(
                 child: Padding(
@@ -1304,6 +1373,10 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                         ? null
                         : _showSharePeople,
                     icon: Icon(Icons.share_outlined),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _accent,
+                      foregroundColor: _background,
+                    ),
                     label: Text(
                       '${_selectedRecords.length} selected Ã‚Â· Share',
                     ),
@@ -1320,86 +1393,24 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
               physics: AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(16, 24, 16, 0),
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 0),
                   sliver: SliverToBoxAdapter(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Records',
-                                style: TextStyle(
-                                  color: context.foregroundColor(Colors.white),
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -1.2,
-                                ),
-                              ),
+                        if (_tab != 0)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () => setState(() {
+                                _tab = 0;
+                                _peopleSearch = '';
+                              }),
+                              icon: const Icon(Icons.arrow_back),
+                              label: const Text('Records'),
                             ),
-                            if (_tab != 0)
-                              IconButton(
-                                onPressed: () => setState(() {
-                                  _tab = 0;
-                                  _peopleSearch = '';
-                                }),
-                                icon: Icon(
-                                  Icons.arrow_back,
-                                  color: context.foregroundColor(Colors.white),
-                                ),
-                              ),
-                            if (_tab == 0)
-                              OutlinedButton.icon(
-                                onPressed: _loadingProjects
-                                    ? null
-                                    : _showFilters,
-                                icon: Icon(Icons.tune_rounded, size: 18),
-                                label: Text(
-                                  _filterCount == 0
-                                      ? 'Filters'
-                                      : 'Filters ($_filterCount)',
-                                ),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: _filterCount == 0
-                                      ? context.foregroundColor(Colors.white)
-                                      : _accent,
-                                  backgroundColor: _surface,
-                                  side: BorderSide(color: _border),
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 14,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                              ),
-                            if (_tab == 0) ...[
-                              SizedBox(width: 8),
-                              OutlinedButton.icon(
-                                onPressed: () => setState(() {
-                                  _selecting = !_selecting;
-                                  _selectedRecords.clear();
-                                }),
-                                icon: Icon(
-                                  _selecting ? Icons.close : Icons.checklist,
-                                  size: 18,
-                                ),
-                                label: Text(_selecting ? 'Cancel' : 'Select'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: context.foregroundColor(
-                                    Colors.white,
-                                  ),
-                                  side: BorderSide(color: _border),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        SizedBox(height: 12),
+                          ),
                         if (_tab == 0) ...[
-                          SizedBox(height: 8),
                           if (_projectsFailed)
                             TextButton(
                               onPressed: _loadProjects,
@@ -1409,6 +1420,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             alignment: Alignment.centerLeft,
                             child: DropdownButtonHideUnderline(
                               child: DropdownButton<String>(
+                                isDense: true,
                                 value: _selectedProject ?? '',
                                 dropdownColor: _surface,
                                 icon: Icon(

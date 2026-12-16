@@ -312,7 +312,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                       children: [
                         if (widget.showProjectTypeSelector) ...[
                           label('Business or personal'),
-                          SizedBox(height: 10 * s),
+                          SizedBox(height: 4 * s),
                           Row(
                             children: [true, false]
                                 .map(
@@ -367,7 +367,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                 )
                                 .toList(),
                           ),
-                          SizedBox(height: 10 * s),
+                          SizedBox(height: 6 * s),
                         ],
                         label('Project name', bold: true),
                         SizedBox(height: 3 * s),
@@ -377,7 +377,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                           autofocus: true,
                         ),
                         if (_business && _project.text.trim().isNotEmpty) ...[
-                          SizedBox(height: 15 * s),
+                          SizedBox(height: 6 * s),
                           if (_loadingCompanies) label('Loading companies…'),
                           if (_companies.isNotEmpty && !_showNewCompany) ...[
                             label('Your company', bold: true),
@@ -485,7 +485,6 @@ class _NewProjectPageState extends State<NewProjectPage> {
                             ),
                           ],
                           if (_showNewCompany) ...[
-                            SizedBox(height: 10 * s),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -514,7 +513,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                           if (_selectedCompanyId != null ||
                               (_showNewCompany &&
                                   _company.text.trim().isNotEmpty)) ...[
-                            SizedBox(height: 16 * s),
+                            SizedBox(height: 6 * s),
                             label('Trades', bold: true),
                             SizedBox(height: 3 * s),
                             OutlinedButton(
@@ -596,7 +595,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                               SizedBox(height: 3 * s),
                               field(_otherTrade, hint: 'Enter trade name'),
                             ],
-                            SizedBox(height: 16 * s),
+                            SizedBox(height: 6 * s),
                             Container(
                               padding: EdgeInsets.symmetric(
                                 horizontal: 7 * s,
@@ -618,7 +617,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                           //   label('Select an existing company or tap + New.'),
                         ],
 
-                        const Spacer(),
+                        SizedBox(height: 10 * s),
                         if (_project.text.trim().isNotEmpty &&
                             (!_business ||
                                 (_showNewCompany
