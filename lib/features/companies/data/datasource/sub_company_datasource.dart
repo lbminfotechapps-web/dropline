@@ -7,7 +7,7 @@ import 'package:dropline/features/companies/data/models/invite_people_model.dart
 import '../models/sub_company_model.dart';
 
 abstract class SubCompanyDatasource {
-  Future<List<SubCompanyModel>> getSubCompanies({
+  Future<SubCompanyResponseModel> getSubCompanies({
     required String projectId,
     String subCompanyName = '',
     String companyId = '',
@@ -36,7 +36,7 @@ class SubCompanyDatasourceImpl implements SubCompanyDatasource {
   SubCompanyDatasourceImpl(this.dio);
 
   @override
-  Future<List<SubCompanyModel>> getSubCompanies({
+  Future<SubCompanyResponseModel> getSubCompanies({
     required String projectId,
     String subCompanyName = '',
     String companyId = '',
@@ -63,10 +63,7 @@ class SubCompanyDatasourceImpl implements SubCompanyDatasource {
       );
     final dynamic result = data['result'];
     if (result is! List) throw const FormatException('Invalid subcompany list');
-    return result.map((item) {
-      if (item is! Map) throw const FormatException('Invalid subcompany entry');
-      return SubCompanyModel.fromJson(Map<String, dynamic>.from(item));
-    }).toList();
+    return SubCompanyResponseModel.fromJson(Map<String, dynamic>.from(data));
   }
 
   @override

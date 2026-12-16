@@ -27,7 +27,7 @@ import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/features/me/presentation/pages/me.dart';
 import 'package:dropline/features/auth/presentation/pages/loginpage.dart';
 import 'package:dropline/features/auth/presentation/pages/choose_option.dart';
-import 'package:dropline/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:dropline/features/dashboard/presentation/pages/dashboard_session_page.dart';
 import 'package:dropline/features/event/domain/entities/location_flow_args.dart';
 
 import 'package:dropline/features/event/domain/entities/location_node.dart';
@@ -447,7 +447,7 @@ class AppRouter {
               GoRoute(
                 path: dashboard,
                 name: 'dashboard',
-                builder: (context, state) => const DashboardPage(),
+                builder: (context, state) => const DashboardSessionPage(),
               ),
             ],
           ),

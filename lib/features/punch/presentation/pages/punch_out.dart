@@ -21,9 +21,16 @@ import '../widgets/punch_event_records.dart';
 import '../widgets/punch_out_slide_bar.dart';
 
 class PunchOutPage extends StatefulWidget {
-  const PunchOutPage({super.key, this.isPersonal = false});
+  const PunchOutPage({
+    super.key,
+    this.isPersonal = false,
+    this.inHomeShell = false,
+    this.onClockedOut,
+  });
 
   final bool isPersonal;
+  final bool inHomeShell;
+  final VoidCallback? onClockedOut;
 
   @override
   State<PunchOutPage> createState() => _PunchOutPageState();
@@ -281,7 +288,11 @@ class _PunchOutPageState extends State<PunchOutPage>
             previous.punchInStatus != current.punchInStatus,
         listener: (context, state) {
           if (state.punchInStatus == DashboardStatus.success) {
-            context.go(AppRouter.dashboard);
+            if (widget.onClockedOut != null) {
+              widget.onClockedOut!();
+            } else {
+              context.go(AppRouter.dashboard);
+            }
             AppToast.success('Clocked out successfully.');
           } else if (state.punchInStatus == DashboardStatus.failure) {
             setState(() => _isClockingOut = false);
@@ -464,31 +475,32 @@ class _PunchOutPageState extends State<PunchOutPage>
                   onCompleted: _onClockOut,
                 ),
               ),
-              SizedBox(
-                height: 58,
-                child: Row(
-                  children: [
-                    _navigationTab(
-                      'Dashboard',
-                      Icons.dashboard_rounded,
-                      AppRouter.dashboard,
-                      true,
-                    ),
-                    _navigationTab(
-                      'Workspace',
-                      Icons.scatter_plot_outlined,
-                      AppRouter.me,
-                      false,
-                    ),
-                    _navigationTab(
-                      'Records',
-                      Icons.folder_outlined,
-                      AppRouter.myUpdates,
-                      false,
-                    ),
-                  ],
+              if (!widget.inHomeShell)
+                SizedBox(
+                  height: 58,
+                  child: Row(
+                    children: [
+                      _navigationTab(
+                        'Dashboard',
+                        Icons.dashboard_rounded,
+                        AppRouter.dashboard,
+                        true,
+                      ),
+                      _navigationTab(
+                        'Workspace',
+                        Icons.scatter_plot_outlined,
+                        AppRouter.me,
+                        false,
+                      ),
+                      _navigationTab(
+                        'Records',
+                        Icons.folder_outlined,
+                        AppRouter.myUpdates,
+                        false,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:dropline/features/certificate/data/certificate_model.dart';
+import 'package:dropline/features/certificate/data/shared_profile_model.dart';
 import 'package:dropline/features/certificate/domain/repository/repository.dart';
 
 class CertificateUsecase {
@@ -12,5 +13,10 @@ class CertificateUsecase {
 
   Future<List<CertificateModel>> getCertificateList(String userId,String type) {
     return certificateRepository.getCertificateList(userId,type);
+  }
+
+
+    Future<SharedProfileResponseModel> getSentReceivedCardList(String userId,String type) {
+    return certificateRepository.getSentReceivedCardList(userId,type);
   }
 }

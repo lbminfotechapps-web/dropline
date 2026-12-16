@@ -11,7 +11,7 @@ class SubCompanyRepoImp implements SubCompanyRepo {
   SubCompanyRepoImp(this.datasource);
 
   @override
-  Future<List<SubCompanyEntity>> getSubCompanies({
+  Future<SubCompanyResponseEntity> getSubCompanies({
     required String projectId,
     String subCompanyName = '',
     String companyId = '',

@@ -4,7 +4,7 @@ import 'package:dropline/features/companies/data/models/invite_people_model.dart
 import '../entities/sub_company_entity.dart';
 
 abstract class SubCompanyRepo {
-  Future<List<SubCompanyEntity>> getSubCompanies({
+  Future<SubCompanyResponseEntity> getSubCompanies({
     required String projectId,
     String subCompanyName = '',
     String companyId = '',

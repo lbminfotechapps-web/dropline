@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:dropline/core/theme/app_text_styles.dart';
 
-
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
@@ -23,7 +22,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../widgets/dashboard_project_card.dart';
 import '../widgets/dashboard_slide_button.dart';
-
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -51,7 +49,6 @@ class _DashboardPageState extends State<DashboardPage> {
   Future<void> _selectionSave = Future.value();
   bool _isPreparingPunchIn = false;
   bool _isLoggingOut = false;
-
 
   String _userName = '';
 
@@ -110,7 +107,7 @@ class _DashboardPageState extends State<DashboardPage> {
               required ValueChanged<int> onChanged,
             }) => Expanded(
               child: Container(
-                    height: 176,
+                height: 176,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   color: context.surfaceColor(AppColors.inputBackground),

@@ -7,6 +7,7 @@ import 'package:dropline/features/projectevent/presentation/bloc/project_event_e
 import 'package:dropline/features/projectevent/presentation/bloc/project_event_state.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -180,7 +181,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       .map((e) => e.trim())
       .where((e) => e.isNotEmpty)
       .toList();
-  bool addEvents({bool optional = false}) {
+  bool addEvents({bool optional = false, bool refocus = true}) {
     if (newCategory || closing) return false;
     if (current == null) {
       error('Create a category first');
@@ -201,7 +202,14 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       current!.events.addAll(added);
       addText.clear();
     });
-    FocusManager.instance.primaryFocus?.unfocus();
+    if (refocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !closing && !newCategory) {
+          _eventFocus.requestFocus();
+          SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+        }
+      });
+    }
     save();
     return true;
   }
@@ -257,7 +265,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     if (state is SubmitEventDataLoading) {
       setState(() => closing = true);
     } else if (state is SubmitEventDataSuccess) {
-      _finishSubmission(state.response.message);
+      _finishSubmission();
     } else if (state is SubmitEventDataError) {
       setState(() => closing = false);
       error(state.message);
@@ -326,12 +334,6 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
         addText.clear();
       });
       FocusManager.instance.primaryFocus?.unfocus();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(state.response.message),
-          backgroundColor: Colors.green,
-        ),
-      );
       load();
     } else if (state is SubmitEventCategoryError) {
       setState(() => isCategorySubmitting = false);
@@ -394,7 +396,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     if (closing || loading || loadFailed || newCategory || isCategorySubmitting)
       return;
     if (!saveEdit()) return;
-    if (addText.text.trim().isNotEmpty && !addEvents()) return;
+    if (addText.text.trim().isNotEmpty && !addEvents(refocus: false)) return;
 
     final eventData = <EventDataItem>[
       for (final category in categories)
@@ -434,7 +436,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     );
   }
 
-  Future<void> _finishSubmission(String message) async {
+  Future<void> _finishSubmission() async {
     // Clear only submitted active categories; keep inactive drafts.
     final submittedIds = categories.map((c) => c.id).toSet();
     setState(() {
@@ -453,16 +455,14 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       cleanupFailed = true;
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          cleanupFailed
-              ? 'Events submitted, but draft cleanup failed. Do not resubmit old drafts.'
-              : (message.isEmpty ? 'Events submitted successfully' : message),
+    if (cleanupFailed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Events submitted, but draft cleanup failed. Do not resubmit old drafts.'),
+          backgroundColor: Colors.orange,
         ),
-        backgroundColor: cleanupFailed ? Colors.orange : Colors.green,
-      ),
-    );
+      );
+    }
     setState(() => closing = false);
     Navigator.of(context).pop(true);
   }

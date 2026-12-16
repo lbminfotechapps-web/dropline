@@ -4,7 +4,7 @@ import '../repository/sub_company_repo.dart';
 class GetSubCompaniesUsecase {
   final SubCompanyRepo repository;
   GetSubCompaniesUsecase(this.repository);
-  Future<List<SubCompanyEntity>> call({
+  Future<SubCompanyResponseEntity> call({
     required String projectId,
     String subCompanyName = '',
     String companyId = '',

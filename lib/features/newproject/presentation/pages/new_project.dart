@@ -2,6 +2,7 @@ import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/features/event/presentation/pages/add_event.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_setup_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
@@ -17,7 +18,14 @@ void openCreatedProjectSetup(
 ) {
   navigator.push<void>(
     MaterialPageRoute<void>(
-      builder: (_) => ProjectSetupPage(
+      builder: (_) => project.projectType.trim().toLowerCase() == 'personal'
+          ? AddEventPage(
+              projectId: project.projectId,
+              projectName: project.projectName,
+              isPersonal: true,
+              hideAddEvent: true,
+            )
+          : ProjectSetupPage(
         projectId: project.projectId,
         projectName: project.projectName,
         companyId: project.companyId,
@@ -202,7 +210,16 @@ class _NewProjectPageState extends State<NewProjectPage> {
         return;
       }
 
-      Navigator.of(context).pop(response.result.first);
+      final created = response.result.first;
+      Navigator.of(context).pop(
+        SubmittedProject(
+          projectId: created.projectId,
+          projectName: created.projectName,
+          projectType: projectType,
+          companyId: created.companyId,
+          companyName: created.companyName,
+        ),
+      );
     } catch (_) {
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         _showError('Could not create project. Please try again.');

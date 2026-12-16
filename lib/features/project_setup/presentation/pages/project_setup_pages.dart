@@ -2,17 +2,17 @@
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
-import 'package:dropline/features/companies/presentation/start_work.dart';
+
 import 'package:dropline/features/project_setup/presentation/pages/area_labels.dart';
 import 'package:dropline/features/projectevent/presentation/bloc/project_event_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
-import 'package:dropline/core/router/app_router.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dropline/features/projectevent/presentation/project_event.dart';
 import 'package:dropline/features/companies/presentation/companies_people.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Project configuration menu, styled to match the project setup reference.

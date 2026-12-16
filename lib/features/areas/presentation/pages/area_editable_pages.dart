@@ -130,24 +130,6 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
             .toList();
         if (!mounted) return;
         _roots.addAll(roots);
-        final names = ((data['selectedPath'] as List?) ?? [])
-            .map((e) => e.toString())
-            .toList();
-        List<_AreaNode> siblings = _roots;
-        for (var i = 0; i < names.length && i < 4; i++) {
-          _AreaNode? found;
-          for (final node in siblings) {
-            if (node.name == names[i]) {
-              found = node;
-              break;
-            }
-          }
-          if (found == null) break;
-          _selected[i] = found;
-          siblings = found.children;
-        }
-        _step = (data['step'] is int ? data['step'] as int : 0).clamp(0, 3);
-        if (_step > 0 && _selected[_step - 1] == null) _step = 0;
         _about = (data['aboutAreas'] ?? _about).toString();
       }
     } catch (e) {
