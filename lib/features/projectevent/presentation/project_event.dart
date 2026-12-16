@@ -51,6 +51,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       editText = TextEditingController(),
       categoryText = TextEditingController();
   final _eventFocus = FocusNode();
+  final _editFocus = FocusNode();
   final _categoryFocus = FocusNode();
   int selected = 0;
   int? editing;
@@ -75,6 +76,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   @override
   void dispose() {
     _eventFocus.dispose();
+    _editFocus.dispose();
     _categoryFocus.dispose();
     addText.dispose();
     editText.dispose();
@@ -347,7 +349,53 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     setState(() {
       editing = index;
       editText.text = current!.events[index];
+      editText.selection = TextSelection(baseOffset: 0, extentOffset: editText.text.length);
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && editing == index) {
+        _editFocus.requestFocus();
+        SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+      }
+    });
+  }
+
+  Future<void> _showEventActions(_EventCategory category, String event) async {
+    if (closing || isCategorySubmitting) return;
+    FocusScope.of(context).unfocus();
+    final route = ModalBottomSheetRoute<String>(
+      isScrollControlled: false,
+      backgroundColor: surface,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(Icons.edit, color: white),
+              title: Text('Rename', style: TextStyle(color: white)),
+              onTap: () => Navigator.pop(sheetContext, 'rename'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              title: const Text('Delete', style: TextStyle(color: Colors.redAccent)),
+              onTap: () => Navigator.pop(sheetContext, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final action = await Navigator.of(context).push(route);
+    await route.completed;
+    if (!mounted || current != category) return;
+    final index = category.events.indexOf(event);
+    if (index < 0) return;
+    if (action == 'rename') {
+      startEdit(index);
+    } else if (action == 'delete') {
+      if (!saveEdit()) return;
+      setState(() => category.events.removeAt(index));
+      save();
+      _focusEmptyList();
+    }
   }
 
   bool saveEdit() {
@@ -744,12 +792,15 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                               ],
                             ],
                           ),
-                          // footer: !creating && c!.events.isNotEmpty
-                          //     ? Padding(
-                          //         padding: const EdgeInsets.only(top: 12),
-                          //         child: Text('Added.', style: help),
-                          //       )
-                          //     : null,
+                          footer: !creating && c!.events.isNotEmpty
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: Text(
+                                    'Long-press an event to rename or delete.',
+                                    style: TextStyle(color: muted, fontSize: 12),
+                                  ),
+                                )
+                              : null,
                           buildDefaultDragHandles: false,
                           itemCount: creating ? 0 : c!.events.length,
                           onReorder: reorder,
@@ -766,7 +817,12 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                                   bottom: BorderSide(color: border),
                                 ),
                               ),
-                              child: Row(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onLongPress: isEditing
+                                    ? null
+                                    : () => _showEventActions(c, event),
+                                child: Row(
                                 children: [
                                   ReorderableDragStartListener(
                                     index: index,
@@ -788,7 +844,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                                     child: isEditing
                                         ? TextField(
                                             controller: editText,
-                                            autofocus: true,
+                                            focusNode: _editFocus,
                                             textInputAction:
                                                 TextInputAction.done,
                                             onSubmitted: (_) => saveEdit(),
@@ -824,6 +880,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                                     ),
                                   ),
                                 ],
+                                ),
                               ),
                             );
                           },

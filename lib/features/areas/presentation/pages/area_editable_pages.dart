@@ -7,6 +7,7 @@ import 'package:dropline/features/areas/presentation/bloc/areastate.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -71,6 +72,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   final _input = TextEditingController();
   final _inputFocus = FocusNode();
   final _editName = TextEditingController();
+  final _editFocus = FocusNode();
   _AreaNode? _editingEntry;
   String? _editError;
   final _scroll = ScrollController();
@@ -236,7 +238,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  void _addNames() {
+  void _addNames({bool refocus = true}) {
     final names = _input.text
         .split(RegExp(r'[,\r\n]+'))
         .map((e) => e.trim())
@@ -262,7 +264,14 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       _error = null;
       _notice = '${added.length} added.';
     });
-    FocusScope.of(context).unfocus();
+    if (refocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_submitting) {
+          _inputFocus.requestFocus();
+          SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+        }
+      });
+    }
     _save();
   }
 
@@ -302,9 +311,20 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
 
   void _editItem(_AreaNode node) {
     if (identical(node, _editingEntry) || !_saveEntryEdit()) return;
+    _inputFocus.unfocus();
     setState(() {
       _editingEntry = node;
+      _editError = null;
       _editName.text = node.name;
+      _editName.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: node.name.length,
+      );
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !identical(_editingEntry, node)) return;
+      _editFocus.requestFocus();
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
     });
   }
 
@@ -356,7 +376,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
 
     // Add any names typed into the input but not yet added.
     if (_input.text.trim().isNotEmpty) {
-      _addNames();
+      _addNames(refocus: false);
 
       // _addNames leaves the input unchanged if validation fails.
       if (_input.text.trim().isNotEmpty) return;
@@ -430,6 +450,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     _input.dispose();
     _inputFocus.dispose();
     _editName.dispose();
+    _editFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -509,9 +530,10 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     ),
   );
 
-  void _showItemActions(_AreaNode node) {
-    showModalBottomSheet<void>(
-      context: context,
+  Future<void> _showItemActions(_AreaNode node) async {
+    FocusScope.of(context).unfocus();
+    final route = ModalBottomSheetRoute<String>(
+      isScrollControlled: false,
       backgroundColor: context.surfaceColor(_surface),
       builder: (sheetContext) => SafeArea(
         child: Column(
@@ -524,8 +546,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                 style: TextStyle(color: context.foregroundColor(_white)),
               ),
               onTap: () {
-                Navigator.pop(sheetContext);
-                _editItem(node);
+                Navigator.pop(sheetContext, 'rename');
               },
             ),
             ListTile(
@@ -538,14 +559,21 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                 style: TextStyle(color: Colors.redAccent),
               ),
               onTap: () {
-                Navigator.pop(sheetContext);
-                _deleteItem(node);
+                Navigator.pop(sheetContext, 'delete');
               },
             ),
           ],
         ),
       ),
     );
+    final action = await Navigator.of(context).push(route);
+    await route.completed;
+    if (!mounted) return;
+    if (action == 'rename') {
+      _editItem(node);
+    } else if (action == 'delete') {
+      _deleteItem(node);
+    }
   }
 
   @override
@@ -664,7 +692,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                                         Expanded(
                                           child: TextField(
                                             controller: _editName,
-                                            autofocus: true,
+                                            focusNode: _editFocus,
                                             textInputAction:
                                                 TextInputAction.done,
                                             onSubmitted: (_) =>
@@ -811,7 +839,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                                         ),
                                       ),
                                       const SizedBox(width: 7),
-                                      _addButton(_addNames),
+                                      _addButton(() => _addNames()),
                                     ],
                                   ),
                                 ),
