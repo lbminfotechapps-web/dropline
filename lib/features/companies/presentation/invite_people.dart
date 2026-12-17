@@ -598,8 +598,8 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
                     _saving
                         ? 'Sending…'
                         : (_people.length > 1
-                              ? 'Invite people'
-                              : 'Invite person'),
+                              ? 'Invite people 22'
+                              : 'Invite person 6'),
                   ),
                 ),
               ],
