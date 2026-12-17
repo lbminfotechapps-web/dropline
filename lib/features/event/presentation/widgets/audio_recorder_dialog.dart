@@ -16,10 +16,10 @@ class AudioRecorderDialog extends StatefulWidget {
   final ValueChanged<bool>? onActiveChanged;
 
   @override
-  State<AudioRecorderDialog> createState() => _AudioRecorderDialogState();
+  AudioRecorderDialogState createState() => AudioRecorderDialogState();
 }
 
-class _AudioRecorderDialogState extends State<AudioRecorderDialog>
+class AudioRecorderDialogState extends State<AudioRecorderDialog>
     with WidgetsBindingObserver {
   AudioRecorder? _recorder;
   bool _keepRecording = false;
@@ -89,7 +89,7 @@ class _AudioRecorderDialogState extends State<AudioRecorderDialog>
   Future<void> _stop() async {
     setState(() => _busy = true);
     try {
-      final path = await _recorder!.stop();
+      final path = await _recorder!.stop().timeout(const Duration(seconds: 10));
       _watch.stop();
       _timer?.cancel();
       if (path == null) widget.onActiveChanged?.call(false);
@@ -106,6 +106,28 @@ class _AudioRecorderDialogState extends State<AudioRecorderDialog>
       if (mounted) {
         setState(() => _error = 'Unable to stop recording. Please try again.');
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<bool> finish() async {
+    if (_busy) return false;
+    if (_recording) await _stop();
+    if (!mounted || _recording) return false;
+    final path = _path;
+    if (path == null) return true;
+    setState(() => _busy = true);
+    try {
+      await widget.onAttach!(path);
+      if (!mounted) return false;
+      setState(() { _path = null; _watch.reset(); });
+      widget.onActiveChanged?.call(false);
+      try { await File(path).delete(); } catch (_) {}
+      return true;
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to attach recording. Please try again.');
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -166,24 +188,7 @@ class _AudioRecorderDialogState extends State<AudioRecorderDialog>
               child: IconButton(
                 color: AppColors.primaryText,
                 onPressed: _busy ? null : _recording ? _stop : _path != null
-                    ? () async {
-                        final path = _path!;
-                        setState(() => _busy = true);
-                        try {
-                          await widget.onAttach!(path);
-                          if (mounted) setState(() { _path = null; _watch.reset(); });
-                          widget.onActiveChanged?.call(false);
-                          try {
-                            await File(path).delete();
-                          } catch (_) {
-                            // The attachment has already been copied to the draft.
-                          }
-                        } catch (_) {
-                          if (mounted) setState(() => _error = 'Unable to attach recording. Please try again.');
-                        } finally {
-                          if (mounted) setState(() => _busy = false);
-                        }
-                      }
+                    ? finish
                     : _start,
                 icon: Icon(_recording ? Icons.stop : _path != null ? Icons.check : Icons.mic_none),
               ),

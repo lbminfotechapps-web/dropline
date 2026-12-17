@@ -10,6 +10,8 @@ import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
 import 'package:dropline/core/api_constant/dio_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class InviteCompanyAdminPage extends StatefulWidget {
   const InviteCompanyAdminPage({
@@ -56,9 +58,57 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
   late final CompanyAdminBloc _adminBloc;
   StreamSubscription<CompanyAdminState>? _adminSubscription;
   bool _saving = false;
+  bool _checkingMobile = false;
+  bool? _registeredMobile;
+  String? _mobileError;
+  int _mobileRequest = 0;
+
+  void _mobileChanged(String number) {
+    final request = ++_mobileRequest;
+    setState(() {
+      _registeredMobile = null;
+      _mobileError = null;
+      _checkingMobile = number.length == 10;
+    });
+    if (number.length == 10) _verifyMobile(number, request);
+  }
+
+  Future<void> _verifyMobile(String number, int request) async {
+    try {
+      final response = await sl<Dio>().post(
+        ApiClient.verifyMobileNo,
+        data: FormData.fromMap({'mobile_no': number}),
+      );
+      final data = response.data is String ? jsonDecode(response.data as String) : response.data;
+      if (data is! Map || data['status'] is! bool) throw const FormatException('Invalid verification response');
+      final result = data['result'];
+      if (data['status'] == true && result is! List) throw const FormatException('Invalid verification result');
+      final found = result is List && data['status'] == true && result.whereType<Map>().any((user) =>
+          user['fld_mobile_no']?.toString().replaceAll(RegExp(r'\D'), '') == number &&
+          (user['fld_user_id']?.toString().trim().isNotEmpty ?? false) &&
+          user['fld_isdeleted']?.toString() != '1');
+      if (!mounted || request != _mobileRequest) return;
+      setState(() { _registeredMobile = found; _checkingMobile = false; });
+    } catch (_) {
+      if (!mounted || request != _mobileRequest) return;
+      setState(() { _checkingMobile = false; _mobileError = 'Unable to verify number. Tap to retry.'; });
+    }
+  }
+
+  Future<void> _shareWhatsApp() async {
+    final number = _mobile.text;
+    if (_registeredMobile != false || number.length != 10) return;
+    final uri = Uri.https('wa.me', '/91$number', {
+      'text': 'Please register on Dropline so I can invite you to ${widget.projectName}.',
+    });
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {}
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to open WhatsApp.')));
+  }
 
   Future<void> _submitAdmin() async {
-    if (_saving || !_formKey.currentState!.validate()) return;
+    if (_saving || _registeredMobile != true || _checkingMobile || !_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
       final userId = await sl<SecureStorage>().getUserId();
@@ -261,6 +311,8 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                 SizedBox(height: 3 * s),
                 TextFormField(
                   controller: controller,
+                  inputFormatters: phone ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)] : null,
+                  onChanged: phone ? _mobileChanged : null,
                   keyboardType: phone
                       ? TextInputType.phone
                       : TextInputType.name,
@@ -271,8 +323,9 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                     color: context.foregroundColor(_text),
                     fontSize: 8 * s,
                   ),
-                  validator: (value) =>
-                      value == null || value.trim().isEmpty ? 'Required' : null,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Required'
+                      : phone && value.length != 10 ? 'Enter a 10-digit mobile number' : null,
                   decoration: InputDecoration(
                     hintText: phone ? '+91 *******88888' : 'Amit Desai',
                     hintStyle: TextStyle(
@@ -333,6 +386,10 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                     field('Full name', _name),
                     SizedBox(height: 11 * s),
                     field('Mobile number', _mobile, phone: true),
+                    if (_checkingMobile) label('Checking number...', color: context.mutedColor(_muted)),
+                    if (_registeredMobile == true) label('Registered account found', color: context.accentColor(_primaryAccent)),
+                    if (_registeredMobile == false) label('This number is not registered. Share an invitation on WhatsApp.', color: context.mutedColor(_muted)),
+                    if (_mobileError != null) TextButton(onPressed: () => _mobileChanged(_mobile.text), child: Text(_mobileError!)),
                     SizedBox(height: 11 * s),
                     label('Role', size: 6.5, color: context.mutedColor(_muted)),
                     SizedBox(height: 3 * s),
@@ -491,11 +548,13 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                       ),
                     ),
                     SizedBox(height: 15 * s),
+                    if (_registeredMobile == false)
+                      OutlinedButton.icon(onPressed: _shareWhatsApp, icon: const Icon(Icons.share), label: const Text('Share on WhatsApp')),
                     SizedBox(
                       height: 28 * s,
                       child: FilledButton(
                         onPressed:
-                            _saving ||
+                            _registeredMobile != true || _checkingMobile || _saving ||
                                 _loadingRoles ||
                                 _loadingTasks ||
                                 _taskError != null ||

@@ -195,6 +195,7 @@ class SubCompanyDatasourceImpl implements SubCompanyDatasource {
         ApiClient.getAdminInvite,
         data: FormData.fromMap(params),
       );
+      print('invite people response  $response');
 
       final dynamic decoded = response.data is String
           ? jsonDecode(response.data as String)

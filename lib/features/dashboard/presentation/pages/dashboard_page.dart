@@ -635,23 +635,22 @@ class _DashboardPageState extends State<DashboardPage> {
                             ),
                           ),
                         ),
-                        Center(
-                          child: TextButton.icon(
-                            onPressed: _isPersonalProject
-                                ? _editClockInTime
-                                : null,
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            label: const Text('Edit'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: context.mutedColor(
-                                Color(0xFFADC6D9),
-                              ),
-                              textStyle: context.themedText(
-                                AppTextStyles.labelMedium,
+                        if (_isPersonalProject)
+                          Center(
+                            child: TextButton.icon(
+                              onPressed: _editClockInTime,
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                              label: const Text('Edit'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: context.mutedColor(
+                                  Color(0xFFADC6D9),
+                                ),
+                                textStyle: context.themedText(
+                                  AppTextStyles.labelMedium,
+                                ),
                               ),
                             ),
                           ),
-                        ),
                         const Spacer(flex: 5),
                         Showcase(
                           key: _projectShowcaseKey,

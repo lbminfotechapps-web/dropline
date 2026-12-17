@@ -75,7 +75,12 @@ class CategoryEventsRemoteDataSource {
         'POST $endpoint HTTP ${response.statusCode} response: ${response.data}',
       );
     }
-    return _result(response.data, 'events').map((item) {
+    final data = response.data is String ? jsonDecode(response.data as String) : response.data;
+    if (data is Map && data['status'] == false &&
+        RegExp(r'^(records? not found|no (records?|events?)( found)?|events? not found)[.!]?$' , caseSensitive: false).hasMatch((data['message']?.toString() ?? '').trim())) {
+      return [];
+    }
+    return _result(data, 'events').map((item) {
       final id = item['fld_pro_event_det_id']?.toString().trim() ?? '';
       final name = item['fld_event_name']?.toString().trim() ?? '';
       if (id.isEmpty || name.isEmpty) {

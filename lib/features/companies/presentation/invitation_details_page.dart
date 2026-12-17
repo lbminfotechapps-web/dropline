@@ -15,7 +15,7 @@ class InvitationDetailsPage extends StatelessWidget {
 
   final String companyName;
   final InvitePeopleEntity person;
-  final SubCompanyDetailEntity detail;
+  final SubCompanyDetailEntity? detail;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +55,7 @@ class InvitationDetailsPage extends StatelessWidget {
       backgroundColor: background,
       appBar: CustomAppBar(
         title: 'Invitation',
-        subtitle: detail.projectName.isEmpty ? null : detail.projectName,
+        subtitle: detail == null || detail!.projectName.isEmpty ? null : detail!.projectName,
       ),
       body: SafeArea(
         child: Center(
@@ -69,7 +69,7 @@ class InvitationDetailsPage extends StatelessWidget {
                   Expanded(
                     child: ListView(
                       children: [
-                        Container(
+                        if (companyName.isNotEmpty || (detail?.projectName.isNotEmpty ?? false)) Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
                             color: surface,
@@ -86,10 +86,10 @@ class InvitationDetailsPage extends StatelessWidget {
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              if (detail.projectName.isNotEmpty) ...[
+                              if (detail?.projectName.isNotEmpty ?? false) ...[
                                 const SizedBox(height: 6),
                                 Text(
-                                  detail.projectName,
+                                  detail!.projectName,
                                   style: TextStyle(color: muted, fontSize: 12),
                                 ),
                               ],
@@ -107,9 +107,9 @@ class InvitationDetailsPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          detail.roleName.isEmpty
+                          detail == null || detail!.roleName.isEmpty
                               ? 'Team member'
-                              : detail.roleName,
+                              : detail!.roleName,
                           style: TextStyle(color: muted),
                         ),
                         const SizedBox(height: 20),

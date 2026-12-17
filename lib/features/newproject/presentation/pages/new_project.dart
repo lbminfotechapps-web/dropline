@@ -27,6 +27,7 @@ void openCreatedProjectSetup(
             )
           : ProjectSetupPage(
         projectId: project.projectId,
+        projectMobile: project.projectMobile,
         projectName: project.projectName,
         companyId: project.companyId,
         companyName: project.companyName,
@@ -211,13 +212,27 @@ class _NewProjectPageState extends State<NewProjectPage> {
       }
 
       final created = response.result.first;
+      var projectMobile = '';
+      try {
+        final login = await sl<SecureStorage>().readLoginResponse();
+        final user = login?.result.firstOrNull;
+        if (user?.userId.trim() == userId.trim()) {
+          projectMobile = user?.mobileNo.trim() ?? '';
+        }
+      } catch (_) {
+        // The contractor type service remains available if login details cannot be read.
+      }
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       Navigator.of(context).pop(
         SubmittedProject(
           projectId: created.projectId,
           projectName: created.projectName,
           projectType: projectType,
-          companyId: created.companyId,
-          companyName: created.companyName,
+          companyId: created.companyId.trim().isNotEmpty ? created.companyId : companyId,
+          companyName: created.companyName.trim().isNotEmpty
+              ? created.companyName
+              : (_showNewCompany ? companyName : (_companies[companyId] ?? '')),
+          projectMobile: projectMobile,
         ),
       );
     } catch (_) {

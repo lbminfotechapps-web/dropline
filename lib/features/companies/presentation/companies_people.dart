@@ -254,13 +254,13 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
 
   void _viewInvite(
     InvitePeopleEntity person,
-    SubCompanyDetailEntity detail,
+    SubCompanyDetailEntity? detail,
     CompanyEntity? company,
   ) {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => InvitationDetailsPage(
-          companyName: company?.companyName ?? detail.subCompanyName,
+          companyName: company?.companyName ?? detail?.subCompanyName ?? '',
           person: person,
           detail: detail,
         ),
@@ -633,8 +633,11 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
             }
             if (inviteState is! GetInvitePeopleSuccess)
               return const SizedBox.shrink();
-            final members = <(InvitePeopleEntity, SubCompanyDetailEntity)>[];
+            final members = <(InvitePeopleEntity, SubCompanyDetailEntity?)>[];
             for (final person in inviteState.response.result) {
+              if (person.subCompanyDetails.isEmpty) {
+                members.add((person, null));
+              }
               for (final detail in person.subCompanyDetails) {
                 members.add((person, detail));
               }
@@ -673,7 +676,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
 
   Widget _personCard(
     InvitePeopleEntity person,
-    SubCompanyDetailEntity detail,
+    SubCompanyDetailEntity? detail,
     CompanyEntity? company,
   ) {
     final initials = person.name
@@ -706,7 +709,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                 _label(person.name, size: 12, weight: FontWeight.w600),
                 const SizedBox(height: 3),
                 _label(
-                  detail.roleName.isEmpty ? 'Team member' : detail.roleName,
+                  detail == null || detail.roleName.isEmpty ? 'Team member' : detail.roleName,
                   size: 10,
                   color: _muted,
                 ),

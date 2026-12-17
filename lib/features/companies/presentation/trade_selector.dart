@@ -42,7 +42,11 @@ Future<Set<String>?> showTradeSelection(
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) => AlertDialog(
         backgroundColor: context.surfaceColor(AppColors.surface),
-        title: const Text('Select trades'),
+        surfaceTintColor: Colors.transparent,
+        title: Text(
+          'Select trades',
+          style: TextStyle(color: context.foregroundColor(AppColors.textPrimary)),
+        ),
         content: SizedBox(
           width: 360,
           child: SingleChildScrollView(
@@ -52,7 +56,15 @@ Future<Set<String>?> showTradeSelection(
                 for (final trade in trades.entries)
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(trade.value),
+                    title: Text(
+                      trade.value,
+                      style: TextStyle(color: context.foregroundColor(AppColors.textPrimary)),
+                    ),
+                    activeColor: context.accentColor(AppColors.primary),
+                    checkColor: WhiteAppTheme.isEnabled(context)
+                        ? Colors.white
+                        : AppColors.primaryText,
+                    side: BorderSide(color: context.mutedColor(AppColors.textSecondary)),
                     value: selected.contains(trade.key),
                     onChanged: (checked) => setDialogState(() {
                       if (checked == true) {
@@ -69,10 +81,12 @@ Future<Set<String>?> showTradeSelection(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
+            style: TextButton.styleFrom(foregroundColor: context.mutedColor(AppColors.textSecondary)),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, selected),
+            style: TextButton.styleFrom(foregroundColor: context.accentColor(AppColors.primary)),
             child: const Text('Done'),
           ),
         ],

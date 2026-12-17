@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:dropline/core/di/global_di.dart';
+import 'package:dropline/features/event/domain/usecases/load_event_options.dart';
 
 class ProjectEventPage extends StatefulWidget {
   const ProjectEventPage({
@@ -57,6 +59,12 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   int? editing;
   bool newCategory = false, loading = true, closing = false, loadFailed = false;
   bool isCategorySubmitting = false;
+  bool _loadingExistingEvents = false;
+  String? _existingEventsError;
+  List<String> _existingEvents = [];
+  final Map<String, Set<String>> _serverEventNames = {};
+  final Set<String> _newCategoryNames = {};
+  int _eventsRequest = 0;
   String? _selectAfterRefresh;
   List<_EventCategory> _cachedCategories = [];
   Future<void> pendingSave = Future.value();
@@ -86,13 +94,44 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
 
   void _focusEmptyList() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || loading || closing || newCategory) return;
+      if (!mounted || loading || closing || newCategory || _loadingExistingEvents) return;
       if (current == null) {
         _categoryFocus.requestFocus();
       } else if (current!.events.isEmpty) {
         _eventFocus.requestFocus();
       }
     });
+  }
+
+  Future<void> _loadExistingEvents() async {
+    final category = current;
+    final request = ++_eventsRequest;
+    if (category == null || category.id.isEmpty) {
+      setState(() { _existingEvents = []; _loadingExistingEvents = false; _existingEventsError = null; });
+      return;
+    }
+    if (_newCategoryNames.remove(category.name.trim().toLowerCase())) {
+      setState(() { _existingEvents = []; _serverEventNames[category.id] = {}; _loadingExistingEvents = false; _existingEventsError = null; });
+      return;
+    }
+    setState(() { _existingEvents = []; _loadingExistingEvents = true; _existingEventsError = null; });
+    try {
+      final events = await sl<LoadEventOptions>().events(widget.loginUserId, widget.projectId, category.id);
+      if (!mounted || request != _eventsRequest) return;
+      setState(() {
+        _existingEvents = events.map((event) => event.name).toList();
+        final names = _existingEvents.map((name) => name.trim().toLowerCase()).toSet();
+        _serverEventNames[category.id] = names;
+        category.events = [
+          ..._existingEvents,
+          ...category.events.where((name) => !names.contains(name.trim().toLowerCase())),
+        ];
+        _loadingExistingEvents = false;
+      });
+    } catch (_) {
+      if (!mounted || request != _eventsRequest) return;
+      setState(() { _loadingExistingEvents = false; _existingEventsError = 'Unable to load events.'; });
+    }
   }
 
   void error(String message) {
@@ -158,7 +197,11 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       ),
     );
     return jsonEncode(
-      [...categories, ...inactive].map((c) => c.toJson()).toList(),
+      [...categories, ...inactive].map((c) => {
+        'id': c.id,
+        'name': c.name,
+        'events': c.events.where((name) => !(_serverEventNames[c.id]?.contains(name.trim().toLowerCase()) ?? false)).toList(),
+      }).toList(),
     );
   }
 
@@ -223,6 +266,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       selected = index;
       addText.clear();
     });
+    _loadExistingEvents();
     _focusEmptyList();
   }
 
@@ -313,6 +357,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
         loadFailed = false;
         _selectAfterRefresh = null;
       });
+      _loadExistingEvents();
       _focusEmptyList();
       save();
     } else if (state is GetEventCategoryError) {
@@ -325,6 +370,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     } else if (state is SubmitEventCategoryLoading) {
       setState(() => isCategorySubmitting = true);
     } else if (state is SubmitEventCategorySuccess) {
+      _newCategoryNames.add(state.categoryName.trim().toLowerCase());
       setState(() {
         _selectAfterRefresh = state.categoryName;
         newCategory = false;
@@ -449,6 +495,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     final eventData = <EventDataItem>[
       for (final category in categories)
         for (final name in category.events)
+          if (!(_serverEventNames[category.id]?.contains(name.trim().toLowerCase()) ?? false))
           EventDataItem(eventCategoryId: category.id, eventName: name.trim()),
     ];
     if (eventData.isEmpty) {
@@ -541,7 +588,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   Widget build(BuildContext context) {
     final c = current;
     final creating = newCategory || c == null;
-    final canAddEvents = !creating && !closing && !isCategorySubmitting;
+    final canAddEvents = !creating && !closing && !isCategorySubmitting && !_loadingExistingEvents && _existingEventsError == null;
     final accent = WhiteAppTheme.isEnabled(context)
         ? const Color(0xFF1752E8)
         : context.accentColor(primaryAccent);
@@ -789,6 +836,10 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                                   ],
                                 ),
                                 const SizedBox(height: 25),
+                                if (_loadingExistingEvents)
+                                  const Center(child: CircularProgressIndicator())
+                                else if (_existingEventsError != null)
+                                  TextButton(onPressed: _loadExistingEvents, child: Text('$_existingEventsError Tap to retry.'))
                               ],
                             ],
                           ),

@@ -54,7 +54,9 @@ Future<List<String>> loadContractorTypes({
   return result
       .cast<String>()
       .map((type) => type.trim())
-      .where((type) => type.isNotEmpty && type.toLowerCase() != 'main contractor')
+      .where(
+        (type) => type.isNotEmpty && type.toLowerCase() != 'main contractor',
+      )
       .toSet()
       .toList();
 }
