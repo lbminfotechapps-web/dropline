@@ -155,11 +155,34 @@ class CompanyAdminDatasource {
         );
       }
     } on DioException catch (e) {
-      print('Invite Person API error: ${e.message}');
-      print('Response: ${e.response?.data}');
-      print('HTTP status: ${e.response?.statusCode}');
+      debugPrint('Invite Person API error: ${e.message}');
+      debugPrint('HTTP status: ${e.response?.statusCode}');
 
       final responseData = e.response?.data;
+
+      if (responseData != null) {
+        // 1. Strip HTML tags to isolate the actual SQL/PHP error text
+        final rawText = responseData.toString();
+        final cleanText = rawText
+            .replaceAll(
+              RegExp(r'<style[^>]*>[\s\S]*?</style>'),
+              '',
+            ) // Remove CSS
+            .replaceAll(RegExp(r'<[^>]*>'), ' ') // Remove HTML tags
+            .replaceAll(RegExp(r'\s+'), ' ') // Collapse extra spaces/newlines
+            .trim();
+
+        // 2. Print in 800-character chunks so Logcat never cuts it off
+        const chunkSize = 800;
+        for (var i = 0; i < cleanText.length; i += chunkSize) {
+          final end = (i + chunkSize < cleanText.length)
+              ? i + chunkSize
+              : cleanText.length;
+          debugPrint(
+            'FULL ERROR [${i ~/ chunkSize}]: ${cleanText.substring(i, end)}',
+          );
+        }
+      }
 
       final errorMessage = responseData is Map
           ? responseData['message']?.toString()

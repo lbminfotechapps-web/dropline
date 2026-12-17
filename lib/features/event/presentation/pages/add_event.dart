@@ -104,6 +104,7 @@ class _AddEventPageState extends State<AddEventPage> {
   bool _cameraOpen = false;
   bool _noteVoiceOpen = false;
   bool _voiceActive = false;
+  final _recorderKey = GlobalKey<AudioRecorderDialogState>();
   final _cameraActions = EventCameraActions();
   EventHierarchySelection? _pendingHierarchy;
   final _draftDate = DateTime.now();
@@ -410,8 +411,8 @@ class _AddEventPageState extends State<AddEventPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Remove attachment?'),
-        content: const Text('Are you sure you want to remove this attachment?'),
+        title: const Text('Delete Permanently?'),
+        content: const Text('Cannot be undone.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -419,7 +420,7 @@ class _AddEventPageState extends State<AddEventPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('OK'),
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -812,7 +813,7 @@ class _AddEventPageState extends State<AddEventPage> {
         onPopInvokedWithResult: (didPop, result) {
           if (!didPop) {
             if (_noteVoiceOpen) {
-              if (!_voiceActive) setState(() => _noteVoiceOpen = false);
+              _closeNoteVoice();
               return;
             }
             _message(
@@ -883,6 +884,15 @@ class _AddEventPageState extends State<AddEventPage> {
     );
   }
 
+  Future<void> _closeNoteVoice() async {
+    if (_voiceActive &&
+        !(await (_recorderKey.currentState?.finish() ?? Future.value(false))))
+      return;
+    if (!mounted) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _noteVoiceOpen = false);
+  }
+
   Widget _buildNoteVoiceScreen() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -893,9 +903,7 @@ class _AddEventPageState extends State<AddEventPage> {
             children: [
               IconButton(
                 color: context.foregroundColor(AppColors.textPrimary),
-                onPressed: _voiceActive
-                    ? null
-                    : () => setState(() => _noteVoiceOpen = false),
+                onPressed: _closeNoteVoice,
                 icon: const Icon(Icons.arrow_back_ios_new, size: 18),
               ),
               Expanded(
@@ -920,7 +928,7 @@ class _AddEventPageState extends State<AddEventPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Write',
+                        'Writegbgdb',
                         style: context.themedText(AppTextStyles.bodyMedium),
                       ),
                       const SizedBox(height: 8),
@@ -939,6 +947,7 @@ class _AddEventPageState extends State<AddEventPage> {
                   child: Column(
                     children: [
                       AudioRecorderDialog(
+                        key: _recorderKey,
                         onActiveChanged: (active) =>
                             setState(() => _voiceActive = active),
                         onAttach: (path) =>
@@ -963,12 +972,7 @@ class _AddEventPageState extends State<AddEventPage> {
               backgroundColor: AppColors.primary,
               foregroundColor: AppColors.primaryText,
             ),
-            onPressed: _voiceActive
-                ? null
-                : () {
-                    FocusScope.of(context).unfocus();
-                    setState(() => _noteVoiceOpen = false);
-                  },
+            onPressed: _closeNoteVoice,
             child: const Text('Save'),
           ),
         ],
@@ -1518,11 +1522,7 @@ class _AddEventPageState extends State<AddEventPage> {
       // Tag editing remains available if local history cannot be read.
     }
     if (!mounted || !_canEdit || scope != _scope) return;
-    final controller = TextEditingController(
-      text: item.tag.isNotEmpty
-          ? item.tag
-          : (recentTags.isEmpty ? '' : recentTags.first),
-    );
+    final controller = TextEditingController(text: item.tag);
     setState(() => _editingTag = true);
     String? tag;
     try {

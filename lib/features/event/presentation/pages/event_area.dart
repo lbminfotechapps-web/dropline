@@ -190,6 +190,9 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
   static const _muted = Color(0xFFB5C4D1);
   static const _border = Color(0xFF607589);
   _Step _step = _Step.summary;
+  bool _showSearch = false;
+  final _sheetKey = GlobalKey();
+  double? _summaryHeight;
   List<EventArea> _selectedPath = [];
   final List<EventArea> _path = [];
   EventArea? _room;
@@ -234,8 +237,12 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
     _search.dispose(); _name.dispose(); _firstEvent.dispose(); super.dispose();
   }
   void _go(_Step step) {
+    if (_step == _Step.summary) {
+      _summaryHeight = _sheetKey.currentContext?.size?.height;
+    }
     FocusScope.of(context).unfocus();
     _search.clear();
+    _showSearch = false;
     _error = null;
     _step = step;
   }
@@ -414,16 +421,34 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
                   colorScheme: const ColorScheme.dark(primary: _accent, surface: _bg),
                 ),
           child: Material(
+            key: _sheetKey,
             color: context.backgroundColor(_bg), borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             clipBehavior: Clip.antiAlias,
             child: SafeArea(top: false, child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: (media.size.height - media.viewInsets.bottom - media.padding.top) * (media.viewInsets.bottom > 0 ? .93 : .65)),
+              constraints: BoxConstraints(
+                minHeight: _step == _Step.category && _summaryHeight != null
+                    ? _summaryHeight!.clamp(0.0, (media.size.height - media.viewInsets.bottom - media.padding.top) * (media.viewInsets.bottom > 0 ? .93 : .65))
+                    : 0,
+                maxHeight: (media.size.height - media.viewInsets.bottom - media.padding.top) * (media.viewInsets.bottom > 0 ? .93 : .65),
+              ),
               child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: Column(
                 mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: context.mutedColor(_muted), borderRadius: BorderRadius.circular(5)))),
                   Row(children: [
                     if (_step != _Step.summary) IconButton(onPressed: _busy ? null : _back, icon: const Icon(Icons.arrow_back)),
                     Expanded(child: Text(_title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+                    if (_step == _Step.area || _step == _Step.category || _step == _Step.event)
+                      IconButton(
+                        tooltip: _showSearch ? 'Hide search' : 'Search',
+                        onPressed: _busy ? null : () => setState(() {
+                          _showSearch = !_showSearch;
+                          if (!_showSearch) {
+                            _search.clear();
+                            FocusScope.of(context).unfocus();
+                          }
+                        }),
+                        icon: const Icon(Icons.search),
+                      ),
                     IconButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
                   ]),
                   Flexible(child: SingleChildScrollView(key: ValueKey('$_step:$_depth'), child: Column(
@@ -501,7 +526,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
         return [
           if (_activeAreaPath.isNotEmpty) _breadcrumb(_pathLabel),
           Row(children: [Expanded(child: _caption(_level)), _newButton(() => setState(() { _name.clear(); _go(_Step.newArea); }))]),
-          if (children.isNotEmpty) _field(_search, 'Search ${_level.toLowerCase()}', search: true),
+          if (_showSearch && children.isNotEmpty) _field(_search, 'Search ${_level.toLowerCase()}', search: true),
           for (final area in areas) _row(area.name, () => _chooseArea(area), selected: _room?.key == area.key, next: !last),
           if (children.isEmpty)
             Padding(
@@ -530,7 +555,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
         if (_repo.categories.isEmpty) return [_caption('No categories found for this project')];
         final categories = _repo.categories.where((c) => _matches(c.name)).toList();
         return [if (_selectedPath.isNotEmpty) _caption(_selectedPath.map((a) => a.name).join(' > ')),
-          _field(_search, 'Search categories', search: true),
+          if (_showSearch) _field(_search, 'Search categories', search: true),
           for (final category in categories) _row(category.name, () => _chooseCategory(category), selected: _workingCategory?.id == category.id, next: true),
           if (categories.isEmpty) _empty(),
         ];
@@ -545,7 +570,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
           ] else if (_events.isEmpty)
             _caption('No events found for this category')
           else ...[
-            _field(_search, 'Search ${_events.length} events', search: true),
+            if (_showSearch) _field(_search, 'Search ${_events.length} events', search: true),
             for (final event in events) _row(event.name, () => setState(() => _workingEvent = event), selected: _workingEvent?.id == event.id),
             if (events.isEmpty) _empty(),
           ],

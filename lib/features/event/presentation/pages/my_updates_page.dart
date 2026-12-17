@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dropline/core/api_constant/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
@@ -8,6 +9,18 @@ import 'package:go_router/go_router.dart';
 import 'package:dropline/core/router/app_router.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:dropline/features/companies/presentation/bloc/sub_company_bloc.dart';
+import 'package:dropline/features/companies/presentation/bloc/sub_company_event.dart';
+import 'package:dropline/features/companies/presentation/bloc/sub_company_state.dart';
+import 'package:dropline/features/companies/domain/entities/invite_people_entity.dart';
+import 'package:dropline/core/api_constant/dio_client.dart';
+import 'package:dropline/features/event/data/datasources/record_share_datasource.dart';
+import 'package:dropline/features/event/data/repositories/share_record_repo_imp.dart';
+import 'package:dropline/features/event/domain/usecases/share_recording_usecases.dart';
+import 'package:dropline/features/event/presentation/bloc/share_recording_bloc.dart';
+import 'package:dropline/features/event/presentation/bloc/share_recording_event.dart';
+import 'package:dropline/features/event/presentation/bloc/share_recording_state.dart';
 import 'dart:convert';
 import 'package:dropline/features/pdf_editor_page.dart';
 import 'photo_editor_page.dart';
@@ -56,13 +69,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
   int _tab = 0;
   bool _selecting = false;
   final Set<EventDraftRecord> _selectedRecords = {};
-  static const _people = [
-    'Rahul Patil',
-    'Amit Sharma',
-    'Priya Deshmukh',
-    'Vishal Jadhav',
-    'Sneha Kadam',
-  ];
+  SubCompanyBloc? _sharedPeopleBloc;
   Map<String, List<String>> _sent = {};
   String _peopleSearch = '';
   String? _sharingKey;
@@ -82,6 +89,29 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
   void initState() {
     super.initState();
     _refresh();
+  }
+
+  Future<void> _loadSharedPeople() async {
+    final bloc = _sharedPeopleBloc ??= sl<SubCompanyBloc>();
+    try {
+      final userId = (await sl<SecureStorage>().getUserId()).trim();
+      if (!mounted || bloc.isClosed) return;
+      if (userId.isEmpty) throw StateError('Please sign in again.');
+      bloc.add(GetInvitePeopleEvent(loginUserId: userId));
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to load people. Please sign in again.'),
+          ),
+        );
+    }
+  }
+
+  @override
+  void dispose() {
+    _sharedPeopleBloc?.close();
+    super.dispose();
   }
 
   bool get _useApiProjects => sl.isRegistered<GetProjectsUseCase>();
@@ -540,7 +570,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
               future: future,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return dropdown(const {}, 'Loading $plural…');
+                  return dropdown(const {}, 'Loading $pluralÃ¢â‚¬Â¦');
                 }
                 if (snapshot.hasError) {
                   final error = snapshot.error;
@@ -1221,7 +1251,6 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     );
   }
 
-
   Widget _verticalDetail(String label, String value, {int? maxLines = 2}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1377,9 +1406,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                       backgroundColor: _accent,
                       foregroundColor: _background,
                     ),
-                    label: Text(
-                      '${_selectedRecords.length} selected Ã‚Â· Share',
-                    ),
+                    label: Text('${_selectedRecords.length} File selected'),
                   ),
                 ),
               )
@@ -1461,7 +1488,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                                 child: Text(
                                                   name.isEmpty
                                                       ? (_loadingProjects
-                                                            ? 'Loading projects…'
+                                                            ? 'Loading projectsÃ¢â‚¬Â¦'
                                                             : 'All projects')
                                                       : name,
                                                   overflow:
@@ -1570,12 +1597,9 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                   tooltip: 'Shared records',
                                   color: _surface,
                                   icon: Icon(Icons.more_horiz, color: _muted),
-                                  onSelected: (value) => setState(() {
-                                    _tab = value;
-                                    _peopleSearch = '';
-                                    _selecting = false;
-                                    _selectedRecords.clear();
-                                  }),
+                                  onSelected: (value) {
+                                    _showSharePeople(mode: value);
+                                  },
                                   itemBuilder: (_) => [
                                     PopupMenuItem(
                                       value: 1,
@@ -1749,257 +1773,476 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     ),
   );
 
-  Future<void> _showSharePeople() async {
-    String? selectedPerson;
-    var search = '';
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (pageContext) => StatefulBuilder(
-          builder: (context, update) {
-            final people = _people
-                .where(
-                  (name) => name.toLowerCase().contains(search.toLowerCase()),
-                )
-                .toList();
-            return Scaffold(
-              backgroundColor: _background,
-              appBar: AppBar(
-                backgroundColor: _background,
-                foregroundColor: context.foregroundColor(Colors.white),
-                title: Text('Share Files'),
-              ),
-              body: SafeArea(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        '${_selectedRecords.length} files selected Ã‚Â· Choose a person',
-                        style: TextStyle(
-                          color: context.foregroundColor(Colors.white),
-                        ),
-                      ),
-                      SizedBox(height: 20),
-                      _peopleSearchField(
-                        (value) => update(() => search = value),
-                      ),
-                      SizedBox(height: 16),
-                      Expanded(
-                        child: people.isEmpty
-                            ? Center(
-                                child: Text(
-                                  'No matching people',
-                                  style: TextStyle(color: _muted),
-                                ),
-                              )
-                            : ListView(
-                                children: [
-                                  for (final name in people)
-                                    _personTile(
-                                      name,
-                                      'Team member',
-                                      choosing: true,
-                                      selected: selectedPerson == name,
-                                      onTap: () =>
-                                          update(() => selectedPerson = name),
-                                    ),
-                                ],
-                              ),
-                      ),
-                      FilledButton.icon(
-                        onPressed: selectedPerson == null
-                            ? null
-                            : () async {
-                                final name = selectedPerson!;
-                                final keys = {
-                                  ...?_sent[name],
-                                  ..._selectedRecords.map(_recordKey),
-                                }.toList();
-                                final updated = {..._sent, name: keys};
-                                try {
-                                  if (_sharingKey != null) {
-                                    final saved =
-                                        await (await SharedPreferences.getInstance())
-                                            .setString(
-                                              _sharingKey!,
-                                              jsonEncode(updated),
-                                            );
-                                    if (!saved)
-                                      throw StateError('Unable to save shares');
-                                  }
-                                  if (!mounted || !pageContext.mounted) return;
-                                  setState(() {
-                                    _sent = updated;
-                                    _selectedRecords.clear();
-                                    _selecting = false;
-                                    _tab = 1;
-                                    _peopleSearch = '';
-                                  });
-                                  Navigator.pop(pageContext);
-                                  ScaffoldMessenger.of(
-                                    this.context,
-                                  ).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Records saved locally for $name',
-                                      ),
-                                    ),
-                                  );
-                                } catch (_) {
-                                  if (pageContext.mounted)
-                                    ScaffoldMessenger.of(
-                                      pageContext,
-                                    ).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Could not save the share. Please try again.',
-                                        ),
-                                      ),
-                                    );
-                                }
-                              },
-                        icon: Icon(Icons.send_outlined),
-                        label: Text('Share ${_selectedRecords.length} Files'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _accent,
-                          foregroundColor: _background,
-                          minimumSize: Size.fromHeight(50),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
+  Future<void> _showSharePeople({int mode = 0}) async {
+    String userId;
+    try {
+      userId = (await sl<SecureStorage>().getUserId()).trim();
+      if (userId.isEmpty) throw StateError('Missing user ID');
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to load people. Please sign in again.'),
+          ),
+        );
+      return;
+    }
+    if (!mounted) return;
+    final bloc = sl<SubCompanyBloc>();
+    final shareBloc = ShareRecordingBloc(
+      shareRecordingUsecases: ShareRecordingUsecases(
+        shareRecordRepo: ShareRecordRepoImp(RecordShareDatasource(DioClient())),
       ),
     );
-  }
-
-  List<EventDraftRecord> _receivedRecords(String name) => [
-    EventDraftRecord(
-      date: DateTime.now(),
-      projectName: 'Sample',
-      item: EventDraftItem(
-        id: 'sample-$name-1',
-        type: EventItemType.note,
-        name: 'Site observation',
-        text: 'Sample record shared by $name.',
-      ),
-    ),
-    EventDraftRecord(
-      date: DateTime.now(),
-      projectName: 'Sample',
-      item: EventDraftItem(
-        id: 'sample-$name-2',
-        type: EventItemType.note,
-        name: 'Progress update',
-        text: 'Sample progress update from $name.',
-      ),
-    ),
-  ];
-
-  void _openSharedPerson(String name, bool received) {
-    final keys = _sent[name] ?? [];
-    final records = received
-        ? _receivedRecords(name)
-        : _records
-              .where((record) => keys.contains(_recordKey(record)))
-              .toList();
-    var filter = 0;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => StatefulBuilder(
-          builder: (context, update) {
-            final visible = records
-                .where(
-                  (record) =>
-                      filter == 0 ||
-                      (filter == 1 &&
-                          record.item.type == EventItemType.photo) ||
-                      (filter == 2 &&
-                          (record.item.type == EventItemType.note ||
-                              record.item.type == EventItemType.pdf)),
-                )
-                .toList();
-            return Scaffold(
-              backgroundColor: _background,
-              appBar: AppBar(
-                backgroundColor: _background,
-                foregroundColor: context.foregroundColor(Colors.white),
-                title: Text(name),
-              ),
-              body: Column(
-                children: [
-                  Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Row(
+    bloc.add(GetInvitePeopleEvent(loginUserId: userId));
+    InvitePeopleEntity? selectedPerson;
+    var sharing = false;
+    var search = '';
+    var showSearch = false;
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: _background,
+        builder: (pageContext) => StatefulBuilder(
+          builder: (context, update) => BlocBuilder<SubCompanyBloc, SubCompanyState>(
+            bloc: bloc,
+            builder: (context, state) {
+              final allPeople = state is GetInvitePeopleSuccess
+                  ? state.response.result
+                  : <InvitePeopleEntity>[];
+              final people = allPeople
+                  .where(
+                    (person) =>
+                        person.name.toLowerCase().contains(
+                          search.toLowerCase(),
+                        ) ||
+                        person.mobileNo.contains(search),
+                  )
+                  .toList();
+              return SizedBox(
+                height: MediaQuery.sizeOf(context).height * .7,
+                child: SafeArea(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      8,
+                      16,
+                      16 + MediaQuery.viewInsetsOf(context).bottom,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        for (final entry in [
-                          'All',
-                          'Photos',
-                          'Notes/PDF',
-                        ].indexed)
-                          Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 2),
-                              child: TextButton(
-                                onPressed: () =>
-                                    update(() => filter = entry.$1),
-                                style: TextButton.styleFrom(
-                                  backgroundColor: filter == entry.$1
-                                      ? _accent
-                                      : _surface,
-                                  foregroundColor: filter == entry.$1
-                                      ? _background
-                                      : context.foregroundColor(Colors.white),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                mode == 0
+                                    ? 'Share files'
+                                    : mode == 1
+                                    ? 'Shared with'
+                                    : 'Shared by',
+                                style: TextStyle(
+                                  color: context.foregroundColor(Colors.white),
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
                                 ),
-                                child: Text(entry.$2),
                               ),
+                            ),
+                            IconButton(
+                              tooltip: showSearch ? 'Hide search' : 'Search',
+                              onPressed: () => update(() {
+                                showSearch = !showSearch;
+                                if (!showSearch) {
+                                  search = '';
+                                  FocusScope.of(context).unfocus();
+                                }
+                              }),
+                              icon: const Icon(Icons.search),
+                            ),
+                            IconButton(
+                              tooltip: 'Close',
+                              onPressed: sharing
+                                  ? null
+                                  : () => Navigator.pop(pageContext),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                        if (mode == 0)
+                          Text(
+                            '${_selectedRecords.length} files selected Choose a person',
+                            style: TextStyle(
+                              color: context.foregroundColor(Colors.white),
+                            ),
+                          ),
+                        if (showSearch) ...[
+                          const SizedBox(height: 12),
+                          _peopleSearchField(
+                            (value) => update(() => search = value),
+                          ),
+                        ],
+                        SizedBox(height: 16),
+                        Expanded(
+                          child:
+                              state is SubCompanyLoading ||
+                                  state is SubCompanyInitial
+                              ? const Center(child: CircularProgressIndicator())
+                              : state is SubCompanyError
+                              ? Center(
+                                  child: TextButton(
+                                    onPressed: () => bloc.add(
+                                      GetInvitePeopleEvent(loginUserId: userId),
+                                    ),
+                                    child: const Text(
+                                      'Unable to load people. Tap to retry.',
+                                    ),
+                                  ),
+                                )
+                              : people.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    'No matching people',
+                                    style: TextStyle(color: _muted),
+                                  ),
+                                )
+                              : ListView(
+                                  children: [
+                                    for (final person in people)
+                                      _personTile(
+                                        person.name,
+                                        person.mobileNo,
+                                        choosing: mode == 0,
+                                        selected:
+                                            selectedPerson?.userId ==
+                                            person.userId,
+                                        onTap: () {
+                                          if (mode == 0) {
+                                            update(
+                                              () => selectedPerson = person,
+                                            );
+                                          } else {
+                                            Navigator.pop(pageContext);
+                                            _openSharedPerson(
+                                              person,
+                                              mode == 2,
+                                              userId,
+                                            );
+                                          }
+                                        },
+                                      ),
+                                  ],
+                                ),
+                        ),
+                        if (mode == 0)
+                          FilledButton.icon(
+                            onPressed: selectedPerson == null || sharing
+                                ? null
+                                : () async {
+                                    final files = <Map<String, dynamic>>[];
+                                    for (final record in _selectedRecords) {
+                                      final parts = record.item.id.split(':');
+                                      final id = parts.length == 4
+                                          ? int.tryParse(parts.last)
+                                          : null;
+                                      final expectedKind =
+                                          record.item.type == EventItemType.note
+                                          ? 'note'
+                                          : 'file';
+                                      if (!record.isRemote ||
+                                          id == null ||
+                                          id <= 0 ||
+                                          parts[2] != expectedKind) {
+                                        ScaffoldMessenger.of(
+                                          pageContext,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Only saved server records can be shared.',
+                                            ),
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      files.add({
+                                        'file_type': switch (record.item.type) {
+                                          EventItemType.photo => 'IMAGE',
+                                          EventItemType.note => 'NOTE',
+                                          EventItemType.pdf => 'PDF',
+                                          EventItemType.audio => 'AUDIO',
+                                        },
+                                        'file_id': id,
+                                      });
+                                    }
+                                    update(() => sharing = true);
+                                    try {
+                                      final currentUser =
+                                          (await sl<SecureStorage>()
+                                                  .getUserId())
+                                              .trim();
+                                      if (currentUser != userId)
+                                        throw StateError(
+                                          'Your sign-in changed. Please reopen sharing.',
+                                        );
+                                      final result = shareBloc.stream
+                                          .firstWhere(
+                                            (state) =>
+                                                state.status ==
+                                                    ShareRecordingStatus
+                                                        .success ||
+                                                state.status ==
+                                                    ShareRecordingStatus
+                                                        .failure,
+                                          );
+                                      shareBloc.add(
+                                        ShareRecordingDataEvent(
+                                          jsonData: {
+                                            'login_user_id': userId,
+                                            'share_to_user_id':
+                                                selectedPerson!.userId,
+                                            'files_arr': jsonEncode(files),
+                                          },
+                                        ),
+                                      );
+                                      final state = await result;
+                                      if (state.status ==
+                                          ShareRecordingStatus.failure)
+                                        throw Exception(state.errorMessage);
+                                      if (!mounted || !pageContext.mounted)
+                                        return;
+                                      setState(() {
+                                        _selectedRecords.clear();
+                                        _selecting = false;
+                                        _tab = 0;
+                                        _peopleSearch = '';
+                                      });
+                                      Navigator.pop(pageContext);
+                                      ScaffoldMessenger.of(
+                                        this.context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Records shared successfully.',
+                                          ),
+                                        ),
+                                      );
+                                    } catch (error) {
+                                      if (pageContext.mounted)
+                                        ScaffoldMessenger.of(
+                                          pageContext,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'Could not share records: ${error.toString().replaceFirst('Exception: ', '')}',
+                                            ),
+                                          ),
+                                        );
+                                    } finally {
+                                      if (pageContext.mounted)
+                                        update(() => sharing = false);
+                                    }
+                                  },
+                            icon: Icon(Icons.send_outlined),
+                            label: Text(
+                              sharing
+                                  ? 'Sharing...'
+                                  : 'Share ${_selectedRecords.length} Files',
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _accent,
+                              foregroundColor: _background,
+                              minimumSize: Size.fromHeight(50),
                             ),
                           ),
                       ],
                     ),
                   ),
-                  Expanded(
-                    child: visible.isEmpty
-                        ? Center(
-                            child: Text(
-                              'No matching records.',
-                              style: TextStyle(color: _muted),
-                            ),
-                          )
-                        : GridView.builder(
-                            padding: EdgeInsets.all(16),
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 3,
-                                  crossAxisSpacing: 8,
-                                  mainAxisSpacing: 8,
-                                ),
-                            itemCount: visible.length,
-                            itemBuilder: (context, index) =>
-                                _recordCard(visible[index]),
-                          ),
-                  ),
-                ],
-              ),
-            );
-          },
+                ),
+              );
+            },
+          ),
         ),
+      );
+    } finally {
+      await bloc.close();
+      await shareBloc.close();
+    }
+  }
+
+  Future<void> _openSharedPerson(
+    InvitePeopleEntity person,
+    bool received,
+    String userId,
+  ) async {
+    final bloc = ShareRecordingBloc(
+      shareRecordingUsecases: ShareRecordingUsecases(
+        shareRecordRepo: ShareRecordRepoImp(RecordShareDatasource(DioClient())),
       ),
     );
+    void load() => bloc.add(
+      SendReceivedRecordsEvent(
+        userId: userId,
+        sentUserId: person.userId,
+        type: received ? 'Received' : 'Send',
+      ),
+    );
+    load();
+    var filter = 0;
+    bool matches(String type, int selected) {
+      final value = type.trim().toUpperCase();
+      if (selected == 0) return true;
+      if (selected == 1) return value == 'IMAGE' || value == 'PHOTO';
+      return value == 'NOTE' ||
+          value == 'AUDIO' ||
+          value == 'VOICE' ||
+          value == 'RECORDING' ||
+          value == 'PDF';
+    }
+
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (pageContext) => StatefulBuilder(
+            builder: (context, update) => Scaffold(
+              backgroundColor: pageContext.backgroundColor(
+                const Color(0xFF0C2938),
+              ),
+              appBar: AppBar(title: Text(person.name)),
+              body: BlocBuilder<ShareRecordingBloc, ShareRecordingState>(
+                bloc: bloc,
+                builder: (context, state) {
+                  if (state.status == ShareRecordingStatus.initial ||
+                      state.status == ShareRecordingStatus.loading) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (state.status == ShareRecordingStatus.failure) {
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(state.errorMessage ?? 'Unable to load records.'),
+                          TextButton(
+                            onPressed: load,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  final records = <EventDraftRecord>[];
+                  for (final shared in state.sharedFilesResponseEntity?.result ?? []) {
+                    final date = DateTime.tryParse(shared.date) ?? DateTime.now();
+                    for (final note in shared.notesArray) {
+                      final text = note is Map
+                          ? (note['fld_note'] ?? note['note'] ?? '').toString()
+                          : note.toString();
+                      if (filter != 1) {
+                        records.add(EventDraftRecord(
+                          date: date, projectId: '',
+                          item: EventDraftItem(id: '${date.microsecondsSinceEpoch}', type: EventItemType.note, name: 'Note', text: text),
+                        ));
+                      }
+                    }
+                    for (final file in shared.filesArray) {
+                      final type = file.type.isEmpty ? shared.fileType : file.type;
+                      if (!matches(type, filter)) continue;
+                      final itemType = switch (type.toUpperCase()) {
+                        'IMAGE' || 'PHOTO' => EventItemType.photo,
+                        'AUDIO' || 'VOICE' || 'RECORDING' => EventItemType.audio,
+                        'PDF' => EventItemType.pdf,
+                        _ => null,
+                      };
+                      if (itemType == null) continue;
+                      final path = file.fileName.trim();
+                      final uri = path.isEmpty ? null : Uri.parse(ApiClient.imageRecord).resolve(path);
+                      records.add(EventDraftRecord(
+                        date: date, projectId: '', remoteUrl: uri,
+                        item: EventDraftItem(id: '${date.microsecondsSinceEpoch}', type: itemType, name: path),
+                      ));
+                    }
+                  }
+                  final groups = <DateTime, List<EventDraftRecord>>{};
+                  for (final record in records) {
+                    final day = DateTime(record.date.year, record.date.month, record.date.day);
+                    groups.putIfAbsent(day, () => []).add(record);
+                  }
+                  final days = groups.keys.toList()..sort((a, b) => b.compareTo(a));
+                  return Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                        child: Row(
+                          children: [
+                            for (final entry in [
+                              'All',
+                              'Photos',
+                              'Notes/Voice',
+                            ].indexed)
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 2,
+                                  ),
+                                  child: TextButton(
+                                    onPressed: () =>
+                                        update(() => filter = entry.$1),
+                                    style: TextButton.styleFrom(
+                                      backgroundColor: filter == entry.$1
+                                          ? _accent
+                                          : _surface,
+                                      foregroundColor: filter == entry.$1
+                                          ? _background
+                                          : context.foregroundColor(
+                                              Colors.white,
+                                            ),
+                                    ),
+                                    child: Text(entry.$2),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: records.isEmpty
+                            ? const Center(
+                                child: Text('No matching shared records.'),
+                              )
+                            : CustomScrollView(slivers: [
+                                for (final day in days) ...[
+                                  SliverPadding(
+                                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                                    sliver: SliverToBoxAdapter(child: Row(children: [
+                                      Expanded(child: Text(_dayLabel(day), style: TextStyle(color: context.foregroundColor(Colors.white), fontSize: 20, fontWeight: FontWeight.w600))),
+                                      Text(DateFormat(day.year == DateTime.now().year ? 'd MMM' : 'd MMM yyyy').format(day), style: TextStyle(color: _muted, fontSize: 12)),
+                                    ])),
+                                  ),
+                                  SliverPadding(
+                                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                                    sliver: SliverGrid(
+                                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 6, crossAxisSpacing: 6),
+                                      delegate: SliverChildBuilderDelegate((context, index) => _recordCard(groups[day]![index], readOnly: true), childCount: groups[day]!.length),
+                                    ),
+                                  ),
+                                ],
+                              ]),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      await bloc.close();
+    }
   }
 
   Widget _sharedPeople() {
     final received = _tab == 2;
-    final names = (received ? _people.take(3).toList() : _sent.keys.toList())
-        .where(
-          (name) => name.toLowerCase().contains(_peopleSearch.toLowerCase()),
-        )
-        .toList();
     return Padding(
       padding: EdgeInsets.all(16),
       child: Column(
@@ -2017,24 +2260,65 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
           _peopleSearchField((value) => setState(() => _peopleSearch = value)),
           SizedBox(height: 12),
           Expanded(
-            child: names.isEmpty
-                ? Center(
-                    child: Text(
-                      _peopleSearch.isNotEmpty
-                          ? 'No matching people'
-                          : 'No shared records yet',
-                      style: TextStyle(color: _muted),
-                    ),
-                  )
-                : ListView(
-                    children: [
-                      for (final name in names)
-                        _personTile(
-                          name,
-                          '${received ? _receivedRecords(name).length : (_sent[name]?.length ?? 0)} files shared',
-                          onTap: () => _openSharedPerson(name, received),
-                        ),
-                    ],
+            child: _sharedPeopleBloc == null
+                ? const Center(child: CircularProgressIndicator())
+                : BlocBuilder<SubCompanyBloc, SubCompanyState>(
+                    bloc: _sharedPeopleBloc,
+                    builder: (context, state) {
+                      if (state is SubCompanyInitial ||
+                          state is SubCompanyLoading)
+                        return const Center(child: CircularProgressIndicator());
+                      if (state is SubCompanyError)
+                        return Center(
+                          child: TextButton(
+                            onPressed: _loadSharedPeople,
+                            child: const Text(
+                              'Unable to load people. Tap to retry.',
+                            ),
+                          ),
+                        );
+                      final people = state is GetInvitePeopleSuccess
+                          ? state.response.result
+                                .where(
+                                  (person) =>
+                                      person.name.toLowerCase().contains(
+                                        _peopleSearch.toLowerCase(),
+                                      ) ||
+                                      person.mobileNo.contains(_peopleSearch),
+                                )
+                                .toList()
+                          : <InvitePeopleEntity>[];
+                      return people.isEmpty
+                          ? Center(
+                              child: Text(
+                                _peopleSearch.isNotEmpty
+                                    ? 'No matching people'
+                                    : 'No invited people found',
+                                style: TextStyle(color: _muted),
+                              ),
+                            )
+                          : ListView(
+                              children: [
+                                for (final person in people)
+                                  _personTile(
+                                    person.name,
+                                    person.mobileNo,
+                                    onTap: () async {
+                                      final userId =
+                                          (await sl<SecureStorage>()
+                                                  .getUserId())
+                                              .trim();
+                                      if (mounted && userId.isNotEmpty)
+                                        _openSharedPerson(
+                                          person,
+                                          received,
+                                          userId,
+                                        );
+                                    },
+                                  ),
+                              ],
+                            );
+                    },
                   ),
           ),
         ],
@@ -2094,12 +2378,12 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     ),
   );
 
-  Widget _recordCard(EventDraftRecord record) {
+  Widget _recordCard(EventDraftRecord record, {bool readOnly = false}) {
     final selected = _selectedRecords.contains(record);
     final photo = record.item.type == EventItemType.photo;
     final voice = record.item.type == EventItemType.audio;
     final time = record.createdAt;
-    final label = time == null ? '' : DateFormat('HH:mm').format(time);
+    final label = readOnly || time == null ? '' : DateFormat('HH:mm').format(time);
     return Semantics(
       button: true,
       label: '${record.item.type.name} ${_recordProjectName(record)} $label',
@@ -2115,7 +2399,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () {
-            if (!_selecting) {
+            if (readOnly || !_selecting) {
               _open(record);
               return;
             }
@@ -2220,7 +2504,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                 builder: (context, constraints) => Text(
                                   record.item.type == EventItemType.note
                                       ? record.item.text
-                                      : record.item.name,
+                                      : 'Tap to open',
                                   maxLines: (constraints.maxHeight / 17)
                                       .floor()
                                       .clamp(1, 4),

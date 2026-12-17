@@ -148,7 +148,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
       EventItemType.photo => 'Photo',
     };
     return Material(
-      color: const Color(0xFF234256),
+      color: context.surfaceColor(const Color(0xFF234256)),
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -180,7 +180,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
                       child: Text(
                         label,
                         style: TextStyle(
-                          color: context.foregroundColor(Colors.white),
+                          color: Colors.white,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -192,7 +192,9 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF3A596E)),
+                  border: Border.all(
+                    color: context.borderColor(const Color(0xFF3A596E)),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,16 +219,18 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
                             ),
                           ),
                         ),
-                        Text(
-                          label,
-                          style: TextStyle(
-                            color: context.mutedColor(AppColors.textSecondary),
-                            fontSize: 10,
-                          ),
-                        ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    if (label.isNotEmpty)
+                      Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: context.mutedColor(AppColors.textSecondary),
+                          fontSize: 11,
+                        ),
+                      ),
+                    const SizedBox(height: 4),
                     Expanded(
                       child: Text(
                         item.type == EventItemType.note
@@ -304,35 +308,18 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
             LayoutBuilder(
               builder: (context, constraints) {
                 final records = groups[date]!;
-                final width = (constraints.maxWidth - 10) / 2;
-                return Column(
-                  children: [
-                    for (var index = 0; index < records.length; index += 2)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: SizedBox(
-                          height:
-                              records[index].item.type == EventItemType.photo ||
-                                  (index + 1 < records.length &&
-                                      records[index + 1].item.type ==
-                                          EventItemType.photo)
-                              ? width * .48
-                              : 78,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(child: _card(records[index])),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: index + 1 < records.length
-                                    ? _card(records[index + 1])
-                                    : const SizedBox.shrink(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
+                final width = (constraints.maxWidth - 20) / 3;
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: records.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    mainAxisExtent: width < 110 ? 110 : width,
+                  ),
+                  itemBuilder: (context, index) => _card(records[index]),
                 );
               },
             ),
