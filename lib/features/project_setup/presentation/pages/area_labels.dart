@@ -1,7 +1,8 @@
 ﻿import 'dart:convert';
 
 import 'package:dropline/core/di/global_di.dart';
-import 'package:dropline/core/router/app_router.dart';
+import 'package:dropline/core/router/bottom_navigation.dart';
+import 'package:dropline/features/areas/presentation/pages/area_editable_pages.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
@@ -108,6 +109,33 @@ class _AreaLabelsState extends State<AreaLabels> {
   static const initialValues = ['Building', 'Level', 'Apartment', 'Room'];
   late List<String> labels;
   bool loading = true;
+  WorkspaceExitScope? _workspaceScope;
+  late final Future<bool> Function() _workspaceHandler = _openWorkspace;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = WorkspaceExitScope.maybeOf(context);
+    if (_workspaceScope?.controller != scope?.controller) {
+      _workspaceScope?.controller.unregister(_workspaceHandler);
+      _workspaceScope = scope;
+      scope?.controller.register(_workspaceHandler);
+    }
+  }
+
+  Future<bool> _openWorkspace() async {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return true;
+    final workspace = _workspaceScope;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    workspace?.goToWorkspace();
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _workspaceScope?.controller.unregister(_workspaceHandler);
+    super.dispose();
+  }
   String get keyName =>
       'area_setup_v2_${widget.projectId.isEmpty ? widget.projectName : widget.projectId}';
 
@@ -186,16 +214,16 @@ class _AreaLabelsState extends State<AreaLabels> {
     if (widget.returnResult) {
       context.pop(result);
     } else {
-      context.push(
-        Uri(
-          path: AppRouter.areas,
-          queryParameters: {
-            'projectName': widget.projectName,
-            'projectId': widget.projectId,
-            'loginUserId': userId,
-          },
-        ).toString(),
-        extra: result,
+      Navigator.of(context).push(
+        MaterialPageRoute<Map<String, dynamic>>(
+          builder: (_) => AreaEditablePage(
+            projectName: widget.projectName,
+            projectId: widget.projectId,
+            loginUserId: userId,
+            labels: List<String>.of(labels),
+            aboutAreas: widget.initialAboutAreas ?? '',
+          ),
+        ),
       );
     }
   }
@@ -206,6 +234,7 @@ class _AreaLabelsState extends State<AreaLabels> {
     final muted = context.mutedColor(const Color(0xFF9FC1D5));
     final surface = context.surfaceColor(const Color(0xFF123448));
     final border = context.borderColor(const Color(0xFF31576B));
+    final accent = context.accentColor(AppColors.primary);
     return Scaffold(
       backgroundColor: context.backgroundColor(const Color(0xFF092A3B)),
       appBar: CustomAppBar(title: 'Area labels', subtitle: widget.projectName),
@@ -261,7 +290,7 @@ class _AreaLabelsState extends State<AreaLabels> {
                                     children: [
                                       Icon(
                                         Icons.account_tree_outlined,
-                                        color: AppColors.primary,
+                                        color: accent,
                                         size: 23,
                                       ),
                                       const SizedBox(width: 12),
@@ -291,16 +320,16 @@ class _AreaLabelsState extends State<AreaLabels> {
                                           ],
                                         ),
                                       ),
-                                      const Icon(
+                                      Icon(
                                         Icons.edit_outlined,
-                                        color: AppColors.primary,
+                                        color: accent,
                                         size: 17,
                                       ),
                                       const SizedBox(width: 4),
-                                      const Text(
+                                      Text(
                                         'Edit',
                                         style: TextStyle(
-                                          color: AppColors.primary,
+                                          color: accent,
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -322,8 +351,10 @@ class _AreaLabelsState extends State<AreaLabels> {
                       child: FilledButton(
                         onPressed: _continue,
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: const Color(0xFF092A3B),
+                          backgroundColor: accent,
+                          foregroundColor: WhiteAppTheme.isEnabled(context)
+                              ? Colors.white
+                              : AppColors.primaryText,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),

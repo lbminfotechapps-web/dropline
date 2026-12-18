@@ -415,11 +415,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: Icon(Icons.edit, color: white),
-              title: Text('Rename', style: TextStyle(color: white)),
-              onTap: () => Navigator.pop(sheetContext, 'rename'),
-            ),
+       
             ListTile(
               leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
               title: const Text('Delete', style: TextStyle(color: Colors.redAccent)),
@@ -589,23 +585,23 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     final c = current;
     final creating = newCategory || c == null;
     final canAddEvents = !creating && !closing && !isCategorySubmitting && !_loadingExistingEvents && _existingEventsError == null;
-    final accent = WhiteAppTheme.isEnabled(context)
-        ? const Color(0xFF1752E8)
-        : context.accentColor(primaryAccent);
+    final accent = context.accentColor(primaryAccent);
     final inputFill = context.backgroundColor(const Color(0xFF123449));
     final help = TextStyle(fontSize: 12, color: muted);
 
     Widget button(
       String label,
       VoidCallback? onPressed, {
-      double height = 50,
+      double? height = 50,
     }) => SizedBox(
       height: height,
       child: FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
           backgroundColor: accent,
-          foregroundColor: Colors.white,
+          foregroundColor: WhiteAppTheme.isEnabled(context)
+              ? Colors.white
+              : AppColors.primaryText,
           padding: const EdgeInsets.symmetric(horizontal: 24),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -810,30 +806,32 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                                   ],
                                 ),
                                 const SizedBox(height: 20),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: TextField(
-                                        controller: addText,
-                                        focusNode: _eventFocus,
-                                        enabled: canAddEvents,
-                                        minLines: 2,
-                                        maxLines: 5,
-                                        style: TextStyle(
-                                          color: white,
-                                          fontSize: 15,
+                                IntrinsicHeight(
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(
+                                        child: TextField(
+                                          controller: addText,
+                                          focusNode: _eventFocus,
+                                          enabled: canAddEvents,
+                                          minLines: 2,
+                                          maxLines: 5,
+                                          style: TextStyle(
+                                            color: white,
+                                            fontSize: 15,
+                                          ),
+                                          decoration: input('New event...'),
                                         ),
-                                        decoration: input('New event...'),
                                       ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    button(
-                                      'Add',
-                                      canAddEvents ? addEvents : null,
-                                      height: 64,
-                                    ),
-                                  ],
+                                      const SizedBox(width: 10),
+                                      button(
+                                        'Add',
+                                        canAddEvents ? addEvents : null,
+                                        height: null,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                                 const SizedBox(height: 25),
                                 if (_loadingExistingEvents)
@@ -847,7 +845,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                               ? Padding(
                                   padding: const EdgeInsets.only(top: 12),
                                   child: Text(
-                                    'Long-press an event to rename or delete.',
+                                    'Long-press to delete event.',
                                     style: TextStyle(color: muted, fontSize: 12),
                                   ),
                                 )

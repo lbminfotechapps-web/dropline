@@ -36,6 +36,7 @@ class InvitePeopleModel extends InvitePeopleEntity {
   const InvitePeopleModel({
     required super.userId,
     required super.createdBy,
+      required super.invitedDate,
     required super.name,
     required super.mobileNo,
     required super.subCompanyDetails,
@@ -50,6 +51,7 @@ class InvitePeopleModel extends InvitePeopleEntity {
     return InvitePeopleModel(
       userId: json['fld_user_id']?.toString() ?? '',
       createdBy: json['fld_created_by']?.toString() ?? '',
+       invitedDate: json['invite_date']?.toString() ?? '',
       name: json['fld_name']?.toString() ?? '',
       mobileNo: json['fld_mobile_no']?.toString() ?? '',
       subCompanyDetails: subCompanyJson is List

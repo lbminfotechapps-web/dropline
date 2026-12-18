@@ -14,6 +14,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   final ValueNotifier<int> _dashboardRefresh = ValueNotifier(0);
+  final WorkspaceExitController _workspaceExit = WorkspaceExitController();
 
   @override
   void dispose() {
@@ -39,7 +40,16 @@ class _HomeShellState extends State<HomeShell> {
     ),
   ];
 
-  void _onTabTapped(int index) {
+  Future<void> _onTabTapped(int index) async {
+    if (index == 1 && widget.navigationShell.currentIndex == 1 &&
+        _workspaceExit.onWorkspaceRequested != null) {
+      if (!await _workspaceExit.onWorkspaceRequested!()) return;
+      if (!mounted) return;
+    }
+    _navigateToTab(index);
+  }
+
+  void _navigateToTab(int index) {
     if (index == 0) _dashboardRefresh.value++;
     widget.navigationShell.goBranch(
       index,
@@ -60,9 +70,13 @@ class _HomeShellState extends State<HomeShell> {
       },
       child: Scaffold(
         backgroundColor: context.backgroundColor(Color(0xFF0C2938)),
-        body: DashboardRefreshScope(
-          notifier: _dashboardRefresh,
-          child: widget.navigationShell,
+        body: WorkspaceExitScope(
+          controller: _workspaceExit,
+          goToWorkspace: () => _navigateToTab(1),
+          child: DashboardRefreshScope(
+            notifier: _dashboardRefresh,
+            child: widget.navigationShell,
+          ),
         ),
         bottomNavigationBar: SafeArea(
           top: false,
@@ -131,6 +145,80 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
   }
+}
+
+class WorkspaceExitController {
+  final List<Future<bool> Function()> _handlers = [];
+
+  Future<bool> Function()? get onWorkspaceRequested =>
+      _handlers.isEmpty ? null : _handlers.last;
+
+  void register(Future<bool> Function() handler) {
+    _handlers.remove(handler);
+    _handlers.add(handler);
+  }
+
+  void unregister(Future<bool> Function() handler) => _handlers.remove(handler);
+}
+
+class WorkspaceExitScope extends InheritedWidget {
+  const WorkspaceExitScope({
+    super.key,
+    required this.controller,
+    required this.goToWorkspace,
+    required super.child,
+  });
+
+  final WorkspaceExitController controller;
+  final VoidCallback goToWorkspace;
+
+  static WorkspaceExitScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WorkspaceExitScope>();
+
+  @override
+  bool updateShouldNotify(WorkspaceExitScope oldWidget) =>
+      controller != oldWidget.controller;
+}
+
+class WorkspaceDirectExit extends StatefulWidget {
+  const WorkspaceDirectExit({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<WorkspaceDirectExit> createState() => _WorkspaceDirectExitState();
+}
+
+class _WorkspaceDirectExitState extends State<WorkspaceDirectExit> {
+  WorkspaceExitScope? _scope;
+  late final Future<bool> Function() _handler = _openWorkspace;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = WorkspaceExitScope.maybeOf(context);
+    if (_scope?.controller != scope?.controller) {
+      _scope?.controller.unregister(_handler);
+      _scope = scope;
+      scope?.controller.register(_handler);
+    }
+  }
+
+  Future<bool> _openWorkspace() async {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return true;
+    final scope = _scope;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    scope?.goToWorkspace();
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _scope?.controller.unregister(_handler);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class DashboardRefreshScope extends InheritedNotifier<ValueNotifier<int>> {

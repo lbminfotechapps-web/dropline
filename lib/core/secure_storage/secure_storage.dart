@@ -4,16 +4,30 @@ import 'package:dropline/features/dashboard/data/model/inpunch_response_entity.d
 import 'package:dropline/features/dashboard/domain/entity/inpunch_entity.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:dropline/features/auth/data/model/login_response_model.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SecureStorage {
   final FlutterSecureStorage storage;
   static const loginResponseKey = 'login_response';
 
   static const punchInResponseKey = 'punch_in_result';
+  static const _installationMarkerKey = 'secure_session_installation_initialized';
 
   SecureStorage(this.storage);
 
   SecureStorage.withStorage(FlutterSecureStorage storage) : this(storage);
+
+  /// iOS Keychain data can outlive the app installation. Clear the session
+  /// before reading it when the app's installation marker is missing.
+  Future<void> resetSessionOnFreshIosInstall() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (preferences.getBool(_installationMarkerKey) == true) return;
+    await clearLoginResponse();
+    await clearPunchInResult();
+    if (!await preferences.setBool(_installationMarkerKey, true)) {
+      throw StateError('Could not save installation marker.');
+    }
+  }
 
   Future<void> saveLoginResponse(LoginResponseModel response) => storage.write(
     key: loginResponseKey,

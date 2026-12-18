@@ -287,10 +287,12 @@ class _MePageState extends State<MePage> {
         );
     if (mounted && project != null) {
       _projectBloc.add(FetchProjectsEvent(userId));
-      openCreatedProjectSetup(
-        Navigator.of(context, rootNavigator: true),
-        project,
-      );
+      if (project.projectType.trim().toLowerCase() != 'personal') {
+        openCreatedProjectSetup(
+          Navigator.of(context, rootNavigator: true),
+          project,
+        );
+      }
     }
   }
 
@@ -353,6 +355,7 @@ class _MePageState extends State<MePage> {
                             companyId: project.companyId,
                             projectName: project.projectName,
                             companyName: project.companyName,
+                            tradeName: project.tradeName,
                             showCompanyInSubtitle: false,
                           ),
                         ),
@@ -615,8 +618,10 @@ class _MePageState extends State<MePage> {
                   FilledButton(
                     onPressed: _newProject,
                     style: FilledButton.styleFrom(
-                      backgroundColor: _primaryAccent,
-                      foregroundColor: _background,
+                      backgroundColor: context.accentColor(_primaryAccent),
+                      foregroundColor: WhiteAppTheme.isEnabled(context)
+                          ? Colors.white
+                          : AppColors.primaryText,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       minimumSize: const Size(0, 40),
                       shape: RoundedRectangleBorder(

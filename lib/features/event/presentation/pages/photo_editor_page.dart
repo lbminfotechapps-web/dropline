@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/appcolors.dart';
+import '../../../../core/theme/app_theme.dart';
 
 /// Annotations use image coordinates so exported marks match the preview.
 class PhotoEditorPage extends StatefulWidget {
@@ -65,15 +66,20 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
 
   Future<void> _addText(Offset position) async {
     var enteredText = '';
+    final light = WhiteAppTheme.isEnabled(context);
+    final accent = context.accentColor(AppColors.primary);
+    final surface = context.surfaceColor(AppColors.cardBackground);
+    final foreground = context.foregroundColor(AppColors.textPrimary);
     final text = await showDialog<String>(
       context: context,
       builder: (context) => Theme(
-        data: ThemeData.dark().copyWith(
-          colorScheme: const ColorScheme.dark(
-            primary: AppColors.primary,
-            onPrimary: AppColors.primaryText,
-            surface: AppColors.cardBackground,
+        data: (light ? ThemeData.light() : ThemeData.dark()).copyWith(
+          colorScheme: (light ? const ColorScheme.light() : const ColorScheme.dark()).copyWith(
+            primary: accent,
+            surface: surface,
+            onSurface: foreground,
           ),
+          dialogTheme: DialogThemeData(backgroundColor: surface),
         ),
         child: AlertDialog(
         title: const Text('Add text'),
@@ -136,23 +142,31 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
   @override
   Widget build(BuildContext context) {
     final image = _image;
+    final light = WhiteAppTheme.isEnabled(context);
+    final background = context.backgroundColor(AppColors.background);
+    final surface = context.surfaceColor(AppColors.surface);
+    final card = context.surfaceColor(AppColors.cardBackground);
+    final foreground = context.foregroundColor(AppColors.textPrimary);
+    final muted = context.mutedColor(AppColors.textSecondary);
+    final accent = context.accentColor(AppColors.primary);
+    final onAccent = light ? Colors.white : AppColors.primaryText;
     return PopScope(
       canPop: !_saving,
       child: Theme(
-        data: ThemeData.dark().copyWith(
-          scaffoldBackgroundColor: AppColors.background,
-          colorScheme: const ColorScheme.dark(
-            primary: AppColors.primary,
-            onPrimary: AppColors.primaryText,
-            surface: AppColors.surface,
-            onSurface: AppColors.textPrimary,
+        data: (light ? ThemeData.light() : ThemeData.dark()).copyWith(
+          scaffoldBackgroundColor: background,
+          colorScheme: (light ? const ColorScheme.light() : const ColorScheme.dark()).copyWith(
+            primary: accent,
+            onPrimary: onAccent,
+            surface: surface,
+            onSurface: foreground,
           ),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: AppColors.background,
-            foregroundColor: AppColors.textPrimary,
+          appBarTheme: AppBarTheme(
+            backgroundColor: background,
+            foregroundColor: foreground,
           ),
-          dialogTheme: const DialogThemeData(
-            backgroundColor: AppColors.cardBackground,
+          dialogTheme: DialogThemeData(
+            backgroundColor: card,
           ),
         ),
         child: Scaffold(
@@ -228,9 +242,9 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                     ),
                   ),
                   Container(
-                    decoration: const BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                    decoration: BoxDecoration(
+                      color: surface,
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                     ),
                     child: SafeArea(
                     top: false,
@@ -253,14 +267,14 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                                   avatar: Icon(
                                     tool == 'Draw' ? Icons.draw_outlined : tool == 'Circle' ? Icons.circle_outlined : Icons.text_fields_rounded,
                                     size: 18,
-                                    color: _tool == tool ? AppColors.primaryText : AppColors.textSecondary,
+                                    color: _tool == tool ? onAccent : muted,
                                   ),
                                   label: Text(tool),
                                   showCheckmark: false,
-                                  selectedColor: AppColors.primary,
-                                  backgroundColor: AppColors.cardBackground,
-                                  labelStyle: TextStyle(color: _tool == tool ? AppColors.primaryText : AppColors.textPrimary, fontWeight: FontWeight.w600),
-                                  side: BorderSide(color: _tool == tool ? AppColors.primary : AppColors.border),
+                                  selectedColor: accent,
+                                  backgroundColor: card,
+                                  labelStyle: TextStyle(color: _tool == tool ? onAccent : foreground, fontWeight: FontWeight.w600),
+                                  side: BorderSide(color: _tool == tool ? accent : (light ? WhiteAppTheme.border : AppColors.border)),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   selected: _tool == tool,
                                   onSelected: _saving

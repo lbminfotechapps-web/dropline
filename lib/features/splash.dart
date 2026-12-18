@@ -1,5 +1,6 @@
 import 'package:dropline/core/session/session_verification_service.dart';
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/router/app_router.dart';
@@ -57,6 +58,9 @@ class _SplashScreenState extends State<SplashScreen>
 
     try {
       final secureStorage = sl<SecureStorage>();
+      if (Platform.isIOS) {
+        await secureStorage.resetSessionOnFreshIosInstall();
+      }
 
       // ==========================================
       // STEP 1: CHECK LOGIN USER ID

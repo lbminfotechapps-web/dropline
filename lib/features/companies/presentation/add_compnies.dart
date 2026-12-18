@@ -451,7 +451,6 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
                                   ),
                                   child: InputDecorator(
                                     decoration: _decoration().copyWith(
-                                      fillColor: AppColors.surface,
                                       errorText: field.errorText,
                                     ),
                                     child: Row(
@@ -465,15 +464,17 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
                                                 : _selectedTradeIds
                                                       .map((id) => _trades[id]!)
                                                       .join(', '),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 13,
-                                              color: Colors.white,
+                                              color: _selectedTradeIds.isEmpty
+                                                  ? _muted
+                                                  : _text,
                                             ),
                                           ),
                                         ),
-                                        const Icon(
+                                        Icon(
                                           Icons.arrow_drop_down,
-                                          color: Colors.white54,
+                                          color: _muted,
                                         ),
                                       ],
                                     ),
@@ -514,20 +515,18 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
                               _fieldLabel('Contractor type'),
                               DropdownButtonFormField<String>(
                                 initialValue: _contractType,
-                                decoration: _decoration().copyWith(
-                                  fillColor: AppColors.surface,
-                                ),
+                                decoration: _decoration(),
                                 hint: Text(
                                   _loadingTypes
                                       ? 'Loading contractor types…'
                                       : 'Select contractor type',
                                   style: inputStyle.copyWith(
-                                    color: Colors.white,
+                                    color: _muted,
                                   ),
                                 ),
-                                dropdownColor: AppColors.surface,
-                                iconEnabledColor: Colors.white,
-                                style: inputStyle.copyWith(color: Colors.white),
+                                dropdownColor: _surface,
+                                iconEnabledColor: _text,
+                                style: inputStyle,
                                 items: [
                                   for (final type in _contractTypes)
                                     DropdownMenuItem(
@@ -626,24 +625,28 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _accent,
-                    foregroundColor: _onAccent,
-                    minimumSize: const Size(0, 40),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                SizedBox(
+                    width: double.infinity,
+                      height: 55,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _accent,
+                      foregroundColor: _onAccent,
+                      minimumSize: const Size(0, 40),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    onPressed:
+                        canSelectTrade && showContract && _contractType != null
+                        ? _saveCompany
+                        : null,
+                    child: Text(_saving ? 'Saving…' : 'Add company'),
                   ),
-                  onPressed:
-                      canSelectTrade && showContract && _contractType != null
-                      ? _saveCompany
-                      : null,
-                  child: Text(_saving ? 'Saving…' : 'Add company'),
                 ),
               ],
             ),

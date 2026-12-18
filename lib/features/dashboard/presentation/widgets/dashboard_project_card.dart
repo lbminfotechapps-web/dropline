@@ -93,7 +93,10 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
       if (selectedProject != null) {
         widget.onProjectSelected?.call(selectedProject);
         final created = createdProject;
-        if (created != null) openCreatedProjectSetup(navigator, created);
+        if (created != null &&
+            created.projectType.trim().toLowerCase() != 'personal') {
+          openCreatedProjectSetup(navigator, created);
+        }
       }
     } finally {
       if (mounted) {

@@ -1,5 +1,7 @@
 ﻿import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/router/app_router.dart';
+import 'package:dropline/core/router/bottom_navigation.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:dropline/features/areas/presentation/bloc/areabloc.dart';
 import 'package:dropline/features/areas/presentation/bloc/areaevent.dart';
@@ -9,6 +11,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -85,6 +88,21 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   int _step = 0;
   bool _loading = true;
   Future<void> _pendingSave = Future<void>.value();
+  String? _originalDraft;
+  String _originalRoots = '[]';
+  WorkspaceExitScope? _workspaceScope;
+  late final Future<bool> Function() _workspaceHandler = _requestWorkspace;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = WorkspaceExitScope.maybeOf(context);
+    if (_workspaceScope?.controller != scope?.controller) {
+      _workspaceScope?.controller.unregister(_workspaceHandler);
+      _workspaceScope = scope;
+      scope?.controller.register(_workspaceHandler);
+    }
+  }
 
   @override
   void initState() {
@@ -125,6 +143,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString(_storageKey);
+      _originalDraft = saved;
       if (saved != null) {
         final data = Map<String, dynamic>.from(jsonDecode(saved) as Map);
         final roots = ((data['roots'] as List?) ?? [])
@@ -139,6 +158,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       _notice = 'Unable to restore the saved draft.';
     }
     if (mounted) {
+      _originalRoots = jsonEncode(_roots.map((node) => node.toJson()).toList());
       setState(() => _loading = false);
       _focusEmptyLevel();
     }
@@ -445,8 +465,76 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     }
   }
 
+  Future<bool> _requestWorkspace() async {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return true;
+    if (_loading || _submitting) return false;
+    final changed =
+        jsonEncode(_roots.map((node) => node.toJson()).toList()) !=
+            _originalRoots ||
+        _input.text.trim().isNotEmpty ||
+        (_editingEntry != null && _editName.text.trim() != _editingEntry!.name);
+    if (!changed) {
+      _returnToWorkspace();
+      return false;
+    }
+    final saveChanges = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Save changes?'),
+        content: const Text('Do you want to save your area changes?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('No'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Yes'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || saveChanges == null) return false;
+    if (saveChanges) {
+      await _finish();
+      return false;
+    }
+    try {
+      await _pendingSave.catchError((_) {});
+      final preferences = await SharedPreferences.getInstance();
+      final restored = _originalDraft == null
+          ? await preferences.remove(_storageKey)
+          : await preferences.setString(_storageKey, _originalDraft!);
+      if (!restored) throw StateError('Could not restore area draft');
+      if (mounted) _returnToWorkspace();
+      return false;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not discard changes. Please try again.'),
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
+  void _returnToWorkspace() {
+    final workspace = _workspaceScope;
+    if (workspace == null) {
+      context.go(AppRouter.me);
+      return;
+    }
+    // These pages were pushed on the branch Navigator, so changing the
+    // GoRouter location alone does not remove them from its imperative stack.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    workspace.goToWorkspace();
+  }
+
   @override
   void dispose() {
+    _workspaceScope?.controller.unregister(_workspaceHandler);
     _input.dispose();
     _inputFocus.dispose();
     _editName.dispose();
@@ -485,8 +573,10 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     child: FilledButton(
       onPressed: callback,
       style: FilledButton.styleFrom(
-        backgroundColor: _primaryAccent,
-        foregroundColor: _bg,
+        backgroundColor: context.accentColor(_primaryAccent),
+        foregroundColor: WhiteAppTheme.isEnabled(context)
+            ? Colors.white
+            : AppColors.primaryText,
         padding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -539,16 +629,16 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: Icon(Icons.edit, color: context.foregroundColor(_white)),
-              title: Text(
-                'Rename',
-                style: TextStyle(color: context.foregroundColor(_white)),
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext, 'rename');
-              },
-            ),
+            // ListTile(
+            //   leading: Icon(Icons.edit, color: context.foregroundColor(_white)),
+            //   title: Text(
+            //     'Rename',
+            //     style: TextStyle(color: context.foregroundColor(_white)),
+            //   ),
+            //   onTap: () {
+            //     Navigator.pop(sheetContext, 'rename');
+            //   },
+            // ),
             ListTile(
               leading: const Icon(
                 Icons.delete_outline,
@@ -590,8 +680,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
             const SnackBar(content: Text('Area saved successfully.')),
           );
 
-          // Return the existing local snapshot to the previous screen.
-          Navigator.of(context).pop(_snapshot());
+          _returnToWorkspace();
         } else if (state.status == Areastatus.failure) {
           setState(() {
             _submitting = false;
@@ -709,10 +798,17 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                                         ),
                                         TextButton(
                                           onPressed: _saveEntryEdit,
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: context
+                                                .accentColor(_primaryAccent),
+                                          ),
                                           child: const Text('Save'),
                                         ),
                                         IconButton(
                                           tooltip: 'Cancel edit',
+                                          color: context.foregroundColor(
+                                            _white,
+                                          ),
                                           onPressed: () =>
                                               setState(_cancelEntryEdit),
                                           icon: const Icon(Icons.close),
@@ -721,6 +817,10 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                                         Expanded(child: _entryTile(entry)),
                                         TextButton(
                                           onPressed: () => _editItem(entry),
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: context
+                                                .accentColor(_primaryAccent),
+                                          ),
                                           child: const Text('Edit'),
                                         ),
                                       ],
@@ -827,10 +927,10 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                                             _step == 0
                                                 ? 'e.g. ${_labels[0]} A, ${_labels[0]} B'
                                                 : _step == 1
-                                                ? 'Ground, First, Roof, Parking'
+                                                ? 'e.g. Ground, First, Roof, Parking'
                                                 : _step == 2
-                                                ? 'Apt A, Penthouse, East Corridor'
-                                                : 'Kitchen, Bedroom, Bathroom',
+                                                ? 'e.g. Apt A, Penthouse, East Corridor'
+                                                : 'e.g. Kitchen, Bedroom, Bathroom',
                                           ),
                                           onChanged: (_) {
                                             if (_error != null)
@@ -872,20 +972,20 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                             footer: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (_items(_step).isEmpty)
-                                  Text(
-                                    'No entries yet. Add names above to get started.',
-                                    style: TextStyle(
-                                      color: context.mutedColor(_muted),
-                                      fontSize: 13,
-                                    ),
-                                  ),
+                                // if (_items(_step).isEmpty)
+                                //   Text(
+                                //     'No entries yet. Add names above to get started.',
+                                //     style: TextStyle(
+                                //       color: context.mutedColor(_muted),
+                                //       fontSize: 13,
+                                //     ),
+                                //   ),
                                 if (_items(_step).isNotEmpty) ...[
                                   const SizedBox(height: 24),
                                   Text(
                                     _step < 3
-                                        ? 'Tap an entry to continue. Long-press to rename or delete.'
-                                        : 'Long-press an entry to rename or delete.',
+                                        ? 'Tap an entry to continue. \n Long-press an entry to delete.'
+                                        : 'Long-press an entry to delete.',
                                     style: TextStyle(
                                       color: context.mutedColor(_muted),
                                       fontSize: 12,
