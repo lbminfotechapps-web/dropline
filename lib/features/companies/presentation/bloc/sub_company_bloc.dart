@@ -66,7 +66,9 @@ class SubCompanyBloc extends Bloc<SubCompanyEvent, SubCompanyState> {
     try {
       final result = await submitSubCompanyUsecase.getInvitePeopleList(
         loginUserId: event.loginUserId,
-        companyId: event.companyId
+        companyId: event.companyId,
+        projectId: event.projectId,
+        type: event.type
       );
 
       if (request == _invitationRequest) emit(GetInvitePeopleSuccess(result));

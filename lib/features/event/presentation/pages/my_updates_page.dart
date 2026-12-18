@@ -1794,7 +1794,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
         shareRecordRepo: ShareRecordRepoImp(RecordShareDatasource(DioClient())),
       ),
     );
-    bloc.add(GetInvitePeopleEvent(loginUserId: userId));
+    bloc.add(GetInvitePeopleEvent(loginUserId: userId, type: "user_wise"));
     InvitePeopleEntity? selectedPerson;
     var sharing = false;
     var search = '';
@@ -2131,43 +2131,72 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                     );
                   }
                   final records = <EventDraftRecord>[];
-                  for (final shared in state.sharedFilesResponseEntity?.result ?? []) {
-                    final date = DateTime.tryParse(shared.date) ?? DateTime.now();
+                  for (final shared
+                      in state.sharedFilesResponseEntity?.result ?? []) {
+                    final date =
+                        DateTime.tryParse(shared.date) ?? DateTime.now();
                     for (final note in shared.notesArray) {
                       final text = note is Map
                           ? (note['fld_note'] ?? note['note'] ?? '').toString()
                           : note.toString();
                       if (filter != 1) {
-                        records.add(EventDraftRecord(
-                          date: date, projectId: '',
-                          item: EventDraftItem(id: '${date.microsecondsSinceEpoch}', type: EventItemType.note, name: 'Note', text: text),
-                        ));
+                        records.add(
+                          EventDraftRecord(
+                            date: date,
+                            projectId: '',
+                            item: EventDraftItem(
+                              id: '${date.microsecondsSinceEpoch}',
+                              type: EventItemType.note,
+                              name: 'Note',
+                              text: text,
+                            ),
+                          ),
+                        );
                       }
                     }
                     for (final file in shared.filesArray) {
-                      final type = file.type.isEmpty ? shared.fileType : file.type;
+                      final type = file.type.isEmpty
+                          ? shared.fileType
+                          : file.type;
                       if (!matches(type, filter)) continue;
                       final itemType = switch (type.toUpperCase()) {
                         'IMAGE' || 'PHOTO' => EventItemType.photo,
-                        'AUDIO' || 'VOICE' || 'RECORDING' => EventItemType.audio,
+                        'AUDIO' ||
+                        'VOICE' ||
+                        'RECORDING' => EventItemType.audio,
                         'PDF' => EventItemType.pdf,
                         _ => null,
                       };
                       if (itemType == null) continue;
                       final path = file.fileName.trim();
-                      final uri = path.isEmpty ? null : Uri.parse(ApiClient.imageRecord).resolve(path);
-                      records.add(EventDraftRecord(
-                        date: date, projectId: '', remoteUrl: uri,
-                        item: EventDraftItem(id: '${date.microsecondsSinceEpoch}', type: itemType, name: path),
-                      ));
+                      final uri = path.isEmpty
+                          ? null
+                          : Uri.parse(ApiClient.imageRecord).resolve(path);
+                      records.add(
+                        EventDraftRecord(
+                          date: date,
+                          projectId: '',
+                          remoteUrl: uri,
+                          item: EventDraftItem(
+                            id: '${date.microsecondsSinceEpoch}',
+                            type: itemType,
+                            name: path,
+                          ),
+                        ),
+                      );
                     }
                   }
                   final groups = <DateTime, List<EventDraftRecord>>{};
                   for (final record in records) {
-                    final day = DateTime(record.date.year, record.date.month, record.date.day);
+                    final day = DateTime(
+                      record.date.year,
+                      record.date.month,
+                      record.date.day,
+                    );
                     groups.putIfAbsent(day, () => []).add(record);
                   }
-                  final days = groups.keys.toList()..sort((a, b) => b.compareTo(a));
+                  final days = groups.keys.toList()
+                    ..sort((a, b) => b.compareTo(a));
                   return Column(
                     children: [
                       Padding(
@@ -2209,24 +2238,73 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             ? const Center(
                                 child: Text('No matching shared records.'),
                               )
-                            : CustomScrollView(slivers: [
-                                for (final day in days) ...[
-                                  SliverPadding(
-                                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                                    sliver: SliverToBoxAdapter(child: Row(children: [
-                                      Expanded(child: Text(_dayLabel(day), style: TextStyle(color: context.foregroundColor(Colors.white), fontSize: 20, fontWeight: FontWeight.w600))),
-                                      Text(DateFormat(day.year == DateTime.now().year ? 'd MMM' : 'd MMM yyyy').format(day), style: TextStyle(color: _muted, fontSize: 12)),
-                                    ])),
-                                  ),
-                                  SliverPadding(
-                                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                                    sliver: SliverGrid(
-                                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 6, crossAxisSpacing: 6),
-                                      delegate: SliverChildBuilderDelegate((context, index) => _recordCard(groups[day]![index], readOnly: true), childCount: groups[day]!.length),
+                            : CustomScrollView(
+                                slivers: [
+                                  for (final day in days) ...[
+                                    SliverPadding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        16,
+                                        16,
+                                        12,
+                                      ),
+                                      sliver: SliverToBoxAdapter(
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                _dayLabel(day),
+                                                style: TextStyle(
+                                                  color: context
+                                                      .foregroundColor(
+                                                        Colors.white,
+                                                      ),
+                                                  fontSize: 20,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                            Text(
+                                              DateFormat(
+                                                day.year == DateTime.now().year
+                                                    ? 'd MMM'
+                                                    : 'd MMM yyyy',
+                                              ).format(day),
+                                              style: TextStyle(
+                                                color: _muted,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                    SliverPadding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        0,
+                                        16,
+                                        24,
+                                      ),
+                                      sliver: SliverGrid(
+                                        gridDelegate:
+                                            const SliverGridDelegateWithFixedCrossAxisCount(
+                                              crossAxisCount: 3,
+                                              mainAxisSpacing: 6,
+                                              crossAxisSpacing: 6,
+                                            ),
+                                        delegate: SliverChildBuilderDelegate(
+                                          (context, index) => _recordCard(
+                                            groups[day]![index],
+                                            readOnly: true,
+                                          ),
+                                          childCount: groups[day]!.length,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
-                              ]),
+                              ),
                       ),
                     ],
                   );
@@ -2383,7 +2461,9 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     final photo = record.item.type == EventItemType.photo;
     final voice = record.item.type == EventItemType.audio;
     final time = record.createdAt;
-    final label = readOnly || time == null ? '' : DateFormat('HH:mm').format(time);
+    final label = readOnly || time == null
+        ? ''
+        : DateFormat('HH:mm').format(time);
     return Semantics(
       button: true,
       label: '${record.item.type.name} ${_recordProjectName(record)} $label',

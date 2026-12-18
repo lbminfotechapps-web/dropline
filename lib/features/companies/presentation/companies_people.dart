@@ -26,6 +26,8 @@ class CompaniesPeoplePage extends StatefulWidget {
     this.projectName = 'Laxmi Gauri',
     this.companyName = 'Apex Build',
     this.tradeName = '',
+    this.createdById = '',
+    this.createdByName = '',
     this.onInvitePeople,
   });
 
@@ -35,6 +37,8 @@ class CompaniesPeoplePage extends StatefulWidget {
   final String projectName;
   final String companyName;
   final String tradeName;
+  final String createdById;
+  final String createdByName;
   final VoidCallback? onInvitePeople;
 
   @override
@@ -160,7 +164,12 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
       final userId = (await sl<SecureStorage>().getUserId()).trim();
       if (mounted && userId.isNotEmpty && _peopleCompanyId == companyId) {
         _invitesBloc.add(
-          GetInvitePeopleEvent(loginUserId: userId, companyId: companyId),
+          GetInvitePeopleEvent(
+            loginUserId: userId,
+            companyId: companyId,
+            projectId: widget.projectId,
+            type: "project_wise"
+          ),
         );
       }
     } catch (_) {
@@ -281,6 +290,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
   Widget _companyCard({
     required String name,
     bool isMainCompany = false,
+    String mainLabel = 'Main company',
     String? description,
     String? details,
     String id = '',
@@ -307,7 +317,9 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
-                Icons.business_rounded,
+                mainLabel == 'Project owner'
+                    ? Icons.person_outline_rounded
+                    : Icons.business_rounded,
                 size: 19,
                 color: isMainCompany ? _accent : _muted,
               ),
@@ -326,7 +338,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: _label(
-                      isMainCompany ? 'Main company' : 'Sub-company',
+                      isMainCompany ? mainLabel : 'Sub-company',
                       size: 9,
                       color: isMainCompany ? _accent : _muted,
                       weight: FontWeight.w600,
@@ -483,6 +495,14 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.createdByName.trim().isNotEmpty || widget.createdById.trim().isNotEmpty)
+          _companyCard(
+            name: widget.createdByName.trim().isNotEmpty
+                ? widget.createdByName.trim()
+                : 'Project owner',
+            isMainCompany: true,
+            mainLabel: 'Project owner',
+          ),
         _label('Company', weight: FontWeight.w600),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
