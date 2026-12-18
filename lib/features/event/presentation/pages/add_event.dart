@@ -433,6 +433,7 @@ class _AddEventPageState extends State<AddEventPage> {
         _pendingSaves > 0 ||
         _saveFailed)
       return;
+    final removedIndex = _selectedCard;
     setState(() {
       _items.removeWhere((entry) => entry.id == item.id);
       _selectedItemIds.remove(item.id);
@@ -440,7 +441,11 @@ class _AddEventPageState extends State<AddEventPage> {
       _previewFile = null;
       _previewVersion++;
     });
+    final nextPreview = _items.isEmpty
+        ? null
+        : _selectItem(removedIndex > 0 ? removedIndex - 1 : 0);
     await _saveDraft();
+    if (nextPreview != null) await nextPreview;
   }
 
   Future<void> _selectTime(int index) async {
@@ -928,7 +933,7 @@ class _AddEventPageState extends State<AddEventPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Writegbgdb',
+                        'Write',
                         style: context.themedText(AppTextStyles.bodyMedium),
                       ),
                       const SizedBox(height: 8),
@@ -1377,7 +1382,7 @@ class _AddEventPageState extends State<AddEventPage> {
                               : context.mutedColor(_muted),
                           size: 25,
                         ),
-                  Positioned(
+                  if (!widget.isPersonal) Positioned(
                     top: 2,
                     right: 2,
                     child: GestureDetector(

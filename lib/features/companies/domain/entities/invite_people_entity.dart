@@ -13,6 +13,7 @@ class InvitePeopleResponseEntity {
 class InvitePeopleEntity {
   final String userId;
   final String createdBy;
+  final String invitedDate;
   final String name;
   final String mobileNo;
   final List<SubCompanyDetailEntity> subCompanyDetails;
@@ -22,6 +23,7 @@ class InvitePeopleEntity {
   const InvitePeopleEntity({
     required this.userId,
     required this.createdBy,
+     required this.invitedDate,
     required this.name,
     required this.mobileNo,
     required this.subCompanyDetails,

@@ -1,5 +1,6 @@
 ﻿import 'package:dropline/core/di/project_event_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
+import 'package:dropline/core/router/bottom_navigation.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 
@@ -24,6 +25,7 @@ class ProjectSetupPage extends StatelessWidget {
     this.projectMobile = '',
     this.projectName = 'Laxmi Gauri',
     this.companyName = 'Apex Build',
+    this.tradeName = '',
     this.showCompanyInSubtitle = true,
     this.onCompaniesAndPeople,
     this.onAreas,
@@ -37,6 +39,7 @@ class ProjectSetupPage extends StatelessWidget {
   final String projectMobile;
   final String projectName;
   final String companyName;
+  final String tradeName;
   final bool showCompanyInSubtitle;
   final VoidCallback? onCompaniesAndPeople;
   final VoidCallback? onAreas;
@@ -49,10 +52,11 @@ class ProjectSetupPage extends StatelessWidget {
   static const _border = Color(0xFF31576B);
   static const _muted = Color(0xFF8EB5C9);
   static const _foreground = Color(0xFFF0F4FC);
-  static const _primaryAccent = AppColors.primary;
+   
 
   @override
   Widget build(BuildContext context) {
+     final accent = context.accentColor(AppColors.primary);
     void goBack() {
       if (onBackToProject != null) {
         onBackToProject!();
@@ -61,7 +65,8 @@ class ProjectSetupPage extends StatelessWidget {
       }
     }
 
-    return Scaffold(
+    return WorkspaceDirectExit(
+      child: Scaffold(
       backgroundColor: context.backgroundColor(_background),
       appBar: CustomAppBar(
         title: 'Project setup',
@@ -174,6 +179,7 @@ class ProjectSetupPage extends StatelessWidget {
                                       companyId: companyId,
                                       projectName: projectName,
                                       companyName: companyName,
+                                      tradeName: tradeName,
                                     ),
                                   ),
                                 ),
@@ -318,29 +324,29 @@ class ProjectSetupPage extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: 12 * scale),
-                  FilledButton(
-                    onPressed: goBack,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _primaryAccent,
-                      foregroundColor: _background,
-                      minimumSize: Size.fromHeight(34 * scale),
-                      padding: EdgeInsets.symmetric(vertical: 10 * scale),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9 * scale),
-                      ),
-                      textStyle: TextStyle(
-                        fontSize: 10 * scale,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0.1 * scale,
-                      ),
+                  SizedBox(
+                         width: double.infinity,
+                      height: 55,
+                    child: FilledButton(
+                      onPressed: goBack,
+                       style: FilledButton.styleFrom(
+                            backgroundColor: accent,
+                            foregroundColor: WhiteAppTheme.isEnabled(context)
+                                ? Colors.white
+                                : AppColors.primaryText,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                      child: const Text('Back to project'),
                     ),
-                    child: const Text('Back to project'),
                   ),
                 ],
               ),
             );
           },
         ),
+      ),
       ),
     );
   }

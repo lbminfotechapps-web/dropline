@@ -28,6 +28,31 @@ class _Drafts extends EventDraftStore {
 }
 
 void main() {
+  testWidgets('attachment selection controls are hidden for personal projects', (tester) async {
+    for (final personal in [false, true]) {
+      final drafts = _Drafts()
+        ..items = [const EventDraftItem(id: '1', type: EventItemType.note, name: 'Note', text: 'Draft')];
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(personal),
+        home: AddEventPage(
+          projectId: '1',
+          projectName: 'Project',
+          isPersonal: personal,
+          hideAddEvent: personal,
+          draftStore: drafts,
+          timeSlotDataSource: _Slots(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.radio_button_unchecked), personal ? findsNothing : findsOneWidget);
+      if (!personal) {
+        await tester.tap(find.byIcon(Icons.radio_button_unchecked));
+        await tester.pump();
+        expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      }
+    }
+  });
+
   testWidgets('Add Event is hidden only when requested by the dashboard', (tester) async {
     for (final (personal, hideButton) in [(false, false), (true, false), (true, true)]) {
       await tester.pumpWidget(

@@ -9,6 +9,7 @@ class ProjectEntity extends Equatable {
    final String createdByName;
    final String createdById;
    final String createdByMobNo;
+   final String tradeName;
 
   const ProjectEntity({
     required this.projectId,
@@ -16,6 +17,7 @@ class ProjectEntity extends Equatable {
     required this.companyId,
     required this.projectType,
     required this.companyName, required this.createdByName, required this.createdById, required this.createdByMobNo,
+    required this.tradeName,
   });
 
   @override
@@ -27,6 +29,7 @@ class ProjectEntity extends Equatable {
     companyName,
     createdByName,
     createdById,
-    createdByMobNo
+    createdByMobNo,
+    tradeName
   ];
 }

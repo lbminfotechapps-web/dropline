@@ -31,7 +31,7 @@ class InvitationDetailsPage extends StatelessWidget {
     }).toList();
 
     Widget row(String label, String value) => Container(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: border)),
       ),
@@ -62,7 +62,7 @@ class InvitationDetailsPage extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -70,7 +70,7 @@ class InvitationDetailsPage extends StatelessWidget {
                     child: ListView(
                       children: [
                         if (companyName.isNotEmpty || (detail?.projectName.isNotEmpty ?? false)) Container(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: surface,
                             border: Border.all(color: border),
@@ -96,7 +96,7 @@ class InvitationDetailsPage extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 18),
                         Text(
                           person.name,
                           style: TextStyle(
@@ -112,7 +112,7 @@ class InvitationDetailsPage extends StatelessWidget {
                               : detail!.roleName,
                           style: TextStyle(color: muted),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 14),
                         row('Status', 'Invited'),
                         row(
                           'Mobile',
@@ -120,8 +120,14 @@ class InvitationDetailsPage extends StatelessWidget {
                               ? 'Not available'
                               : person.mobileNo,
                         ),
+                           row(
+                          'Invitation Date',
+                          person.invitedDate.isEmpty
+                              ? 'Not available'
+                              : person.invitedDate,
+                        ),
                         row('Permissions', '${assignedTasks.length} selected'),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         Text(
                           'Assigned access',
                           style: TextStyle(
@@ -140,7 +146,7 @@ class InvitationDetailsPage extends StatelessWidget {
                         else
                           for (final task in assignedTasks)
                             Padding(
-                              padding: const EdgeInsets.only(top: 10),
+                              padding: const EdgeInsets.only(top: 8),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -164,7 +170,7 @@ class InvitationDetailsPage extends StatelessWidget {
                                 ],
                               ),
                             ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 14),
                         Text(
                           'Access starts after the person accepts their invitation.',
                           style: TextStyle(color: muted, fontSize: 12),

@@ -1,5 +1,6 @@
 ﻿import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
+import 'package:dropline/core/router/bottom_navigation.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dropline/core/di/global_di.dart';
@@ -24,6 +25,7 @@ class CompaniesPeoplePage extends StatefulWidget {
     this.projectMobile = '',
     this.projectName = 'Laxmi Gauri',
     this.companyName = 'Apex Build',
+    this.tradeName = '',
     this.onInvitePeople,
   });
 
@@ -32,6 +34,7 @@ class CompaniesPeoplePage extends StatefulWidget {
   final String projectMobile;
   final String projectName;
   final String companyName;
+  final String tradeName;
   final VoidCallback? onInvitePeople;
 
   @override
@@ -134,65 +137,16 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
 
   Future<void> _invitePeople() async {
     final selectedCompany = _selectedCompany(_peopleBloc.state);
-    if (selectedCompany != null) {
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => InviteCompanyAdminPage(
-            title: 'Invite people',
-            requireSubCompany: false,
-            companyId: selectedCompany.companyId,
-            projectId: widget.projectId,
-            subCompanyId: _peopleSubCompanyId ?? '',
-            companyName: selectedCompany.companyName,
-            projectName: widget.projectName,
-          ),
-        ),
-      );
-      if (mounted) _loadInvitations();
-      return;
-    }
-    final candidates = _listedCompanies(_companiesBloc.state)
-        .where(
-          (company) =>
-              _peopleCompanyId.isEmpty || company.companyId == _peopleCompanyId,
-        )
-        .toList();
-    if (candidates.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No project companies are available to invite people.'),
-        ),
-      );
-      return;
-    }
-    SubCompanyEntity? selected;
-    for (final company in candidates) {
-      if (company.id == _peopleSubCompanyId) selected = company;
-    }
-    if (selected == null && candidates.length == 1) selected = candidates.first;
-    selected ??= await showDialog<SubCompanyEntity>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Select company'),
-        children: [
-          for (final company in candidates)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialogContext, company),
-              child: Text(company.subCompanyName),
-            ),
-        ],
-      ),
-    );
-    if (!mounted || selected == null) return;
-    final chosenCompany = selected;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => InviteCompanyAdminPage(
           title: 'Invite people',
-          companyId: chosenCompany.companyId,
+          requireSubCompany: false,
+          companyId: selectedCompany?.companyId ??
+              (_peopleCompanyId.isNotEmpty ? _peopleCompanyId : widget.companyId),
           projectId: widget.projectId,
-          subCompanyId: chosenCompany.id,
-          companyName: chosenCompany.subCompanyName,
+          subCompanyId: _peopleSubCompanyId ?? '',
+          companyName: selectedCompany?.companyName ?? widget.companyName,
           projectName: widget.projectName,
         ),
       ),
@@ -423,7 +377,9 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
 
   Widget _companyList(FindCompanyState state) {
     bool matches(String value) => value.toLowerCase().contains(_query);
-    final error = state.error;
+    final error = state.error != null && _missingRecords.hasMatch(state.error!)
+        ? null
+        : state.error;
     final loading = state.loading;
     final companies = _listedCompanies(state)
         .where(
@@ -431,7 +387,12 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
               matches(company.subCompanyName) || matches(company.subCompanyNo),
         )
         .toList();
-    final mainCompanyName = state.projectMainCompanyName.trim();
+    final mainCompanyName = widget.companyName.trim().isNotEmpty
+        ? widget.companyName.trim()
+        : state.projectMainCompanyName.trim();
+    final mainTradeName = widget.tradeName.trim().isNotEmpty
+        ? widget.tradeName.trim()
+        : state.projectTradeName.trim();
     final showMainCompany =
         mainCompanyName.isNotEmpty && matches(mainCompanyName);
 
@@ -481,9 +442,9 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
             _companyCard(
               name: mainCompanyName,
               isMainCompany: true,
-              details: state.projectTradeName.trim().isEmpty
+              details: mainTradeName.isEmpty
                   ? null
-                  : 'Trade: ${state.projectTradeName.trim()}',
+                  : 'Trade: $mainTradeName',
             ),
           for (final company in companies)
             _companyCard(
@@ -749,7 +710,8 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
       borderSide: BorderSide(color: _border),
     );
 
-    return Scaffold(
+    return WorkspaceDirectExit(
+      child: Scaffold(
       backgroundColor: _background,
       appBar: CustomAppBar(
         title: _showCompanies ? 'Companies' : 'People',
@@ -830,22 +792,29 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _accent,
-                    foregroundColor: _onAccent,
-                    minimumSize: const Size(0, 40),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+
+                
+                SizedBox(
+                    width: double.infinity,
+                      height: 55,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _accent,
+                      foregroundColor: _onAccent,
+                      minimumSize: const Size(0, 40),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
+                    onPressed: _showCompanies ? _addCompany : _invitePeople,
+                    child: Text(_showCompanies ? 'Add company' : 'Invite person'),
                   ),
-                  onPressed: _showCompanies ? _addCompany : _invitePeople,
-                  child: Text(_showCompanies ? 'Add company' : 'Invite person'),
                 ),
               ],
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -1,21 +1,22 @@
 class ApiClient {
   ////////////server/////////////////////////
-  // static const String baseUrl = "https://lbmsites.in/dropline/MobileApi/App";
-  // static const String documentBaseUrl =
-  //     "https://lbmsites.in/dropline/uploads/certificate_files/";
+  static const String baseUrl = "https://lbmsites.in/dropline/MobileApi/App";
+  static const String documentBaseUrl =
+      "https://lbmsites.in/dropline/uploads/certificate_files/";
+
+  static const String imageRecord =
+      "https://lbmsites.in/dropline/uploads/time_slot_files/";
 
   /////////////////Local////////////////////////////
 
-  static const String baseUrl =
-      "http://192.168.1.253:85/dropline/MobileApi/App";
+  // static const String baseUrl =
+  //     "http://192.168.1.253:85/dropline/MobileApi/App";
 
-  static const String documentBaseUrl =
-      "http://192.168.1.253:85/dropline/uploads/certificate_files/";
+  // static const String documentBaseUrl =
+  //     "http://192.168.1.253:85/dropline/uploads/certificate_files/";
 
-
-  static const String imageRecord =
-      "http://192.168.1.253:85/dropline/uploads/time_slot_files/";
- 
+  // static const String imageRecord =
+  //     "http://192.168.1.253:85/dropline/uploads/time_slot_files/";
 
   static const String submitMultipleCompanyAdminOwner =
       '/submit_multiple_company_admin_owner';
@@ -70,13 +71,8 @@ class ApiClient {
   static const String verifyOtp = '/verify_otp';
   static const String submitInvitePerson = '/submit_invite_person';
   static const String getAdminInvite = '/get_invite_people';
-static const String getSendReceivedCards = '/get_share_profile_det';
-static const String shareRecordData = '/submit_file_shared_data';
+  static const String getSendReceivedCards = '/get_share_profile_det';
+  static const String shareRecordData = '/submit_file_shared_data';
 
-static const String getSentReceivedRecord = '/get_shared_files_data';
-
-
-
-
-  
+  static const String getSentReceivedRecord = '/get_shared_files_data';
 }

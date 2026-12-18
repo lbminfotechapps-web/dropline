@@ -230,6 +230,7 @@ class _PunchOutPageState extends State<PunchOutPage>
         AppRouter.addEvent,
         extra: {
           'isPersonal': widget.isPersonal,
+          'hideAddEvent': widget.isPersonal,
           'projectId': selectedProjectId,
           'projectName': selectedProjectName,
         },

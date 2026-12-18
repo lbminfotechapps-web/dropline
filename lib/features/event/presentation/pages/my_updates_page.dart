@@ -1488,7 +1488,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                                 child: Text(
                                                   name.isEmpty
                                                       ? (_loadingProjects
-                                                            ? 'Loading projectsÃ¢â‚¬Â¦'
+                                                            ? 'Loading'
                                                             : 'All projects')
                                                       : name,
                                                   overflow:
