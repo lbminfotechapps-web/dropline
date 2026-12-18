@@ -26,6 +26,8 @@ class ProjectSetupPage extends StatelessWidget {
     this.projectName = 'Laxmi Gauri',
     this.companyName = 'Apex Build',
     this.tradeName = '',
+    this.createdById = '',
+    this.createdByName = '',
     this.showCompanyInSubtitle = true,
     this.onCompaniesAndPeople,
     this.onAreas,
@@ -40,6 +42,8 @@ class ProjectSetupPage extends StatelessWidget {
   final String projectName;
   final String companyName;
   final String tradeName;
+  final String createdById;
+  final String createdByName;
   final bool showCompanyInSubtitle;
   final VoidCallback? onCompaniesAndPeople;
   final VoidCallback? onAreas;
@@ -180,6 +184,8 @@ class ProjectSetupPage extends StatelessWidget {
                                       projectName: projectName,
                                       companyName: companyName,
                                       tradeName: tradeName,
+                                      createdById: createdById,
+                                      createdByName: createdByName,
                                     ),
                                   ),
                                 ),

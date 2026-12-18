@@ -22,11 +22,13 @@ abstract class SubCompanyDatasource {
     String otherTradeName = '',
   });
 
-  Future<List<CompanyModel>> getMainCompany({required String loginUserId,});
+  Future<List<CompanyModel>> getMainCompany({required String loginUserId});
 
   Future<InvitePeopleResponseModel> getInvitePeopleList({
     required String loginUserId,
     required String companyId,
+    required String projectId,
+      required String type,
   });
 }
 
@@ -182,10 +184,14 @@ class SubCompanyDatasourceImpl implements SubCompanyDatasource {
   Future<InvitePeopleResponseModel> getInvitePeopleList({
     required String loginUserId,
     required String companyId,
+    required String projectId,
+    required String type,
   }) async {
     try {
       final params = <String, String>{
         'login_user_id': loginUserId,
+        if (type.trim().isNotEmpty) 'type': type.trim(),
+        if (projectId.trim().isNotEmpty) 'project_id': projectId.trim(),
         if (companyId.trim().isNotEmpty) 'comapny_id': companyId.trim(),
       };
 

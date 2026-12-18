@@ -21,5 +21,10 @@ abstract class SubCompanyRepo {
 
   Future<List<CompanyModel>> getMainCompany({required String loginUserId});
 
-    Future<InvitePeopleResponseModel> getInvitePeopleList({required String loginUserId,required String companyId,});
+  Future<InvitePeopleResponseModel> getInvitePeopleList({
+    required String loginUserId,
+    required String companyId,
+    required String projectId,
+      required String type,
+  });
 }

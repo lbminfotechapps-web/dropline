@@ -31,6 +31,8 @@ void openCreatedProjectSetup(
         projectName: project.projectName,
         companyId: project.companyId,
         companyName: project.companyName,
+        createdById: project.createdById,
+        createdByName: project.createdByName,
         showCompanyInSubtitle: false,
         onBackToProject: () => navigator.pop(),
       ),
@@ -213,11 +215,13 @@ class _NewProjectPageState extends State<NewProjectPage> {
 
       final created = response.result.first;
       var projectMobile = '';
+      var createdByName = '';
       try {
         final login = await sl<SecureStorage>().readLoginResponse();
         final user = login?.result.firstOrNull;
         if (user?.userId.trim() == userId.trim()) {
           projectMobile = user?.mobileNo.trim() ?? '';
+          createdByName = user?.name.trim() ?? '';
         }
       } catch (_) {
         // The contractor type service remains available if login details cannot be read.
@@ -233,6 +237,8 @@ class _NewProjectPageState extends State<NewProjectPage> {
               ? created.companyName
               : (_showNewCompany ? companyName : (_companies[companyId] ?? '')),
           projectMobile: projectMobile,
+          createdById: userId,
+          createdByName: createdByName,
         ),
       );
     } catch (_) {

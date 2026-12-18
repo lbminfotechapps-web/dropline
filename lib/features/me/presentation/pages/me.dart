@@ -356,6 +356,8 @@ class _MePageState extends State<MePage> {
                             projectName: project.projectName,
                             companyName: project.companyName,
                             tradeName: project.tradeName,
+                            createdById: project.createdById,
+                            createdByName: project.createdByName,
                             showCompanyInSubtitle: false,
                           ),
                         ),

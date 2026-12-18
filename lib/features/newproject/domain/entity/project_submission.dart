@@ -26,6 +26,8 @@ class SubmittedProject {
     required this.companyId,
     required this.companyName,
     this.projectMobile = '',
+    this.createdById = '',
+    this.createdByName = '',
   });
 
   final String projectId;
@@ -34,6 +36,8 @@ class SubmittedProject {
   final String companyId;
   final String companyName;
   final String projectMobile;
+  final String createdById;
+  final String createdByName;
 }
 
 class ProjectSubmissionResponse {
