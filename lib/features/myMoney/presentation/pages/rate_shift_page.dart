@@ -36,18 +36,111 @@ class _RateShiftPageState extends State<RateShiftPage> {
       WhiteAppTheme.isEnabled(context) ? Colors.white : AppColors.primaryText;
 
   final TextEditingController _rateController = TextEditingController();
+  final FocusNode _rateFocus = FocusNode();
+  final GlobalKey _projectFieldKey = GlobalKey();
+  final GlobalKey _rateFieldKey = GlobalKey();
 
   late final ProjectBloc _projectBloc;
   late final Myworkbloc _myWorkBloc;
   bool _saving = false;
+  bool _allowPop = false;
+  bool _showRequiredErrors = false;
+  bool get _invalidRate {
+    final rate = double.tryParse(_rateController.text.trim());
+    return rate == null || !rate.isFinite || rate <= 0;
+  }
+
+  String? _breakError(ShiftData shift, {required bool unpaid}) {
+    final value = int.tryParse(
+      (unpaid ? shift.unpaidBreakController : shift.breakController).text
+          .trim(),
+    );
+    if (value == null)
+      return 'Enter ${unpaid ? 'unpaid break' : 'break time'} (0 if none)';
+    final start = shift.startTime.hour * 60 + shift.startTime.minute;
+    final end = shift.finishTime.hour * 60 + shift.finishTime.minute;
+    final duration = (end - start + 1440) % 1440;
+    if (!unpaid && duration > 0 && value > duration)
+      return 'Exceeds shift duration';
+    final breakTime = int.tryParse(shift.breakController.text.trim());
+    if (unpaid && breakTime != null && value > breakTime)
+      return 'Exceeds break time';
+    return null;
+  }
+
   String? _selectedProjectId;
   String? _projectLoadError;
   String _rateType = 'Day';
 
-  final List<ShiftData> _shifts = [ShiftData(initialDays: {0, 1, 2, 3, 4})];
+  final List<ShiftData> _shifts = [
+    ShiftData(initialDays: {0, 1, 2, 3, 4}),
+  ];
+
+  bool get _hasChanges {
+    if (_selectedProjectId != null ||
+        _rateController.text.trim().isNotEmpty ||
+        _rateType != 'Day' ||
+        _shifts.length != 1)
+      return true;
+    final shift = _shifts.first;
+    return shift.startTime != const TimeOfDay(hour: 9, minute: 0) ||
+        shift.finishTime != const TimeOfDay(hour: 18, minute: 0) ||
+        shift.breakController.text.isNotEmpty ||
+        shift.unpaidBreakController.text.isNotEmpty ||
+        shift.selectedDays.length != 5 ||
+        !shift.selectedDays.containsAll({0, 1, 2, 3, 4});
+  }
+
+  Future<void> _handleBack() async {
+    if (_saving) return;
+    if (!_hasChanges) {
+      _popPage();
+      return;
+    }
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Unsaved changes'),
+        content: const Text(
+          'Would you like to save your changes before leaving?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'cancel'),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, 'save'),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'save') {
+      await _saveRateAndShift(leaveAfterSave: true);
+    } else if (choice == 'cancel') {
+      _popPage();
+    }
+  }
+
+  void _popPage([bool? result]) {
+    setState(() => _allowPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop(result);
+    });
+  }
 
   final List<String> _weekDays = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-  final List<String> _fullWeekDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  final List<String> _fullWeekDays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
 
   @override
   void initState() {
@@ -68,7 +161,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
       }
       _projectBloc.add(FetchProjectsEvent(userId));
     } catch (_) {
-      if (mounted) setState(() => _projectLoadError = 'Could not load projects.');
+      if (mounted)
+        setState(() => _projectLoadError = 'Could not load projects.');
     }
   }
 
@@ -77,6 +171,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
     _projectBloc.close();
     _myWorkBloc.close();
     _rateController.dispose();
+    _rateFocus.dispose();
 
     for (final shift in _shifts) {
       shift.dispose();
@@ -87,56 +182,68 @@ class _RateShiftPageState extends State<RateShiftPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.backgroundColor(AppColors.background),
-      appBar: const CustomAppBar(title: 'Rate & shift'),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildLabel('Project'),
+    return PopScope(
+      canPop: _allowPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _handleBack();
+      },
+      child: Scaffold(
+        backgroundColor: context.backgroundColor(AppColors.background),
+        appBar: CustomAppBar(title: 'Rate & shift', onBackPressed: _handleBack),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildLabel('Project'),
 
-                    const SizedBox(height: 10),
+                      const SizedBox(height: 10),
 
-                    _buildProjectDropdown(),
-
-                    const SizedBox(height: 24),
-
-                    _buildLabel('Rate'),
-
-                    const SizedBox(height: 10),
-
-                    _buildRateSection(),
-
-                    const SizedBox(height: 24),
-
-                    Divider(color: borderColor, thickness: 1, height: 1),
-
-                    const SizedBox(height: 16),
-
-                    _buildShiftHeader(),
-
-                    const SizedBox(height: 14),
-
-                    ...List.generate(
-                      _shifts.length,
-                      (index) => Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: _buildShiftCard(_shifts[index], index),
+                      KeyedSubtree(
+                        key: _projectFieldKey,
+                        child: _buildProjectDropdown(),
                       ),
-                    ),
-                  ],
+
+                      const SizedBox(height: 24),
+
+                      _buildLabel('Rate'),
+
+                      const SizedBox(height: 10),
+
+                      KeyedSubtree(
+                        key: _rateFieldKey,
+                        child: _buildRateSection(),
+                      ),
+
+                      const SizedBox(height: 24),
+
+                      Divider(color: borderColor, thickness: 1, height: 1),
+
+                      const SizedBox(height: 16),
+
+                      _buildShiftHeader(),
+
+                      const SizedBox(height: 14),
+
+                      ...List.generate(
+                        _shifts.length,
+                        (index) => Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: _buildShiftCard(_shifts[index], index),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            _buildSaveButton(),
-          ],
+              _buildSaveButton(),
+            ],
+          ),
         ),
       ),
     );
@@ -171,65 +278,95 @@ class _RateShiftPageState extends State<RateShiftPage> {
         final projects = {
           if (state is ProjectLoaded)
             for (final project in state.projects)
-              if (project.projectId.trim().isNotEmpty) project.projectId: project,
+              if (project.projectId.trim().isNotEmpty)
+                project.projectId: project,
         };
-        final error = _projectLoadError ?? (state is ProjectError ? state.message : null);
+        final error =
+            _projectLoadError ?? (state is ProjectError ? state.message : null);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-    Container(
-      height: 54,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: inputColor,
-        border: Border.all(color: borderColor),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: projects.containsKey(_selectedProjectId) ? _selectedProjectId : null,
-          hint: Text(error != null
-              ? 'Unable to load projects'
-              : state is ProjectInitial || state is ProjectLoading
-              ? 'Loading projects...'
-              : projects.isEmpty ? 'No projects available' : 'Select project',
-              style: AppTextStyles.bodyMedium.copyWith(color: mutedColor)),
-          isExpanded: true,
-          dropdownColor: inputColor,
-          borderRadius: BorderRadius.circular(12),
-          icon: Icon(Icons.keyboard_arrow_down_rounded, color: mutedColor),
-          style: AppTextStyles.bodyMedium.copyWith(color: textColor),
-          items: projects.values.map((project) {
-            return DropdownMenuItem<String>(
-              value: project.projectId,
-              child: Text(project.projectName, overflow: TextOverflow.ellipsis),
-            );
-          }).toList(),
-          onChanged: projects.isEmpty ? null : (value) {
-            if (value != null) {
-              setState(() {
-                _selectedProjectId = value;
-              });
-            }
-          },
-        ),
-      ),
-    ),
-    if (error != null || (state is ProjectLoaded && projects.isEmpty))
-      Center(
-        child: Column(
-          children: [
-            const SizedBox(height: 16),
-            Text(error ?? 'No projects found',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: mutedColor, fontSize: 16)),
-            TextButton(
-              onPressed: _loadProjects,
-              child: const Text('Retry', style: TextStyle(fontSize: 15)),
+            Container(
+              height: 54,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: inputColor,
+                border: Border.all(color: borderColor),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: projects.containsKey(_selectedProjectId)
+                      ? _selectedProjectId
+                      : null,
+                  hint: Text(
+                    error != null
+                        ? 'Unable to load projects'
+                        : state is ProjectInitial || state is ProjectLoading
+                        ? 'Loading projects...'
+                        : projects.isEmpty
+                        ? 'No projects available'
+                        : 'Select project',
+                    style: AppTextStyles.bodyMedium.copyWith(color: mutedColor),
+                  ),
+                  isExpanded: true,
+                  dropdownColor: inputColor,
+                  borderRadius: BorderRadius.circular(12),
+                  icon: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: mutedColor,
+                  ),
+                  style: AppTextStyles.bodyMedium.copyWith(color: textColor),
+                  items: projects.values.map((project) {
+                    return DropdownMenuItem<String>(
+                      value: project.projectId,
+                      child: Text(
+                        project.projectName,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: projects.isEmpty
+                      ? null
+                      : (value) {
+                          if (value != null) {
+                            setState(() {
+                              _selectedProjectId = value;
+                            });
+                          }
+                        },
+                ),
+              ),
             ),
-          ],
-        ),
-      ),
+            if (_showRequiredErrors &&
+                !projects.containsKey(_selectedProjectId))
+              Padding(
+                padding: const EdgeInsets.only(top: 6, left: 4),
+                child: Text(
+                  'Please select a project',
+                  style: TextStyle(color: AppColors.error, fontSize: 12),
+                ),
+              ),
+            if (error != null || (state is ProjectLoaded && projects.isEmpty))
+              Center(
+                child: Column(
+                  children: [
+                    const SizedBox(height: 16),
+                    Text(
+                      error ?? 'No projects found',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: mutedColor, fontSize: 16),
+                    ),
+                    TextButton(
+                      onPressed: _loadProjects,
+                      child: const Text(
+                        'Retry',
+                        style: TextStyle(fontSize: 15),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
         );
       },
@@ -241,55 +378,76 @@ class _RateShiftPageState extends State<RateShiftPage> {
   // ==========================================
 
   Widget _buildRateSection() {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          flex: 5,
-          child: SizedBox(
-            height: 56,
-            child: TextField(
-              controller: _rateController,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
-              ],
-              style: AppTextStyles.titleSmall.copyWith(color: textColor),
-              decoration: _inputDecoration().copyWith(
-                prefixIcon: Center(
-                  widthFactor: 1,
-                  child: Text(
-                    '₹',
-                    style: AppTextStyles.titleSmall.copyWith(color: textColor),
+        Row(
+          children: [
+            Expanded(
+              flex: 5,
+              child: SizedBox(
+                height: 56,
+                child: TextField(
+                  controller: _rateController,
+                  focusNode: _rateFocus,
+                  textInputAction: TextInputAction.next,
+                  onSubmitted: (_) => _shifts.first.breakFocus.requestFocus(),
+                  onChanged: (_) {
+                    if (_showRequiredErrors) setState(() {});
+                  },
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                  ],
+                  style: AppTextStyles.titleSmall.copyWith(color: textColor),
+                  decoration: _inputDecoration().copyWith(
+                    prefixIcon: Center(
+                      widthFactor: 1,
+                      child: Text(
+                        '₹',
+                        style: AppTextStyles.titleSmall.copyWith(
+                          color: textColor,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
 
-        const SizedBox(width: 10),
+            const SizedBox(width: 10),
 
-        Expanded(
-          flex: 3,
-          child: Container(
-            height: 56,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: cardColor,
-              border: Border.all(color: borderColor),
-              borderRadius: BorderRadius.circular(12),
+            Expanded(
+              flex: 3,
+              child: Container(
+                height: 56,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  border: Border.all(color: borderColor),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: _buildRateTypeButton('Hour')),
+                    Expanded(child: _buildRateTypeButton('Day')),
+                  ],
+                ),
+              ),
             ),
-            child: Row(
-              children: [
-                Expanded(child: _buildRateTypeButton('Hour')),
-                Expanded(child: _buildRateTypeButton('Day')),
-              ],
+          ],
+        ),
+        if (_showRequiredErrors && _invalidRate)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 4),
+            child: Text(
+              'Enter a valid rate',
+              style: TextStyle(color: AppColors.error, fontSize: 12),
             ),
           ),
-        ),
       ],
     );
   }
@@ -392,6 +550,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
           ],
 
           Row(
+            key: shift.timeKey,
             children: [
               Expanded(
                 child: _buildTimeField(
@@ -417,6 +576,15 @@ class _RateShiftPageState extends State<RateShiftPage> {
             ],
           ),
 
+          if (_showRequiredErrors && shift.startTime == shift.finishTime)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Start and finish time must differ',
+                style: TextStyle(color: AppColors.error, fontSize: 12),
+              ),
+            ),
+
           const SizedBox(height: 18),
 
           Row(
@@ -425,6 +593,11 @@ class _RateShiftPageState extends State<RateShiftPage> {
                 child: _buildBreakField(
                   label: 'Break time',
                   controller: shift.breakController,
+                  focusNode: shift.breakFocus,
+                  onSubmitted: () => shift.unpaidBreakFocus.requestFocus(),
+                  error: _showRequiredErrors
+                      ? _breakError(shift, unpaid: false)
+                      : null,
                 ),
               ),
 
@@ -434,6 +607,14 @@ class _RateShiftPageState extends State<RateShiftPage> {
                 child: _buildBreakField(
                   label: 'Unpaid break',
                   controller: shift.unpaidBreakController,
+                  focusNode: shift.unpaidBreakFocus,
+                  onSubmitted: index + 1 < _shifts.length
+                      ? () => _shifts[index + 1].breakFocus.requestFocus()
+                      : () => shift.unpaidBreakFocus.unfocus(),
+                  isLast: index + 1 == _shifts.length,
+                  error: _showRequiredErrors
+                      ? _breakError(shift, unpaid: true)
+                      : null,
                 ),
               ),
             ],
@@ -441,7 +622,15 @@ class _RateShiftPageState extends State<RateShiftPage> {
 
           const SizedBox(height: 16),
 
-          _buildWeekDays(shift),
+          KeyedSubtree(key: shift.daysKey, child: _buildWeekDays(shift)),
+          if (_showRequiredErrors && shift.selectedDays.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Select at least one day',
+                style: TextStyle(color: AppColors.error, fontSize: 12),
+              ),
+            ),
         ],
       ),
     );
@@ -501,6 +690,10 @@ class _RateShiftPageState extends State<RateShiftPage> {
   Widget _buildBreakField({
     required String label,
     required TextEditingController controller,
+    required FocusNode focusNode,
+    required VoidCallback onSubmitted,
+    bool isLast = false,
+    String? error,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -513,6 +706,14 @@ class _RateShiftPageState extends State<RateShiftPage> {
           height: 48,
           child: TextField(
             controller: controller,
+            focusNode: focusNode,
+            textInputAction: isLast
+                ? TextInputAction.done
+                : TextInputAction.next,
+            onSubmitted: (_) => onSubmitted(),
+            onChanged: (_) {
+              if (_showRequiredErrors) setState(() {});
+            },
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             style: AppTextStyles.bodyMedium.copyWith(color: textColor),
@@ -522,6 +723,14 @@ class _RateShiftPageState extends State<RateShiftPage> {
             ),
           ),
         ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 4),
+            child: Text(
+              error,
+              style: TextStyle(color: AppColors.error, fontSize: 12),
+            ),
+          ),
       ],
     );
   }
@@ -535,7 +744,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
       children: List.generate(_weekDays.length, (index) {
         final bool selected = shift.selectedDays.contains(index);
         final bool disabled = _shifts.any(
-          (other) => !identical(other, shift) && other.selectedDays.contains(index),
+          (other) =>
+              !identical(other, shift) && other.selectedDays.contains(index),
         );
 
         return Expanded(
@@ -547,39 +757,43 @@ class _RateShiftPageState extends State<RateShiftPage> {
               selected: selected,
               label: _fullWeekDays[index],
               child: GestureDetector(
-              onTap: disabled ? null : () {
-                setState(() {
-                  if (selected) {
-                    shift.selectedDays.remove(index);
-                  } else {
-                    shift.selectedDays.add(index);
-                  }
-                });
-              },
-              child: AnimatedOpacity(
-                opacity: disabled ? 0.35 : 1,
-                duration: const Duration(milliseconds: 150),
-                child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                height: 43,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected ? primaryColor : inputColor,
-                  borderRadius: BorderRadius.circular(9),
-                  border: Border.all(
-                    color: selected ? primaryColor : borderColor,
+                onTap: disabled
+                    ? null
+                    : () {
+                        setState(() {
+                          if (selected) {
+                            shift.selectedDays.remove(index);
+                          } else {
+                            shift.selectedDays.add(index);
+                          }
+                        });
+                      },
+                child: AnimatedOpacity(
+                  opacity: disabled ? 0.35 : 1,
+                  duration: const Duration(milliseconds: 150),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    height: 43,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected ? primaryColor : inputColor,
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(
+                        color: selected ? primaryColor : borderColor,
+                      ),
+                    ),
+                    child: Text(
+                      _weekDays[index],
+                      style: AppTextStyles.labelSmall.copyWith(
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: selected ? selectedTextColor : mutedColor,
+                      ),
+                    ),
                   ),
-                ),
-                child: Text(
-                  _weekDays[index],
-                  style: AppTextStyles.labelSmall.copyWith(
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? selectedTextColor : mutedColor,
-                  ),
-                ),
                 ),
               ),
-            ),
             ),
           ),
         );
@@ -755,7 +969,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
 
   String _formatApiTime(TimeOfDay time) {
     final hour = (time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod)
-        .toString().padLeft(2, '0');
+        .toString()
+        .padLeft(2, '0');
     final minute = time.minute.toString().padLeft(2, '0');
     return '$hour:$minute ${time.period == DayPeriod.am ? 'AM' : 'PM'}';
   }
@@ -815,7 +1030,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
       child: SizedBox(
         height: 54,
         child: ElevatedButton(
-          onPressed: _saving ? null : _saveRateAndShift,
+          onPressed: _saving ? null : () => _saveRateAndShift(),
           style: ElevatedButton.styleFrom(
             backgroundColor: primaryColor,
             foregroundColor: selectedTextColor,
@@ -839,68 +1054,69 @@ class _RateShiftPageState extends State<RateShiftPage> {
   // VALIDATION AND SAVE
   // ==========================================
 
-  Future<void> _saveRateAndShift() async {
+  Future<void> _saveRateAndShift({bool leaveAfterSave = false}) async {
     if (_saving) return;
     FocusScope.of(context).unfocus();
 
     final state = _projectBloc.state;
     final Iterable<ProjectEntity> matches = state is ProjectLoaded
-        ? state.projects.where((project) => project.projectId == _selectedProjectId)
+        ? state.projects.where(
+            (project) => project.projectId == _selectedProjectId,
+          )
         : const <ProjectEntity>[];
-    if (matches.isEmpty) {
-      _showMessage('Please select a project');
+    final hasInvalidShift = _shifts.any(
+      (shift) =>
+          shift.selectedDays.isEmpty ||
+          shift.startTime == shift.finishTime ||
+          _breakError(shift, unpaid: false) != null ||
+          _breakError(shift, unpaid: true) != null,
+    );
+    if (matches.isEmpty || _invalidRate || hasInvalidShift) {
+      setState(() => _showRequiredErrors = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (matches.isEmpty) {
+          _showField(_projectFieldKey);
+        } else if (_invalidRate) {
+          _showField(_rateFieldKey, focus: _rateFocus);
+        } else {
+          for (final shift in _shifts) {
+            if (shift.startTime == shift.finishTime) {
+              _showField(shift.timeKey);
+              break;
+            }
+            if (_breakError(shift, unpaid: false) != null) {
+              shift.breakFocus.requestFocus();
+              break;
+            }
+            if (_breakError(shift, unpaid: true) != null) {
+              shift.unpaidBreakFocus.requestFocus();
+              break;
+            }
+            if (shift.selectedDays.isEmpty) {
+              _showField(shift.daysKey);
+              break;
+            }
+          }
+        }
+      });
       return;
     }
     final selectedProject = matches.first.projectName;
     final selectedProjectId = matches.first.projectId;
     final rateType = _rateType;
 
-    final rate = double.tryParse(_rateController.text.trim());
-
-    if (rate == null || !rate.isFinite || rate <= 0) {
-      _showMessage('Please enter a valid rate');
-      return;
-    }
-
-    for (int i = 0; i < _shifts.length; i++) {
-      final shift = _shifts[i];
-
-      if (shift.selectedDays.isEmpty) {
-        _showMessage('Please select days for Shift ${i + 1}');
-        return;
-      }
-
-      final startMinutes = shift.startTime.hour * 60 + shift.startTime.minute;
-
-      final finishMinutes =
-          shift.finishTime.hour * 60 + shift.finishTime.minute;
-
-      if (startMinutes == finishMinutes) {
-        _showMessage('Start and finish time cannot be the same');
-        return;
-      }
-
-      final duration = finishMinutes > startMinutes
-          ? finishMinutes - startMinutes
-          : 1440 - startMinutes + finishMinutes;
-
-      final breakTime = int.tryParse(shift.breakController.text) ?? 0;
-
-      final unpaidBreak = int.tryParse(shift.unpaidBreakController.text) ?? 0;
-
-      if (breakTime > duration || unpaidBreak > breakTime) {
-        _showMessage('Please enter valid break details for Shift ${i + 1}');
-        return;
-      }
-    }
+    final rate = double.parse(_rateController.text.trim());
 
     final apiShifts = _shifts.map((shift) {
       final days = shift.selectedDays.toList()..sort();
       return {
         'start_time': _formatApiTime(shift.startTime),
         'end_time': _formatApiTime(shift.finishTime),
-        'break_time': (int.tryParse(shift.breakController.text) ?? 0).toString(),
-        'unpaid_break_time': (int.tryParse(shift.unpaidBreakController.text) ?? 0).toString(),
+        'break_time': (int.tryParse(shift.breakController.text) ?? 0)
+            .toString(),
+        'unpaid_break_time':
+            (int.tryParse(shift.unpaidBreakController.text) ?? 0).toString(),
         'days': days.map((day) => _fullWeekDays[day]).join(','),
       };
     }).toList();
@@ -936,15 +1152,22 @@ class _RateShiftPageState extends State<RateShiftPage> {
         return;
       }
       final result = _myWorkBloc.stream.firstWhere(
-        (state) => state.status == Myworkstatus.success || state.status == Myworkstatus.failure,
+        (state) =>
+            state.status == Myworkstatus.success ||
+            state.status == Myworkstatus.failure,
       );
-      _myWorkBloc.add(StoreMyWorkEvent(jsonData: {
-        'login_user_id': userId,
-        'project_id': selectedProjectId,
-        'shift_arr': jsonEncode(apiShifts),
-        'rate': rate.toString(),
-        'day_type': rateType,
-      }));
+      _myWorkBloc.add(
+        StoreMyWorkEvent(
+          jsonData: {
+            'login_user_id': userId,
+            'project_id': selectedProjectId,
+            'shift_arr': jsonEncode(apiShifts),
+            'rate': rate.toString(),
+            'day_type': rateType,
+            
+          },
+        ),
+      );
       final response = await result;
       if (!mounted) return;
       if (response.status == Myworkstatus.failure) {
@@ -954,14 +1177,27 @@ class _RateShiftPageState extends State<RateShiftPage> {
 
       var cacheFailed = false;
       try {
-        final existing = await RateShiftStorage.getProjectRateShift(selectedProject);
-        payload['effectiveFrom'] = existing?['effectiveFrom'] ?? DateTime.now().toIso8601String();
+        final existing = await RateShiftStorage.getProjectRateShift(
+          selectedProject,
+        );
+        payload['effectiveFrom'] =
+            existing?['effectiveFrom'] ?? DateTime.now().toIso8601String();
         await RateShiftStorage.saveRateShift(payload);
       } catch (_) {
         cacheFailed = true;
       }
 
       if (!mounted) return;
+
+      if (leaveAfterSave) {
+        if (cacheFailed) {
+          _showMessage(
+            'Rate and shift saved, but the local earnings cache could not be updated.',
+          );
+        }
+        _popPage(true);
+        return;
+      }
 
       final dialogCardColor = cardColor;
       final dialogPrimaryColor = primaryColor;
@@ -1015,7 +1251,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
 
       if (!mounted) return;
 
-      Navigator.pop(context, true);
+      _popPage(true);
     } catch (e) {
       if (!mounted) return;
 
@@ -1023,6 +1259,18 @@ class _RateShiftPageState extends State<RateShiftPage> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  void _showField(GlobalKey key, {FocusNode? focus}) {
+    final fieldContext = key.currentContext;
+    if (fieldContext != null) {
+      Scrollable.ensureVisible(
+        fieldContext,
+        duration: const Duration(milliseconds: 250),
+        alignment: 0.2,
+      );
+    }
+    focus?.requestFocus();
   }
 
   void _showMessage(String message) {
@@ -1051,18 +1299,20 @@ class ShiftData {
 
   TimeOfDay finishTime = const TimeOfDay(hour: 18, minute: 0);
 
-  final TextEditingController breakController = TextEditingController(
-    text: '0',
-  );
+  final TextEditingController breakController = TextEditingController();
 
-  final TextEditingController unpaidBreakController = TextEditingController(
-    text: '0',
-  );
+  final TextEditingController unpaidBreakController = TextEditingController();
+  final FocusNode breakFocus = FocusNode();
+  final FocusNode unpaidBreakFocus = FocusNode();
+  final GlobalKey timeKey = GlobalKey();
+  final GlobalKey daysKey = GlobalKey();
 
   final Set<int> selectedDays;
 
   void dispose() {
     breakController.dispose();
     unpaidBreakController.dispose();
+    breakFocus.dispose();
+    unpaidBreakFocus.dispose();
   }
 }

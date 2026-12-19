@@ -39,7 +39,8 @@ class _DashboardSessionPageState extends State<DashboardSessionPage> {
     final punches = await storage.readPunchInResult();
     if (userId.isEmpty ||
         punches.isEmpty ||
-        punches.first.userId.trim() != userId) {
+        (punches.first.userId.trim().isNotEmpty &&
+            punches.first.userId.trim() != userId)) {
       return (active: false, personal: false);
     }
     var personal = false;

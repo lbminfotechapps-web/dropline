@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/router/app_router.dart';
+import 'package:dropline/core/router/bottom_navigation.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/utility/widgets/app_toast.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
@@ -289,6 +290,7 @@ class _PunchOutPageState extends State<PunchOutPage>
             previous.punchInStatus != current.punchInStatus,
         listener: (context, state) {
           if (state.punchInStatus == DashboardStatus.success) {
+            clockSessionChanges.value = false;
             if (widget.onClockedOut != null) {
               widget.onClockedOut!();
             } else {
@@ -527,7 +529,10 @@ class _PunchOutPageState extends State<PunchOutPage>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: color, size: 24),
+              if (route == AppRouter.dashboard)
+                AnimatedClockIcon(color: color)
+              else
+                Icon(icon, color: color, size: 24),
               const SizedBox(height: 4),
               Text(
                 label,
