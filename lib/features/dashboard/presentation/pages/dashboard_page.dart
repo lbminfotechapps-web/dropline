@@ -12,6 +12,7 @@ import 'package:dropline/features/dashboard/presentation/bloc/dashboard_bloc.dar
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_state.dart';
 import 'package:dropline/core/router/app_router.dart';
+import 'package:dropline/core/router/bottom_navigation.dart';
 import 'package:dropline/features/dashboard/domain/entity/project_entity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -535,6 +536,7 @@ class _DashboardPageState extends State<DashboardPage> {
             if (state.punchInStatus == DashboardStatus.failure) {
               _showMessage(state.errorMessage);
             } else if (state.punchInStatus == DashboardStatus.success) {
+              clockSessionChanges.value = true;
               await context.push(
                 AppRouter.addEvent,
                 extra: {

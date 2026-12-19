@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
+import 'package:flutter/material.dart';
 
 class ProfileRemoteDataSource {
   const ProfileRemoteDataSource(this._dio);
@@ -54,20 +55,46 @@ class ProfileRemoteDataSource {
     return result;
   }
 
-  Future<Map> _post(String path, Map<String, String> fields) async {
-    final response = await _dio.post<dynamic>(
-      path,
-      data: FormData.fromMap(fields),
-    );
-    final data = response.data;
-    final body = data is String ? jsonDecode(data) : data;
-    if (body is! Map) {
-      throw const FormatException('Invalid profile response.');
-    }
-    if (body['status'] != true && body['status']?.toString() != '1') {
-      final message = body['message']?.toString().trim() ?? '';
-      throw StateError(message.isEmpty ? 'Profile request failed.' : message);
-    }
-    return body;
+Future<Map> _post(
+  String path,
+  Map<String, String> fields,
+) async {
+  // Print request details
+  debugPrint('========== POST REQUEST ==========');
+  debugPrint('URL: ${_dio.options.baseUrl}$path');
+
+  fields.forEach((key, value) {
+    debugPrint('$key: $value');
+  });
+
+  debugPrint('==================================');
+
+  final response = await _dio.post<dynamic>(
+    path,
+    data: FormData.fromMap(fields),
+  );
+
+  // Print response
+  debugPrint('========== POST RESPONSE ==========');
+  debugPrint('Status code: ${response.statusCode}');
+  debugPrint('Response: ${response.data}');
+  debugPrint('===================================');
+
+  final data = response.data;
+  final body = data is String ? jsonDecode(data) : data;
+
+  if (body is! Map) {
+    throw const FormatException('Invalid profile response.');
   }
+
+  if (body['status'] != true && body['status']?.toString() != '1') {
+    final message = body['message']?.toString().trim() ?? '';
+
+    throw StateError(
+      message.isEmpty ? 'Profile request failed.' : message,
+    );
+  }
+
+  return body;
+}
 }

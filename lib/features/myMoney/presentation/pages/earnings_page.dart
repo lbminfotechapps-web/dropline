@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
+
 class EarningsPage extends StatefulWidget {
   const EarningsPage({super.key});
 
@@ -26,6 +27,8 @@ class _EarningsPageState extends State<EarningsPage> {
   late final Myworkbloc _shiftBloc;
   String _userId = '';
   String? _projectId;
+  List<String> _projectIds = [];
+  bool _showFilters = false;
   String? _sessionError;
   String _filter = 'All dates';
   DateTime? _fromDate;
@@ -63,15 +66,15 @@ class _EarningsPageState extends State<EarningsPage> {
   }
 
   void _loadShifts() {
-    if (_projectId == null || _userId.isEmpty) return;
-    final format = DateFormat('yyyy-MM-dd');
-    _shiftBloc.add(GetShiftEvent(
-      _userId,
-      _projectId!,
-      _fromDate == null ? '' : format.format(_fromDate!),
-      _toDate == null ? '' : format.format(_toDate!),
-      '',
-    ));
+    if (_projectIds.isEmpty || _userId.isEmpty) return;
+    final format = DateFormat('dd-MM-yyyy');
+    final from = _fromDate == null ? '' : format.format(_fromDate!);
+    final to = _toDate == null ? '' : format.format(_toDate!);
+    if (_projectId == null) {
+      _shiftBloc.add(GetAllProjectShiftsEvent(_userId, _projectIds, from, to));
+      return;
+    }
+    _shiftBloc.add(GetShiftEvent(_userId, _projectId!, from, to, ''));
   }
 
   void _selectFilter(String value) {
@@ -123,85 +126,260 @@ class _EarningsPageState extends State<EarningsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _background,
-      appBar: const CustomAppBar(title: 'Earnings'),
+      appBar: CustomAppBar(
+        title: 'Earnings',
+        actions: [
+          IconButton(
+            tooltip: _showFilters ? 'Hide filters' : 'Show filters',
+            icon: Icon(
+              _showFilters ? Icons.filter_list_off : Icons.filter_list,
+              color: _text,
+            ),
+            onPressed: () => setState(() => _showFilters = !_showFilters),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: BlocConsumer<ProjectBloc, ProjectState>(
           bloc: _projectBloc,
           listener: (context, state) {
             if (state is ProjectLoaded) {
-              final projects = state.projects.where((p) => p.projectId.trim().isNotEmpty).toList();
+              final projects = state.projects
+                  .where((p) => p.projectId.trim().isNotEmpty)
+                  .toList();
+              _projectIds = projects.map((p) => p.projectId).toSet().toList();
               if (projects.isEmpty) {
                 setState(() => _projectId = null);
               } else {
-                if (!projects.any((p) => p.projectId == _projectId)) {
-                  _projectId = projects.first.projectId;
+                if (_projectId != null &&
+                    !projects.any((p) => p.projectId == _projectId)) {
+                  _projectId = null;
                 }
                 _loadShifts();
               }
             }
           },
           builder: (context, state) {
-            final error = _sessionError ?? (state is ProjectError ? state.message : null);
+            final error =
+                _sessionError ?? (state is ProjectError ? state.message : null);
             if (error != null) return _error(error, _loadProjects);
             if (state is ProjectInitial || state is ProjectLoading) {
               return Center(child: CircularProgressIndicator(color: _accent));
             }
             if (state is! ProjectLoaded || state.projects.isEmpty) {
-              return Center(child: Text('No projects available', style: TextStyle(color: _muted)));
+              return Center(
+                child: Text(
+                  'No projects available',
+                  style: TextStyle(color: _muted),
+                ),
+              );
             }
-            final projects = {for (final p in state.projects) if (p.projectId.trim().isNotEmpty) p.projectId: p};
-            if (projects.isEmpty) return Center(child: Text('No projects available', style: TextStyle(color: _muted)));
+            final projects = {
+              for (final p in state.projects)
+                if (p.projectId.trim().isNotEmpty) p.projectId: p,
+            };
+            if (projects.isEmpty)
+              return Center(
+                child: Text(
+                  'No projects available',
+                  style: TextStyle(color: _muted),
+                ),
+              );
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
-                Text('Project', style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(color: _surface, border: Border.all(color: _border), borderRadius: BorderRadius.circular(12)),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      isExpanded: true,
-                      value: projects.containsKey(_projectId) ? _projectId : null,
-                      hint: const Text('Select project'),
-                      dropdownColor: _surface,
-                      style: TextStyle(color: _text, fontSize: 15),
-                      items: [for (final p in projects.values) DropdownMenuItem(value: p.projectId, child: Text(p.projectName, overflow: TextOverflow.ellipsis))],
-                      onChanged: (id) {
-                        if (id == null || id == _projectId) return;
-                        setState(() => _projectId = id);
-                        _loadShifts();
-                      },
+                if (_showFilters) ...[
+                  Text(
+                    'Project',
+                    style: TextStyle(color: _text, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: _surface,
+                      border: Border.all(color: _border),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        isExpanded: true,
+                        value: _projectId ?? '',
+                        dropdownColor: _surface,
+                        style: TextStyle(color: _text, fontSize: 15),
+                        items: [
+                          const DropdownMenuItem(
+                            value: '',
+                            child: Text('All projects'),
+                          ),
+                          for (final p in projects.values)
+                            DropdownMenuItem(
+                              value: p.projectId,
+                              child: Text(
+                                p.projectName,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (id) {
+                          if (id == null) return;
+                          final selectedId = id.isEmpty ? null : id;
+                          if (selectedId == _projectId) return;
+                          setState(() => _projectId = selectedId);
+                          _loadShifts();
+                        },
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                Wrap(
-                  spacing: 8,
-                  children: [for (final filter in ['This week', 'This month', 'All dates'])
-                    ChoiceChip(label: Text(filter), selected: _filter == filter, onSelected: (_) => _selectFilter(filter))],
-                ),
-                const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(child: OutlinedButton.icon(onPressed: () => _selectDate(true), icon: const Icon(Icons.calendar_today_outlined, size: 16), label: Text(_fromDate == null ? 'From' : DateFormat('dd-MM-yyyy').format(_fromDate!)))),
-                  const SizedBox(width: 8),
-                  Expanded(child: OutlinedButton.icon(onPressed: () => _selectDate(false), icon: const Icon(Icons.calendar_today_outlined, size: 16), label: Text(_toDate == null ? 'To' : DateFormat('dd-MM-yyyy').format(_toDate!)))),
-                ]),
-                const SizedBox(height: 20),
+                  const SizedBox(height: 20),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final filter in [
+                        'This week',
+                        'This month',
+                        'All dates',
+                      ])
+                        ChoiceChip(
+                          label: Text(filter),
+                          selected: _filter == filter,
+                          onSelected: (_) => _selectFilter(filter),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _selectDate(true),
+                          icon: const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 16,
+                          ),
+                          label: Text(
+                            _fromDate == null
+                                ? 'From'
+                                : DateFormat('dd-MM-yyyy').format(_fromDate!),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _selectDate(false),
+                          icon: const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 16,
+                          ),
+                          label: Text(
+                            _toDate == null
+                                ? 'To'
+                                : DateFormat('dd-MM-yyyy').format(_toDate!),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                ],
                 BlocBuilder<Myworkbloc, Myworkstate>(
                   bloc: _shiftBloc,
                   builder: (context, shiftState) {
-                    if (shiftState.status == Myworkstatus.initial || shiftState.status == Myworkstatus.loading) {
-                      return Center(child: CircularProgressIndicator(color: _accent));
+                    if (shiftState.status == Myworkstatus.initial ||
+                        shiftState.status == Myworkstatus.loading) {
+                      return Center(
+                        child: CircularProgressIndicator(color: _accent),
+                      );
                     }
                     if (shiftState.status == Myworkstatus.failure) {
-                      return _error(shiftState.errorMessage?.isNotEmpty == true ? shiftState.errorMessage! : 'Unable to load shifts.', _loadShifts);
+                      return _error(
+                        shiftState.errorMessage?.isNotEmpty == true
+                            ? shiftState.errorMessage!
+                            : 'Unable to load shifts.',
+                        _loadShifts,
+                      );
                     }
-                    final result = shiftState.shiftDetailsResponseEntity?.result;
+                    final result =
+                        shiftState.shiftDetailsResponseEntity?.result;
                     if (result == null || result.shiftMasters.isEmpty) {
-                      return Padding(padding: const EdgeInsets.all(20), child: Center(child: Text('No shifts available for this project.', style: TextStyle(color: _muted))));
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: context.selectedColor(AppColors.surface),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Total rates',
+                                  style: TextStyle(color: _muted),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  '₹0.00',
+                                  style: TextStyle(
+                                    color: _accent,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  '-- total hours · 0 rate groups',
+                                  style: TextStyle(color: _muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Text(
+                            'Scheduled shifts',
+                            style: TextStyle(
+                              color: _text,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: _surface,
+                              border: Border.all(color: _border),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _projectId == null
+                                      ? 'No shifts available for these projects.'
+                                      : 'No shifts available for this project.',
+                                  style: TextStyle(
+                                    color: _text,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Time: --',
+                                  style: TextStyle(color: _muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
                     }
-                    return _shiftResults(result);
+                    return _shiftResults(result, {
+                      for (final p in projects.values)
+                        p.projectId: p.projectName,
+                    });
                   },
                 ),
               ],
@@ -213,51 +391,124 @@ class _EarningsPageState extends State<EarningsPage> {
   }
 
   Widget _error(String message, VoidCallback retry) => Center(
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Text(message, textAlign: TextAlign.center, style: TextStyle(color: _muted)),
-      TextButton(onPressed: retry, child: const Text('Retry')),
-    ]),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: _muted),
+        ),
+        TextButton(onPressed: retry, child: const Text('Retry')),
+      ],
+    ),
   );
 
-  Widget _shiftResults(ShiftResultEntity result) => Column(
+  Widget _shiftResults(
+    ShiftResultEntity result,
+    Map<String, String> projectNames,
+  ) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Container(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(color: context.selectedColor(AppColors.surface), borderRadius: BorderRadius.circular(16)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Total rates', style: TextStyle(color: _muted)),
-          const SizedBox(height: 8),
-          Text('₹${result.totalRate.toStringAsFixed(2)}', style: TextStyle(color: _accent, fontSize: 24, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Text('${result.totalHrs} total hours · ${result.totalShiftMasters} rate ${result.totalShiftMasters == 1 ? 'group' : 'groups'}', style: TextStyle(color: _muted)),
-        ]),
+        decoration: BoxDecoration(
+          color: context.selectedColor(AppColors.surface),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Total rates', style: TextStyle(color: _muted)),
+            const SizedBox(height: 8),
+            Text(
+              '₹${result.totalRate.toStringAsFixed(2)}',
+              style: TextStyle(
+                color: _accent,
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${result.totalHrs} total hours · ${result.totalShiftMasters} rate ${result.totalShiftMasters == 1 ? 'group' : 'groups'}',
+              style: TextStyle(color: _muted),
+            ),
+          ],
+        ),
       ),
       const SizedBox(height: 20),
-      Text('Scheduled shifts', style: TextStyle(color: _text, fontSize: 17, fontWeight: FontWeight.w600)),
+      Text(
+        'Scheduled shifts',
+        style: TextStyle(
+          color: _text,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       const SizedBox(height: 12),
-      for (final master in result.shiftMasters) _masterCard(master),
+      for (final master in result.shiftMasters)
+        _masterCard(
+          master,
+          _projectId == null ? projectNames[master.projectId] : null,
+        ),
     ],
   );
 
-  Widget _masterCard(ShiftMasterEntity master) => Container(
+  Widget _masterCard(
+    ShiftMasterEntity master,
+    String? projectName,
+  ) => Container(
     margin: const EdgeInsets.only(bottom: 12),
     padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(color: _surface, border: Border.all(color: _border), borderRadius: BorderRadius.circular(14)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('₹${master.rate} / ${master.dayType}', style: TextStyle(color: _accent, fontSize: 16, fontWeight: FontWeight.w600)),
-      const SizedBox(height: 4),
-      Text('${master.totalShifts} shifts · ${master.totalHrs} hours', style: TextStyle(color: _muted)),
-      for (final shift in master.shiftDetails) ...[
-        const SizedBox(height: 12),
-        Divider(color: _border, height: 1),
-        const SizedBox(height: 12),
-        Text(shift.days, style: TextStyle(color: _text, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
-        Text('${shift.startTime} – ${shift.endTime}', style: TextStyle(color: _text)),
+    decoration: BoxDecoration(
+      color: _surface,
+      border: Border.all(color: _border),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (projectName != null) ...[
+          Text(
+            projectName,
+            style: TextStyle(color: _text, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+        ],
+        Text(
+          '₹${master.rate} / ${master.dayType}',
+          style: TextStyle(
+            color: _accent,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         const SizedBox(height: 4),
-        Text('Break: ${shift.breakTime} min · Unpaid: ${shift.unpaidBreakTime} min', style: TextStyle(color: _muted)),
+        Text(
+          '${master.totalShifts} shifts · ${master.totalHrs} hours',
+          style: TextStyle(color: _muted),
+        ),
+        for (final shift in master.shiftDetails) ...[
+          const SizedBox(height: 12),
+          Divider(color: _border, height: 1),
+          const SizedBox(height: 12),
+          Text(
+            shift.days,
+            style: TextStyle(color: _text, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${shift.startTime} – ${shift.endTime}',
+            style: TextStyle(color: _text),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Break: ${shift.breakTime} min · Unpaid: ${shift.unpaidBreakTime} min',
+            style: TextStyle(color: _muted),
+          ),
+        ],
       ],
-    ]),
+    ),
   );
 }

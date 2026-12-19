@@ -146,8 +146,11 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
         builder: (_) => InviteCompanyAdminPage(
           title: 'Invite people',
           requireSubCompany: false,
-          companyId: selectedCompany?.companyId ??
-              (_peopleCompanyId.isNotEmpty ? _peopleCompanyId : widget.companyId),
+          companyId:
+              selectedCompany?.companyId ??
+              (_peopleCompanyId.isNotEmpty
+                  ? _peopleCompanyId
+                  : widget.companyId),
           projectId: widget.projectId,
           subCompanyId: _peopleSubCompanyId ?? '',
           companyName: selectedCompany?.companyName ?? widget.companyName,
@@ -168,7 +171,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
             loginUserId: userId,
             companyId: companyId,
             projectId: widget.projectId,
-            type: "project_wise"
+            type: "project_wise",
           ),
         );
       }
@@ -332,9 +335,14 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                   _label(name, size: 13, weight: FontWeight.w600),
                   const SizedBox(height: 4),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
-                      color: isMainCompany ? _accent.withValues(alpha: 0.15) : _field,
+                      color: isMainCompany
+                          ? _accent.withValues(alpha: 0.15)
+                          : _field,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: _label(
@@ -416,7 +424,11 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
           children: [
             // _label('Project companies', weight: FontWeight.w600),
             if (!loading && error == null)
-              _label('${companies.length + (showMainCompany ? 1 : 0)}', size: 10, color: _muted),
+              _label(
+                '${companies.length + (showMainCompany ? 1 : 0)}',
+                size: 10,
+                color: _muted,
+              ),
           ],
         ),
         const SizedBox(height: 8),
@@ -454,9 +466,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
             _companyCard(
               name: mainCompanyName,
               isMainCompany: true,
-              details: mainTradeName.isEmpty
-                  ? null
-                  : 'Trade: $mainTradeName',
+              details: mainTradeName.isEmpty ? null : 'Trade: $mainTradeName',
             ),
           for (final company in companies)
             _companyCard(
@@ -495,7 +505,8 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.createdByName.trim().isNotEmpty || widget.createdById.trim().isNotEmpty)
+        if (widget.createdByName.trim().isNotEmpty ||
+            widget.createdById.trim().isNotEmpty)
           _companyCard(
             name: widget.createdByName.trim().isNotEmpty
                 ? widget.createdByName.trim()
@@ -655,73 +666,155 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     );
   }
 
-  Widget _personCard(
-    InvitePeopleEntity person,
-    SubCompanyDetailEntity? detail,
-    CompanyEntity? company,
-  ) {
-    final initials = person.name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .take(2)
-        .map((word) => word.characters.first.toUpperCase())
-        .join();
-    return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-      decoration: BoxDecoration(
-        color: _surface,
-        border: Border.all(color: _border),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 15,
-            backgroundColor: context.selectedColor(AppColors.inputBackground),
-            child: _label(initials, size: 9, color: _accent),
+ Widget _personCard(
+  InvitePeopleEntity person,
+  SubCompanyDetailEntity? detail,
+  CompanyEntity? company,
+) {
+  final initials = person.name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((word) => word.isNotEmpty)
+      .take(2)
+      .map((word) => word.characters.first.toUpperCase())
+      .join();
+
+  final roleName = detail == null || detail.roleName.trim().isEmpty
+      ? 'Team member'
+      : detail.roleName.trim();
+
+  final subCompanyName =
+      detail == null || detail.subCompanyName.trim().isEmpty
+          ? 'Not available'
+          : detail.subCompanyName.trim();
+
+  return Container(
+    margin: const EdgeInsets.only(bottom: 9),
+    padding: const EdgeInsets.symmetric(
+      horizontal: 9,
+      vertical: 7,
+    ),
+    decoration: BoxDecoration(
+      color: _surface,
+      border: Border.all(color: _border),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        CircleAvatar(
+          radius: 15,
+          backgroundColor: context.selectedColor(
+            AppColors.inputBackground,
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          child: _label(
+            initials,
+            size: 9,
+            color: _accent,
+          ),
+        ),
+
+        const SizedBox(width: 8),
+
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Person name and role on the same line.
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      '${person.name}',
+                  
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                    
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(width: 6),
+
+                  Flexible(
+                    child: Text(
+                      roleName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: _muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 3),
+
+              // Label followed by the sub-company name.
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'Sub company: ',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: _muted,
+                      ),
+                    ),
+                    TextSpan(
+                      text: subCompanyName,
+                      style: TextStyle(
+                        color: _muted,
+                      ),
+                    ),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(width: 8),
+
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                _label(person.name, size: 12, weight: FontWeight.w600),
-                const SizedBox(height: 3),
+                Icon(
+                  Icons.circle,
+                  size: 5,
+                  color: context.mutedColor(
+                    AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 4),
                 _label(
-                  detail == null || detail.roleName.isEmpty ? 'Team member' : detail.roleName,
-                  size: 10,
+                  'Invited',
+                  size: 9,
                   color: _muted,
                 ),
               ],
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.circle,
-                    size: 5,
-                    color: context.mutedColor(AppColors.primary),
-                  ),
-                  const SizedBox(width: 4),
-                  _label('Invited', size: 9, color: _muted),
-                ],
-              ),
-              _cardAction(
-                'View invite',
-                () => _viewInvite(person, detail, company),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+
+            _cardAction(
+              'View invite',
+              () => _viewInvite(person, detail, company),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
 
   @override
   Widget build(BuildContext context) {
@@ -732,109 +825,111 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
 
     return WorkspaceDirectExit(
       child: Scaffold(
-      backgroundColor: _background,
-      appBar: CustomAppBar(
-        title: _showCompanies ? 'Companies' : 'People',
-        subtitle: widget.projectName,
-        actions: [
-          if (_showCompanies)
-            IconButton(
-              tooltip: _searchOpen ? 'Close search' : 'Search companies',
-              icon: Icon(_searchOpen ? Icons.close : Icons.search),
-              onPressed: () => setState(() {
-                if (_searchOpen) {
-                  _closeSearch();
-                } else {
-                  _searchOpen = true;
-                }
-              }),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(15, 0, 15, 10),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 12),
-                _tabs(),
-                const SizedBox(height: 15),
-                if (_showCompanies && _searchOpen) ...[
-                  TextField(
-                    controller: _searchController,
-                    autofocus: true,
-                    cursorColor: _accent,
-                    onChanged: (value) =>
-                        setState(() => _query = value.trim().toLowerCase()),
-                    style: TextStyle(fontSize: 13, color: _text),
-                    decoration: InputDecoration(
-                      hintText: 'Company name or Dropline ID',
-                      hintStyle: TextStyle(fontSize: 13, color: _muted),
-                      isDense: true,
-                      filled: true,
-                      fillColor: _field,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      border: searchBorder,
-                      enabledBorder: searchBorder,
-                      focusedBorder: searchBorder.copyWith(
-                        borderSide: BorderSide(color: _accent),
+        backgroundColor: _background,
+        appBar: CustomAppBar(
+          title: _showCompanies ? 'Companies' : 'People',
+          subtitle: widget.projectName,
+          actions: [
+            if (_showCompanies)
+              IconButton(
+                tooltip: _searchOpen ? 'Close search' : 'Search companies',
+                icon: Icon(_searchOpen ? Icons.close : Icons.search),
+                onPressed: () => setState(() {
+                  if (_searchOpen) {
+                    _closeSearch();
+                  } else {
+                    _searchOpen = true;
+                  }
+                }),
+              ),
+          ],
+        ),
+        body: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(15, 0, 15, 10),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 12),
+                  _tabs(),
+                  const SizedBox(height: 15),
+                  if (_showCompanies && _searchOpen) ...[
+                    TextField(
+                      controller: _searchController,
+                      autofocus: true,
+                      cursorColor: _accent,
+                      onChanged: (value) =>
+                          setState(() => _query = value.trim().toLowerCase()),
+                      style: TextStyle(fontSize: 13, color: _text),
+                      decoration: InputDecoration(
+                        hintText: 'Company name or Dropline ID',
+                        hintStyle: TextStyle(fontSize: 13, color: _muted),
+                        isDense: true,
+                        filled: true,
+                        fillColor: _field,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        border: searchBorder,
+                        enabledBorder: searchBorder,
+                        focusedBorder: searchBorder.copyWith(
+                          borderSide: BorderSide(color: _accent),
+                        ),
                       ),
                     ),
+                    const SizedBox(height: 13),
+                  ],
+                  Expanded(
+                    child: ListView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      children: [
+                        if (_showCompanies) ...[
+                          BlocBuilder<FindCompanyBloc, FindCompanyState>(
+                            bloc: _companiesBloc,
+                            builder: (_, state) => _companyList(state),
+                          ),
+                        ] else
+                          BlocConsumer<SubCompanyBloc, SubCompanyState>(
+                            bloc: _peopleBloc,
+                            listener: (_, state) {
+                              if (state is GetCompanySuccess)
+                                _loadInvitations();
+                            },
+                            builder: (_, state) =>
+                                _peopleList(state, searchBorder),
+                          ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 13),
-                ],
-                Expanded(
-                  child: ListView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    children: [
-                      if (_showCompanies) ...[
-                        BlocBuilder<FindCompanyBloc, FindCompanyState>(
-                          bloc: _companiesBloc,
-                          builder: (_, state) => _companyList(state),
-                        ),
-                      ] else
-                        BlocConsumer<SubCompanyBloc, SubCompanyState>(
-                          bloc: _peopleBloc,
-                          listener: (_, state) {
-                            if (state is GetCompanySuccess) _loadInvitations();
-                          },
-                          builder: (_, state) =>
-                              _peopleList(state, searchBorder),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
+                  const SizedBox(height: 8),
 
-                
-                SizedBox(
+                  SizedBox(
                     width: double.infinity,
-                      height: 55,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _accent,
-                      foregroundColor: _onAccent,
-                      minimumSize: const Size(0, 40),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                    height: 55,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _accent,
+                        foregroundColor: _onAccent,
+                        minimumSize: const Size(0, 40),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: _showCompanies ? _addCompany : _invitePeople,
+                      child: Text(
+                        _showCompanies ? 'Add company' : 'Invite person',
                       ),
                     ),
-                    onPressed: _showCompanies ? _addCompany : _invitePeople,
-                    child: Text(_showCompanies ? 'Add company' : 'Invite person'),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

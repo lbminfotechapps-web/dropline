@@ -133,6 +133,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
       _details = ProfileDetails(
         fullName: profile.name,
         contactNumber: profile.phone,
+        countrycode: profile.countrycode ?? previous?.countrycode ?? '',
         email: profile.email,
         userType: profile.userType,
         languageId: profile.languageId ?? previous?.languageId ?? '',

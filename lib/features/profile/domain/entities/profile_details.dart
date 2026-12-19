@@ -12,8 +12,9 @@ class ProfileDetails {
     this.postcodeZipcode = '',
     this.addressCountryId = '',
     this.photoPath = '',
+    this.countrycode =''
   });
-
+  final String countrycode;
   final String fullName;
   final String contactNumber;
   final String email;

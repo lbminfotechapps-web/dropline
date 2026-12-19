@@ -53,8 +53,19 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
   void initState() {
     super.initState();
     final details = widget.details;
+    if (details.countrycode.isNotEmpty) {
+      _dialCode = details.countrycode;
+      _phoneCountryCode = details.countrycode;
+    } else {
+      _dialCode = '+44';
+    }
     _nameController.text = details.fullName;
-    _phoneController.text = details.contactNumber;
+    final savedPhone = details.contactNumber.trim();
+    final savedDialCode = details.countrycode.trim();
+    _phoneController.text = savedDialCode.isNotEmpty &&
+            savedPhone.startsWith(savedDialCode)
+        ? savedPhone.substring(savedDialCode.length).trimLeft()
+        : savedPhone;
     _emailController.text = details.email;
     _userTypeController.text = details.userType;
     _languageIdController.text = details.languageId;
@@ -130,6 +141,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
         contactNumber: phone.startsWith('+')
             ? phone
             : '${_dialCode ?? ''}$phone',
+        countrycode: _dialCode ?? '',
         email: _emailController.text.trim(),
         userType: _userTypeController.text.trim(),
         languageId: _languageIdController.text.trim(),

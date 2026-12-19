@@ -1,5 +1,7 @@
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/di/global_di.dart';
+import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,9 +17,41 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   final ValueNotifier<int> _dashboardRefresh = ValueNotifier(0);
   final WorkspaceExitController _workspaceExit = WorkspaceExitController();
+  bool _clockedIn = false;
+  int _sessionRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    clockSessionChanges.addListener(_onClockSessionChanged);
+    _loadClockSession();
+  }
+
+  Future<void> _loadClockSession() async {
+    final request = ++_sessionRequest;
+    try {
+      final storage = sl<SecureStorage>();
+      final userId = (await storage.getUserId()).trim();
+      final punches = await storage.readPunchInResult();
+      if (mounted && request == _sessionRequest) {
+        final punchUserId = punches.isEmpty ? '' : punches.first.userId.trim();
+        setState(() => _clockedIn = userId.isNotEmpty && punches.isNotEmpty && (punchUserId.isEmpty || punchUserId == userId));
+      }
+    } catch (_) {
+      // Keep the last known state when storage cannot be read.
+    }
+  }
+
+  void _onClockSessionChanged() {
+    final active = clockSessionChanges.value;
+    if (active == null || !mounted) return;
+    _sessionRequest++;
+    setState(() => _clockedIn = active);
+  }
 
   @override
   void dispose() {
+    clockSessionChanges.removeListener(_onClockSessionChanged);
     _dashboardRefresh.dispose();
     super.dispose();
   }
@@ -118,11 +152,10 @@ class _HomeShellState extends State<HomeShell> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            selected ? item.selectedIcon : item.icon,
-                            color: color,
-                            size: 24,
-                          ),
+                          if (index == 0 && _clockedIn)
+                            AnimatedClockIcon(color: color)
+                          else
+                            Icon(selected ? item.selectedIcon : item.icon, color: color, size: 24),
                           const SizedBox(height: 4),
                           Text(
                             item.label,
@@ -145,6 +178,43 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
   }
+}
+
+final ValueNotifier<bool?> clockSessionChanges = ValueNotifier<bool?>(null);
+
+class AnimatedClockIcon extends StatefulWidget {
+  const AnimatedClockIcon({super.key, required this.color});
+
+  final Color color;
+
+  @override
+  State<AnimatedClockIcon> createState() => _AnimatedClockIconState();
+}
+
+class _AnimatedClockIconState extends State<AnimatedClockIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 4),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(
+    turns: _controller,
+    child: Icon(Icons.schedule, color: widget.color, size: 24),
+  );
 }
 
 class WorkspaceExitController {

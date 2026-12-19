@@ -28,3 +28,15 @@ final   String type;
   @override
   List<Object?> get props => [userId, projectId, fromDate, toDate, type];
 }
+
+class GetAllProjectShiftsEvent extends Myworkevent {
+  final String userId;
+  final List<String> projectIds;
+  final String fromDate;
+  final String toDate;
+
+  const GetAllProjectShiftsEvent(this.userId, this.projectIds, this.fromDate, this.toDate);
+
+  @override
+  List<Object?> get props => [userId, projectIds, fromDate, toDate];
+}

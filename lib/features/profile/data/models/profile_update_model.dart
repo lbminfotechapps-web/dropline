@@ -8,6 +8,7 @@ class ProfileUpdateModel {
       'login_user_id': update.userId,
       'full_name': details.fullName,
       'contact_number': details.contactNumber,
+      'countrycode': details.countrycode,
       'email': details.email,
       'user_tpye': details.userType,
       'language_id': details.languageId,
@@ -34,6 +35,7 @@ class ProfileUpdateModel {
       details: ProfileDetails(
         fullName: value('full_name'),
         contactNumber: value('contact_number'),
+        countrycode: value('countrycode'),
         email: value('email'),
         userType: value('user_tpye'),
         languageId: value('language_id'),

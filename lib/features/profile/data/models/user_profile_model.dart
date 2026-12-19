@@ -33,6 +33,7 @@ class UserProfileModel {
       jobTrade: field('fld_job_trade'),
       language: field('fld_language'),
       countryId: optionalField('fld_country_id'),
+      countrycode: (json['fld_countrycode'] ?? json['countrycode'])?.toString(),
       jobTradeId: optionalField('fld_job_trade_id'),
       languageId: optionalField('fld_language_id'),
       addressLine1: optionalField('fld_address_line_1'),
