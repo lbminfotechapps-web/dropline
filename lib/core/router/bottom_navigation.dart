@@ -200,7 +200,7 @@ class _AnimatedClockIconState extends State<AnimatedClockIcon>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 4),
+      duration: const Duration(seconds: 20),
     )..repeat();
   }
 

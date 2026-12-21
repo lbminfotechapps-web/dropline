@@ -80,7 +80,7 @@ void main() {
         'Photo',
         'Level 3 · Safety check',
       ),
-      (find.text('Inspection PDF'), 'PDF', 'area: Loading bay'),
+      (find.text('Inspection PDF'), 'PDF', 'Loading bay'),
       (find.text('Inspection complete'), 'Note', 'Level 3 · Safety check'),
       (
         find.byIcon(Icons.graphic_eq_rounded),
@@ -96,7 +96,9 @@ void main() {
         find.descendant(of: find.byType(AppBar), matching: find.text(preview)),
         findsOneWidget,
       );
-      expect(find.text('Area / Event'), findsOneWidget);
+      expect(find.text('Area'), findsOneWidget);
+      expect(find.text('Category'), findsOneWidget);
+      expect(find.text('Event'), findsOneWidget);
       expect(find.text('Category ID'), findsNothing);
       expect(find.text('Event type ID'), findsNothing);
       expect(find.text(details), findsOneWidget);

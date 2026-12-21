@@ -11,7 +11,8 @@ class SecureStorage {
   static const loginResponseKey = 'login_response';
 
   static const punchInResponseKey = 'punch_in_result';
-  static const _installationMarkerKey = 'secure_session_installation_initialized';
+  static const _installationMarkerKey =
+      'secure_session_installation_initialized';
 
   SecureStorage(this.storage);
 
@@ -66,6 +67,12 @@ class SecureStorage {
         'fld_time': punch.time,
         'fld_status': punch.status,
         'fld_project_name': punch.projectName,
+
+        'fld_end_date': punch.endDate,
+        'fld_end_time': punch.endTime,
+        'total_time': punch.totalTime,
+        'fld_inpunch_time': punch.inpunchTime,
+        'fld_outpunch_time': punch.outpunchTime,
       };
     }).toList();
 

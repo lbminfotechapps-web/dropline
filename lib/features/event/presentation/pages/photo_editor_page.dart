@@ -380,25 +380,42 @@ class _PhotoPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
       if (mark.tool == 'Text') {
+        final imageWidth = image.width.toDouble();
+        final imageHeight = image.height.toDouble();
+        final padding = (imageWidth * 0.03).clamp(
+          0.0,
+          (imageHeight / 4).clamp(0.0, imageWidth / 4),
+        );
+        final availableWidth = imageWidth - padding * 2;
+        final availableHeight = imageHeight - padding * 2;
+        var fontSize = imageWidth / 22;
         final text = TextPainter(
-          text: TextSpan(
+          textDirection: TextDirection.ltr,
+        );
+        void layoutText() {
+          text.text = TextSpan(
             text: mark.text,
             style: TextStyle(
               color: mark.color,
-              fontSize: image.width / 22,
+              fontSize: fontSize,
               fontWeight: FontWeight.bold,
               shadows: const [Shadow(blurRadius: 2, color: Colors.black54)],
             ),
-          ),
-          textDirection: TextDirection.ltr,
-        );
-        text.layout(
-          maxWidth: (image.width - mark.points.first.dx).clamp(
-            1,
-            image.width.toDouble(),
-          ),
-        );
-        text.paint(canvas, mark.points.first);
+          );
+          text.layout(maxWidth: availableWidth);
+        }
+
+        layoutText();
+        while (text.height > availableHeight && fontSize > 0.5) {
+          fontSize *= 0.8;
+          layoutText();
+        }
+        final position = mark.points.first;
+        text.paint(canvas, Offset(
+          position.dx.clamp(padding, (imageWidth - padding - text.width).clamp(padding, imageWidth)),
+          position.dy.clamp(padding, (imageHeight - padding - text.height).clamp(padding, imageHeight)),
+        ));
+        text.dispose();
       } else if (mark.tool == 'Circle') {
         canvas.drawOval(
           Rect.fromPoints(mark.points.first, mark.points.last),

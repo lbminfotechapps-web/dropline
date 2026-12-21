@@ -1,5 +1,3 @@
-
-
 import 'package:equatable/equatable.dart';
 
 class InPunchEntity extends Equatable {
@@ -10,7 +8,11 @@ class InPunchEntity extends Equatable {
   final String time;
   final String status;
   final String projectName;
-
+  final String endDate;
+  final String endTime;
+  final String totalTime;
+  final String inpunchTime;
+  final String outpunchTime;
   const InPunchEntity({
     required this.inpunchId,
     required this.projectId,
@@ -19,20 +21,29 @@ class InPunchEntity extends Equatable {
     required this.time,
     required this.status,
     required this.projectName,
+    required this.endDate,
+    required this.endTime,
+    required this.totalTime,
+    required this.inpunchTime,
+    required this.outpunchTime,
   });
 
   @override
   List<Object?> get props => [
-        inpunchId,
-        projectId,
-        userId,
-        date,
-        time,
-        status,
-        projectName,
-      ];
+    inpunchId,
+    projectId,
+    userId,
+    date,
+    time,
+    status,
+    projectName,
+    endDate,
+    endTime,
+    totalTime,
+    inpunchTime,
+    outpunchTime,
+  ];
 }
-
 
 class InPunchResponseEntity extends Equatable {
   final bool status;

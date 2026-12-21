@@ -9,6 +9,11 @@ class InPunchModel extends InPunchEntity {
     required super.time,
     required super.status,
     required super.projectName,
+    required super.endDate,
+    required super.endTime,
+    required super.totalTime,
+    required super.inpunchTime,
+    required super.outpunchTime,
   });
 
   factory InPunchModel.fromJson(Map<String, dynamic> json) {
@@ -20,6 +25,11 @@ class InPunchModel extends InPunchEntity {
       time: json['fld_time']?.toString() ?? '',
       status: json['fld_status']?.toString() ?? '',
       projectName: json['fld_project_name']?.toString() ?? '',
+      endDate: json['fld_end_date']?.toString() ?? '',
+      endTime: json['fld_end_time']?.toString() ?? '',
+      totalTime: json['total_time']?.toString() ?? '',
+      inpunchTime: json['fld_inpunch_time']?.toString() ?? '',
+      outpunchTime: json['fld_outpunch_time']?.toString() ?? '',
     );
   }
 
@@ -32,6 +42,12 @@ class InPunchModel extends InPunchEntity {
       'fld_time': time,
       'fld_status': status,
       'fld_project_name': projectName,
+
+      'fld_end_date': endDate,
+      'fld_end_time': endTime,
+      'total_time': totalTime,
+      'fld_inpunch_time': inpunchTime,
+      'fld_outpunch_time': outpunchTime,
     };
   }
 }
@@ -69,6 +85,12 @@ class InPunchResponseModel extends InPunchResponseEntity {
           'fld_time': item.time,
           'fld_status': item.status,
           'fld_project_name': item.projectName,
+
+          'fld_end_date': item.endDate,
+          'fld_end_time': item.endTime,
+          'total_time': item.totalTime,
+          'fld_inpunch_time': item.inpunchTime,
+          'fld_outpunch_time': item.outpunchTime,
         };
       }).toList(),
     };

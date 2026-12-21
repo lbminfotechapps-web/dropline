@@ -463,7 +463,6 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final themeController = context.read<AppThemeController?>();
     return PopScope(
       canPop: Theme.of(context).platform != TargetPlatform.android,
       onPopInvokedWithResult: (didPop, result) {
@@ -487,17 +486,9 @@ class _DashboardPageState extends State<DashboardPage> {
       child: Scaffold(
         backgroundColor: context.backgroundColor(AppColors.background),
         appBar: CustomAppBar(
-          title: 'Clock in',
+          title: '',
           showBackButton: false,
           actions: [
-            if (themeController != null)
-              Tooltip(
-                message: 'White theme',
-                child: Switch(
-                  value: WhiteAppTheme.isEnabled(context),
-                  onChanged: themeController.setWhiteTheme,
-                ),
-              ),
             // IconButton(
             //   tooltip: 'Log out',
             //   onPressed: _isLoggingOut ? null : _logout,
@@ -588,15 +579,13 @@ class _DashboardPageState extends State<DashboardPage> {
                       children: [
                         const Spacer(flex: 2),
                         Text(
-                          'Clock-in time',
+                          'Clock in',
                           textAlign: TextAlign.center,
-                          style: context
-                              .themedText(AppTextStyles.bodyMedium)
-                              .copyWith(
-                                color: context.mutedColor(
-                                  const Color(0xFFADC6D9),
-                                ),
-                              ),
+                          style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w500,
+                    color: context.foregroundColor(AppColors.textPrimary),
+                  ),
                         ),
                         const SizedBox(height: 12),
                         Center(

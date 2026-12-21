@@ -12,6 +12,7 @@ import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:intl/intl.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_state.dart';
@@ -136,6 +137,24 @@ class _PunchOutPageState extends State<PunchOutPage>
       '${_currentTime.second.toString().padLeft(2, '0')}';
   final String workType = 'EVENT';
 
+  DateTime? _parsePunchIn(String date, String time) {
+    final timestamp = DateTime.tryParse(time.trim());
+    if (timestamp != null) return timestamp.toLocal();
+    final combined = '${date.trim()} ${time.trim()}';
+    final iso = DateTime.tryParse(combined);
+    if (iso != null) return iso.toLocal();
+    for (final datePattern in ['dd-MM-yyyy', 'dd/MM/yyyy', 'yyyy-MM-dd']) {
+      for (final timePattern in ['HH:mm:ss', 'HH:mm', 'h:mm:ss a', 'h:mm a']) {
+        try {
+          return DateFormat('$datePattern $timePattern').parseStrict(combined);
+        } on FormatException {
+          // Try the next supported date and time format.
+        }
+      }
+    }
+    return null;
+  }
+
   Future<void> loadPunchInData() async {
     try {
       final punchData = await sl<SecureStorage>().readPunchInResult();
@@ -155,17 +174,18 @@ class _PunchOutPageState extends State<PunchOutPage>
 
       final punch = punchData.first;
 
-      final time = punch.time.trim();
-      // The API stores the punch-in date and time in separate fields.
-      final punchInTime = DateTime.tryParse('${punch.date.trim()}T$time');
+      final savedPunchTime = punch.inpunchTime.trim();
+      // Older saved sessions may only contain fld_time.
+      final time = savedPunchTime.isNotEmpty
+          ? savedPunchTime
+          : punch.time.trim();
+      final punchInTime = _parsePunchIn(punch.date, time);
       setState(() {
         _punchInTime = punchInTime;
         _currentTime = DateTime.now();
         inTime = punchInTime == null
             ? time
-            : '${punchInTime.hour.toString().padLeft(2, '0')}:'
-                  '${punchInTime.minute.toString().padLeft(2, '0')}:'
-                  '${punchInTime.second.toString().padLeft(2, '0')}';
+            : DateFormat.jm().format(punchInTime);
         projectName = punch.projectName.trim();
         isLoading = false;
       });
@@ -313,11 +333,11 @@ class _PunchOutPageState extends State<PunchOutPage>
       appBar: CustomAppBar(
         title: projectName.isEmpty ? 'No Project Selected' : projectName,
         showBackButton: false,
-        titleIcon: const Icon(
-          Icons.shopping_bag_outlined,
-          color: Color(0xFFADC6D9),
-          size: 22,
-        ),
+        // titleIcon: const Icon(
+        //   Icons.shopping_bag_outlined,
+        //   color: Color(0xFFADC6D9),
+        //   size: 22,
+        // ),
       ),
       body: SafeArea(
         top: false,
@@ -326,8 +346,8 @@ class _PunchOutPageState extends State<PunchOutPage>
           child: Column(
             children: [
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -348,7 +368,7 @@ class _PunchOutPageState extends State<PunchOutPage>
                           ),
                           const Spacer(),
                           Text(
-                            'Started ${inTime.isEmpty ? '--:--' : inTime.split(':').take(2).join(':')}',
+                            'Started ${inTime.isEmpty ? '--:--' : inTime}',
                             style: TextStyle(
                               color: context.mutedColor(
                                 AppColors.textSecondary,
@@ -358,7 +378,7 @@ class _PunchOutPageState extends State<PunchOutPage>
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 10),
                       Row(
                         children: [
                           Expanded(
@@ -398,9 +418,9 @@ class _PunchOutPageState extends State<PunchOutPage>
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 4),
                                 Text(
-                                  'Time worked · hrs:min:sec',
+                                  'Time worked',
                                   style: TextStyle(
                                     color: context.mutedColor(
                                       AppColors.textSecondary,
@@ -428,8 +448,13 @@ class _PunchOutPageState extends State<PunchOutPage>
                                       ? null
                                       : _onAddWorkDetails,
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
-                                    foregroundColor: AppColors.primaryText,
+                                    backgroundColor: context.accentColor(
+                                      AppColors.primary,
+                                    ),
+                                    foregroundColor:
+                                        WhiteAppTheme.isEnabled(context)
+                                        ? Colors.white
+                                        : AppColors.primaryText,
                                     minimumSize: const Size(150, 60),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
@@ -454,19 +479,23 @@ class _PunchOutPageState extends State<PunchOutPage>
                                     ],
                                   ),
                                 ),
-                                const SizedBox(height: 6),
                               ],
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 4),
                       if (_recordsError != null)
                         TextButton(
                           onPressed: _loadRecords,
                           child: Text('$_recordsError Tap to retry.'),
                         ),
-                      PunchEventRecords(records: _records),
+                      Expanded(
+                        child: PunchEventRecords(
+                          records: _records,
+                          onChanged: _loadRecords,
+                        ),
+                      ),
                     ],
                   ),
                 ),
