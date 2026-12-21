@@ -223,21 +223,6 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     _notice = null;
   }
 
-  void _goBack() {
-    if (!_saveEntryEdit()) return;
-    if (_step == 0) {
-      Navigator.of(context).maybePop();
-      return;
-    }
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _step--;
-      _clearEntry();
-    });
-    _focusEmptyLevel();
-    _save();
-  }
-
   void _choose(_AreaNode node) {
     if (!_saveEntryEdit()) return;
     FocusScope.of(context).unfocus();
@@ -702,11 +687,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
           appBar: CustomAppBar(
             title: 'Areas',
             subtitle: widget.projectName,
-            onBackPressed: () {
-              if (!_submitting) {
-                _goBack();
-              }
-            },
+            onBackPressed: _requestWorkspace,
             actions: [
               TextButton(
                 onPressed: _loading || _submitting ? null : _finish,

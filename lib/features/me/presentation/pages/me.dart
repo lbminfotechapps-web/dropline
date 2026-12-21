@@ -45,7 +45,6 @@ class _MePageState extends State<MePage> {
   static const _primaryAccent = AppColors.primary;
   String _category = 'All';
   String _query = '';
-  String _language = 'English';
   bool _showSearch = false;
 
   String userId = '';
@@ -188,40 +187,14 @@ class _MePageState extends State<MePage> {
   Widget _buildHeaderActions() => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      PopupMenuButton<String>(
-        tooltip: 'Choose language',
-        initialValue: _language,
-        color: context.surfaceColor(_surface),
-        onSelected: (value) => setState(() => _language = value),
-        itemBuilder: (_) => [
-          for (final language in ['English', 'Hindi'])
-            CheckedPopupMenuItem<String>(
-              value: language,
-              checked: _language == language,
-              child: _text(language, 14),
-            ),
-        ],
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _text(
-                _language == 'English' ? 'EN' : 'HI',
-                15,
-                color: context.mutedColor(_muted),
-                bold: true,
-              ),
-              const SizedBox(width: 3),
-              Icon(
-                Icons.expand_more,
-                color: context.mutedColor(_muted),
-                size: 20,
-              ),
-            ],
+      if (context.read<AppThemeController?>() case final controller?)
+        Tooltip(
+          message: 'White theme',
+          child: Switch(
+            value: WhiteAppTheme.isEnabled(context),
+            onChanged: controller.setWhiteTheme,
           ),
         ),
-      ),
       const SizedBox(width: 8),
       IconButton(
         tooltip: 'Profile',

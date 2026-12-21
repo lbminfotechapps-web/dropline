@@ -1,5 +1,8 @@
 ﻿import 'package:dropline/core/di/global_di.dart';
+
 import 'package:dropline/core/secure_storage/secure_storage.dart';
+import 'package:dropline/core/services/earnings_excel_service.dart';
+import 'package:dropline/features/auth/data/model/login_response_model.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
@@ -13,7 +16,7 @@ import 'package:dropline/features/myMoney/presentation/bloc/myworkstate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-
+import 'package:open_filex/open_filex.dart';
 
 class EarningsPage extends StatefulWidget {
   const EarningsPage({super.key});
@@ -26,6 +29,7 @@ class _EarningsPageState extends State<EarningsPage> {
   late final ProjectBloc _projectBloc;
   late final Myworkbloc _shiftBloc;
   String _userId = '';
+  LoginUserModel? _loginUser;
   String? _projectId;
   List<String> _projectIds = [];
   bool _showFilters = false;
@@ -33,6 +37,8 @@ class _EarningsPageState extends State<EarningsPage> {
   String _filter = 'All dates';
   DateTime? _fromDate;
   DateTime? _toDate;
+  bool _exporting = false;
+  String userName = '';
 
   Color get _background => context.backgroundColor(AppColors.background);
   Color get _surface => context.surfaceColor(AppColors.inputBackground);
@@ -52,8 +58,14 @@ class _EarningsPageState extends State<EarningsPage> {
   Future<void> _loadProjects() async {
     setState(() => _sessionError = null);
     try {
-      final userId = (await sl<SecureStorage>().getUserId()).trim();
+      final loginResponse = await sl<SecureStorage>().readLoginResponse();
       if (!mounted) return;
+      setState(() {
+        _loginUser = loginResponse?.result.firstOrNull;
+        userName = _loginUser?.name ?? '';
+        print('user@@@@@@@@@@@@@@@@@@@@@@@@@$userName');
+      });
+      final userId = _loginUser?.userId.trim() ?? '';
       if (userId.isEmpty) {
         setState(() => _sessionError = 'Sign in to view projects.');
         return;
@@ -115,6 +127,209 @@ class _EarningsPageState extends State<EarningsPage> {
     _loadShifts();
   }
 
+  Future<void> _exportEarnings() async {
+    // Prevent multiple export clicks
+    if (_exporting) return;
+
+    final projectState = _projectBloc.state;
+    final shiftState = _shiftBloc.state;
+
+    final result = shiftState.shiftDetailsResponseEntity?.result;
+
+    // ==========================================
+    // VALIDATE DATA
+    // ==========================================
+
+    if (projectState is! ProjectLoaded ||
+        shiftState.status != Myworkstatus.success ||
+        result == null ||
+        result.shiftMasters.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No earnings data available to export.')),
+      );
+
+      return;
+    }
+
+    setState(() => _exporting = true);
+
+    try {
+      // ==========================================
+      // PROJECT NAME MAPPING
+      // ==========================================
+
+      final projectNames = {
+        for (final project in projectState.projects)
+          project.projectId: project.projectName,
+      };
+
+      // ==========================================
+      // PREPARE EXCEL ROWS
+      // ==========================================
+
+      final List<List<Object?>> rows = [];
+
+      for (final master in result.shiftMasters) {
+        final projectName = projectNames[master.projectId] ?? '';
+
+        for (final shift in master.shiftDetails) {
+          rows.add([
+            null, // 1. Date
+
+            userName, // 2. Name
+
+            shift.days, // 3. Day
+
+            projectName, // 4. Project Name
+
+            null, // 5. Shift
+
+            shift.startTime, // 6. Start Time
+
+            shift.endTime, // 7. Finish Time
+
+            num.tryParse(shift.breakTime.toString()) ??
+                shift.breakTime, // 8. Break Time
+
+            num.tryParse(shift.unpaidBreakTime.toString()) ??
+                shift.unpaidBreakTime, // 9. Unpaid Break Time
+
+            null, // 10. Total Hrs
+
+            null, // 11. Paid Time
+
+            num.tryParse(master.rate.toString()) ?? master.rate, // 12. Rate
+
+            null, // 13. Amount
+          ]);
+        }
+      }
+
+      // ==========================================
+      // CHECK EXCEL ROWS
+      // ==========================================
+
+      if (rows.isEmpty) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No shift details available to export.'),
+          ),
+        );
+
+        return;
+      }
+
+      // ==========================================
+      // GENERATE AND SAVE EXCEL
+      // ==========================================
+
+      // ==========================================
+      // CHECK EXCEL GENERATION TIME
+      // ==========================================
+
+      final totalWatch = Stopwatch()..start();
+
+      final generationWatch = Stopwatch()..start();
+
+      debugPrint('EXCEL_EXPORT: Generation started');
+
+      final file = await EarningsExcelService.generateExcel(rows: rows);
+
+      generationWatch.stop();
+
+      debugPrint(
+        'EXCEL_EXPORT: Generation completed in '
+        '${generationWatch.elapsedMilliseconds} ms',
+      );
+
+      debugPrint('EXCEL_EXPORT: File path: ${file.path}');
+
+      debugPrint('EXCEL_EXPORT: File size: ${await file.length()} bytes');
+
+      debugPrint('EXCEL_EXPORT: Total rows: ${rows.length}');
+
+      if (!mounted) return;
+
+      // ==========================================
+      // CHECK EXCEL OPENING TIME
+      // ==========================================
+
+      debugPrint('EXCEL_EXPORT: Opening Excel started');
+
+      final openWatch = Stopwatch()..start();
+
+      debugPrint('EXCEL_EXPORT: Opening file started');
+
+      final openResult = await EarningsExcelService.openExcel(file);
+
+      openWatch.stop();
+
+      debugPrint(
+        'EXCEL_EXPORT: Open request completed in '
+        '${openWatch.elapsedMilliseconds} ms',
+      );
+
+      debugPrint('EXCEL_EXPORT: Open result: ${openResult.type}');
+      debugPrint('EXCEL_EXPORT: Open message: ${openResult.message}');
+
+      openWatch.stop();
+      totalWatch.stop();
+
+      debugPrint(
+        'EXCEL_EXPORT: Open request completed in '
+        '${openWatch.elapsedMilliseconds} ms',
+      );
+
+      debugPrint('EXCEL_EXPORT: Open result: ${openResult.type}');
+
+      debugPrint('EXCEL_EXPORT: Open message: ${openResult.message}');
+
+      debugPrint(
+        'EXCEL_EXPORT: Total time: '
+        '${totalWatch.elapsedMilliseconds} ms',
+      );
+
+      if (!mounted) return;
+
+      if (openResult.type == ResultType.done) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Excel report generated successfully.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        // File is saved even if opening fails
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Excel report saved. '
+              'Unable to open: ${openResult.message}',
+            ),
+          ),
+        );
+      }
+    } catch (error, stackTrace) {
+      debugPrint('Excel Export Error: $error');
+      debugPrint('Excel Export StackTrace: $stackTrace');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to export earnings. Please try again.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _exporting = false);
+      }
+    }
+  }
+
   @override
   void dispose() {
     _projectBloc.close();
@@ -127,8 +342,27 @@ class _EarningsPageState extends State<EarningsPage> {
     return Scaffold(
       backgroundColor: _background,
       appBar: CustomAppBar(
-        title: 'Earnings',
+        title: "Earnings",
         actions: [
+          TextButton.icon(
+            onPressed: _exporting ? null : _exportEarnings,
+
+            icon: _exporting
+                ? SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: _accent,
+                    ),
+                  )
+                : Icon(Icons.ios_share, color: _text, size: 19),
+
+            label: Text(
+              _exporting ? 'Exporting...' : 'Export',
+              style: TextStyle(color: _text),
+            ),
+          ),
           IconButton(
             tooltip: _showFilters ? 'Hide filters' : 'Show filters',
             icon: Icon(

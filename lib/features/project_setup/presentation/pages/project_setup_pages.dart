@@ -171,27 +171,8 @@ class ProjectSetupPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          menuItem(
-                            'Companies & people',
-                            'Company IDs, Admins, teams and permissions',
-                            onCompaniesAndPeople ??
-                                () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => CompaniesPeoplePage(
-                                      projectId: projectId,
-                                      projectMobile: projectMobile,
-                                      companyId: companyId,
-                                      projectName: projectName,
-                                      companyName: companyName,
-                                      tradeName: tradeName,
-                                      createdById: createdById,
-                                      createdByName: createdByName,
-                                    ),
-                                  ),
-                                ),
-                            subtitleFontSize: 7,
-                          ),
-                          menuItem(
+
+                           menuItem(
                             'Areas',
                             'Set up the places where work happens',
                             onAreas ??
@@ -295,6 +276,27 @@ class ProjectSetupPage extends StatelessWidget {
                                   }
                                 },
                           ),
+                          menuItem(
+                            'Companies & people',
+                            'Company IDs, Admins, teams and permissions',
+                            onCompaniesAndPeople ??
+                                () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => CompaniesPeoplePage(
+                                      projectId: projectId,
+                                      projectMobile: projectMobile,
+                                      companyId: companyId,
+                                      projectName: projectName,
+                                      companyName: companyName,
+                                      tradeName: tradeName,
+                                      createdById: createdById,
+                                      createdByName: createdByName,
+                                    ),
+                                  ),
+                                ),
+                            subtitleFontSize: 7,
+                          ),
+                         
                           // menuItem(
                           //   'Set HandOvers',
                           //   'Activities, references, companies and areas',

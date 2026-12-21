@@ -1042,6 +1042,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
   }
 
   void _open(EventDraftRecord record) {
+    final details = _recordDetails(record);
     var current = record;
     var previewVersion = 0;
     var photoSize = _photoSize(record);
@@ -1210,38 +1211,59 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                   ),
 
                   Container(
-                    width: double.infinity,
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * 0.35,
-                    ),
-                    color: _background,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _verticalDetail(
-                            'Project Name',
-                            _recordProjectName(record),
-                          ),
-                          if (!record.isRemote) ...[
-                            const SizedBox(height: 10),
-                            _verticalDetail('Area', record.item.area),
-                            const SizedBox(height: 10),
-                            _verticalDetail('Event', record.item.event),
-                          ] else if (record.areaEventDetails.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            _verticalDetail(
-                              'Area / Event',
-                              record.areaEventDetails,
-                              maxLines: null,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
+  width: double.infinity,
+  constraints: BoxConstraints(
+    maxHeight: MediaQuery.sizeOf(context).height * 0.35,
+  ),
+  color: _background,
+  child: SingleChildScrollView(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _verticalDetail(
+          'Project Name',
+          _recordProjectName(record),
+        ),
+
+        const SizedBox(height: 10),
+
+        _verticalDetail(
+          'Area',
+          details['area'] ?? '',
+          maxLines: null,
+        ),
+
+        const SizedBox(height: 10),
+
+        _verticalDetail(
+          'Category',
+          details['category'] ?? '',
+          maxLines: null,
+        ),
+
+        const SizedBox(height: 10),
+
+        _verticalDetail(
+          'Event',
+          details['event'] ?? '',
+          maxLines: null,
+        ),
+
+        if (details['other']?.isNotEmpty ?? false) ...[
+          const SizedBox(height: 10),
+
+          _verticalDetail(
+            'Details',
+            details['other'] ?? '',
+            maxLines: null,
+          ),
+        ],
+      ],
+    ),
+  ),
+),
                 ],
               ),
             );
@@ -1250,6 +1272,70 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
       ),
     );
   }
+
+Map<String, String> _recordDetails(EventDraftRecord record) {
+  if (!record.isRemote) {
+    return {
+      'area': record.item.area.trim(),
+      'category': record.item.category.trim(),
+      'event': record.item.event.trim(),
+      'other': '',
+    };
+  }
+
+  final details = <String, String>{
+    'area': '',
+    'category': '',
+    'event': '',
+    'other': '',
+  };
+
+  final unknown = <String>[];
+
+  // Split by newline or comma followed by a known field name.
+  final lines = record.areaEventDetails.split(
+    RegExp(
+      r'\r?\n|,\s*(?=(?:area(?: name)?|category(?: name)?|event(?: name)?)\s*:)',
+      caseSensitive: false,
+    ),
+  );
+
+  for (final rawLine in lines) {
+    final line = rawLine.trim();
+
+    if (line.isEmpty) continue;
+
+    final separator = line.indexOf(':');
+
+    if (separator < 0) {
+      unknown.add(line);
+      continue;
+    }
+
+    final key = line
+        .substring(0, separator)
+        .trim()
+        .toLowerCase();
+
+    final value = line
+        .substring(separator + 1)
+        .trim();
+
+    if (key == 'area' || key == 'area name') {
+      details['area'] = value;
+    } else if (key == 'category' || key == 'category name') {
+      details['category'] = value;
+    } else if (key == 'event' || key == 'event name') {
+      details['event'] = value;
+    } else {
+      unknown.add(line);
+    }
+  }
+
+  details['other'] = unknown.join('\n').trim();
+
+  return details;
+}
 
   Widget _verticalDetail(String label, String value, {int? maxLines = 2}) {
     return Row(
@@ -2460,7 +2546,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     final selected = _selectedRecords.contains(record);
     final photo = record.item.type == EventItemType.photo;
     final voice = record.item.type == EventItemType.audio;
-    final time = record.createdAt;
+    final time = record.isRemote ? record.date : record.createdAt;
     final label = readOnly || time == null
         ? ''
         : DateFormat('HH:mm').format(time);
@@ -2477,7 +2563,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: Stack(children: [
+        Positioned.fill(child: InkWell(
           onTap: () {
             if (readOnly || !_selecting) {
               _open(record);
@@ -2520,22 +2607,10 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                         ),
                       ),
                     ),
-                    Positioned(
-                      right: 8,
-                      bottom: 8,
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
                   ],
                 )
               : Padding(
-                  padding: EdgeInsets.all(9),
+                  padding: EdgeInsets.fromLTRB(9, 9, 9, 25),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -2600,22 +2675,45 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                 ),
                               ),
                       ),
-                      SizedBox(height: 4),
-                      Align(
-                        alignment: Alignment.bottomRight,
-                        child: Text(
-                          label,
-                          style: TextStyle(
-                            color: _muted,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
-        ),
+        )),
+        if (label.isNotEmpty)
+          Positioned(
+            left: 6,
+            bottom: 6,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
+              child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500)),
+            ),
+          ),
+        if (!readOnly && !_selecting && !record.isRemote && record.scope != null && !voice)
+          Positioned(
+            right: 6,
+            bottom: 6,
+            child: Material(
+              color: Colors.black54,
+              shape: const CircleBorder(),
+              child: IconButton(
+                tooltip: 'Edit',
+                icon: const Icon(Icons.edit, color: Colors.white, size: 12),
+                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                onPressed: () async {
+                  final updated = await _editRecord(record);
+                  if (updated == null || !mounted) return;
+                  setState(() {
+                    final index = _records.indexOf(record);
+                    if (index >= 0) _records[index] = updated;
+                  });
+                },
+              ),
+            ),
+          ),
+        ]),
       ),
     );
   }

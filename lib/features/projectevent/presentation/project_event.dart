@@ -1,5 +1,8 @@
 ﻿import '../domain/entities/submit_event_data_entity.dart';
 import 'package:dropline/core/theme/appcolors.dart';
+import 'package:dropline/core/router/bottom_navigation.dart';
+import 'package:dropline/core/router/app_router.dart';
+import 'package:go_router/go_router.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:dropline/features/projectevent/presentation/bloc/project_event_bloc.dart';
@@ -68,6 +71,14 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   String? _selectAfterRefresh;
   List<_EventCategory> _cachedCategories = [];
   Future<void> pendingSave = Future.value();
+  WorkspaceExitScope? _workspaceScope;
+  late final Future<bool> Function() _workspaceHandler = _requestWorkspace;
+  String? _originalDraft;
+  String? _initialSnapshot;
+  bool _categoryAdded = false;
+  bool _exitAfterCategory = false;
+  bool _exitAfterSubmission = false;
+  bool _promptingExit = false;
   String get keyName =>
       'project_event_pending_v2:${jsonEncode([widget.loginUserId, widget.companyId.isEmpty ? widget.companyName : widget.companyId, widget.projectId.isEmpty ? widget.projectName : widget.projectId])}';
   _EventCategory? get current =>
@@ -82,7 +93,19 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = WorkspaceExitScope.maybeOf(context);
+    if (_workspaceScope?.controller != scope?.controller) {
+      _workspaceScope?.controller.unregister(_workspaceHandler);
+      _workspaceScope = scope;
+      scope?.controller.register(_workspaceHandler);
+    }
+  }
+
+  @override
   void dispose() {
+    _workspaceScope?.controller.unregister(_workspaceHandler);
     _eventFocus.dispose();
     _editFocus.dispose();
     _categoryFocus.dispose();
@@ -162,6 +185,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     }
     try {
       final raw = (await SharedPreferences.getInstance()).getString(keyName);
+      if (_initialSnapshot == null) _originalDraft = raw;
       final stored = raw == null
           ? <_EventCategory>[]
           : (jsonDecode(raw) as List).map(_EventCategory.fromJson).toList();
@@ -357,9 +381,21 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
         loadFailed = false;
         _selectAfterRefresh = null;
       });
+      _initialSnapshot ??= _localSnapshot();
       _loadExistingEvents();
       _focusEmptyList();
       save();
+      if (_exitAfterCategory) {
+        _exitAfterCategory = false;
+        final hasPendingEvents = categories.any((c) => c.events.any((name) =>
+            !(_serverEventNames[c.id]?.contains(name.trim().toLowerCase()) ?? false)));
+        if (hasPendingEvents) {
+          _exitAfterSubmission = true;
+          done();
+        } else {
+          _returnToWorkspace();
+        }
+      }
     } else if (state is GetEventCategoryError) {
       setState(() {
         loading = false;
@@ -370,6 +406,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     } else if (state is SubmitEventCategoryLoading) {
       setState(() => isCategorySubmitting = true);
     } else if (state is SubmitEventCategorySuccess) {
+      _categoryAdded = true;
       _newCategoryNames.add(state.categoryName.trim().toLowerCase());
       setState(() {
         _selectAfterRefresh = state.categoryName;
@@ -384,6 +421,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       FocusManager.instance.primaryFocus?.unfocus();
       load();
     } else if (state is SubmitEventCategoryError) {
+      _exitAfterCategory = false;
       setState(() => isCategorySubmitting = false);
       error(state.message);
     }
@@ -555,7 +593,80 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       );
     }
     setState(() => closing = false);
-    Navigator.of(context).pop(true);
+    if (_exitAfterSubmission) {
+      _exitAfterSubmission = false;
+      _returnToWorkspace();
+    } else {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  Future<bool> _requestWorkspace() async {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return true;
+    if (loading || closing || isCategorySubmitting || _promptingExit) return false;
+    final changed = _categoryAdded || _localSnapshot() != _initialSnapshot ||
+        addText.text.trim().isNotEmpty || categoryText.text.trim().isNotEmpty ||
+        (editing != null && current != null &&
+            editText.text.trim() != current!.events[editing!]);
+    if (!changed) {
+      _returnToWorkspace();
+      return false;
+    }
+    _promptingExit = true;
+    final saveChanges = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Save changes?'),
+        content: const Text('Do you want to save your event changes?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Yes')),
+        ],
+      ),
+    );
+    _promptingExit = false;
+    if (!mounted || saveChanges == null) return false;
+    if (saveChanges) {
+      if (newCategory && categoryText.text.trim().isNotEmpty) {
+        _exitAfterCategory = true;
+        createCategory();
+        if (!isCategorySubmitting) _exitAfterCategory = false;
+      } else if (_categoryAdded && editing == null && addText.text.trim().isEmpty &&
+          !categories.any((c) => c.events.any((name) =>
+              !(_serverEventNames[c.id]?.contains(name.trim().toLowerCase()) ?? false)))) {
+        _returnToWorkspace();
+      } else {
+        if (newCategory && categoryText.text.trim().isEmpty) {
+          setState(() => newCategory = false);
+        }
+        _exitAfterSubmission = true;
+        await done();
+        if (mounted && !closing) _exitAfterSubmission = false;
+      }
+      return false;
+    }
+    try {
+      await pendingSave.catchError((Object _) {});
+      final preferences = await SharedPreferences.getInstance();
+      final restored = _originalDraft == null
+          ? await preferences.remove(keyName)
+          : await preferences.setString(keyName, _originalDraft!);
+      if (!restored) throw StateError('Could not restore event draft');
+      if (mounted) _returnToWorkspace();
+    } catch (_) {
+      error('Could not discard changes. Please try again.');
+    }
+    return false;
+  }
+
+  void _returnToWorkspace() {
+    final workspace = _workspaceScope;
+    if (workspace == null) {
+      context.go(AppRouter.me);
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    workspace.goToWorkspace();
   }
 
   InputDecoration field(String hint) => InputDecoration(
@@ -623,6 +734,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
           appBar: CustomAppBar(
             backgroundColor: bg,
             title: 'Events',
+            onBackPressed: _requestWorkspace,
             subtitle: widget.projectName,
             actions: [
               TextButton(

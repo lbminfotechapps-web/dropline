@@ -71,6 +71,7 @@ class DashboardDatasource {
       debugPrint('login_user_id: $loginUserId');
       debugPrint('project_name: $projectName');
       debugPrint('project_id: $projectId');
+      debugPrint('type: $type');
 
       final formData = FormData.fromMap({
         'login_user_id': loginUserId,

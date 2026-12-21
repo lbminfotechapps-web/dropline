@@ -75,9 +75,12 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
   void _selectContractType(String? value) {
     if (value == _contractType) return;
     setState(() {
+      _contractorRequest++;
       _contractType = value;
       _worksUnderId = null;
       _contractors.clear();
+      _loadingContractors = false;
+      _contractorsLoadFailed = false;
     });
     if (_needsWorksUnder) _loadContractors();
   }
@@ -282,12 +285,23 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
       final dynamic data = response.data is String
           ? jsonDecode(response.data as String)
           : response.data;
-      if (data is! Map || data['status'] != true || data['result'] is! List) {
+      if (data is! Map) {
+        throw const FormatException('Invalid contractors response');
+      }
+      final result = data['result'];
+      final status = data['status']?.toString().trim().toLowerCase();
+      final message = data['message']?.toString().toLowerCase() ?? '';
+      final noResults = contractorType == 'Sub Sub Contractor' &&
+          (result is List && result.isEmpty ||
+              (result == null &&
+                  (message.contains('no ') || message.contains('not found'))));
+      if (!noResults &&
+          (status != 'true' && status != '1' || result is! List)) {
         throw const FormatException('Invalid contractors response');
       }
       final contractors = <String, String>{};
       final main = contractorType == 'Sub Contractor';
-      for (final item in data['result'] as List) {
+      for (final item in result is List ? result : const []) {
         if (item is! Map) {
           throw const FormatException('Invalid contractor entry');
         }
@@ -306,6 +320,11 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
       if (!mounted || request != _contractorRequest) return;
       setState(() {
         _contractors = contractors;
+        if (main && contractors.containsKey(widget.companyId)) {
+          _worksUnderId = widget.companyId;
+        } else if (contractors.length == 1) {
+          _worksUnderId = contractors.keys.single;
+        }
         _loadingContractors = false;
       });
     } catch (_) {
@@ -556,7 +575,7 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
                                 const SizedBox(height: 14),
                                 _fieldLabel('Works under'),
                                 DropdownButtonFormField<String>(
-                                  key: ValueKey(_contractType),
+                                  key: ValueKey('$_contractType:$_worksUnderId'),
                                   initialValue:
                                       _contractors.containsKey(_worksUnderId)
                                       ? _worksUnderId
@@ -595,6 +614,17 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
                                       ? 'Select a company'
                                       : null,
                                 ),
+                                if (_contractType == 'Sub Sub Contractor' &&
+                                    !_loadingContractors &&
+                                    !_contractorsLoadFailed &&
+                                    _contractors.isEmpty)
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 6),
+                                    child: Text(
+                                      'Add a sub contractor first',
+                                      style: TextStyle(color: AppColors.error),
+                                    ),
+                                  ),
                                 if (_contractorsLoadFailed)
                                   TextButton(
                                     onPressed: _loadingTrades || _saving

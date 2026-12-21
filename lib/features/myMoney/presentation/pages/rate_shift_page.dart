@@ -47,7 +47,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
   bool _showRequiredErrors = false;
   bool get _invalidRate {
     final rate = double.tryParse(_rateController.text.trim());
-    return rate == null || !rate.isFinite || rate <= 0;
+    return rate == null || !rate.isFinite;
   }
 
   String? _breakError(ShiftData shift, {required bool unpaid}) {
@@ -57,11 +57,16 @@ class _RateShiftPageState extends State<RateShiftPage> {
     );
     if (value == null)
       return 'Enter ${unpaid ? 'unpaid break' : 'break time'} (0 if none)';
-    final start = shift.startTime.hour * 60 + shift.startTime.minute;
-    final end = shift.finishTime.hour * 60 + shift.finishTime.minute;
-    final duration = (end - start + 1440) % 1440;
-    if (!unpaid && duration > 0 && value > duration)
-      return 'Exceeds shift duration';
+    final startTime = shift.startTime;
+    final finishTime = shift.finishTime;
+    if (startTime != null && finishTime != null) {
+      final start = startTime.hour * 60 + startTime.minute;
+      final end = finishTime.hour * 60 + finishTime.minute;
+      final duration = (end - start + 1440) % 1440;
+      if (!unpaid && duration > 0 && value > duration) {
+        return 'Exceeds shift duration';
+      }
+    }
     final breakTime = int.tryParse(shift.breakController.text.trim());
     if (unpaid && breakTime != null && value > breakTime)
       return 'Exceeds break time';
@@ -83,8 +88,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
         _shifts.length != 1)
       return true;
     final shift = _shifts.first;
-    return shift.startTime != const TimeOfDay(hour: 9, minute: 0) ||
-        shift.finishTime != const TimeOfDay(hour: 18, minute: 0) ||
+    return shift.startTime != null ||
+        shift.finishTime != null ||
         shift.breakController.text.isNotEmpty ||
         shift.unpaidBreakController.text.isNotEmpty ||
         shift.selectedDays.length != 5 ||
@@ -576,11 +581,15 @@ class _RateShiftPageState extends State<RateShiftPage> {
             ],
           ),
 
-          if (_showRequiredErrors && shift.startTime == shift.finishTime)
+          if (_showRequiredErrors &&
+              (shift.startTime == null || shift.finishTime == null ||
+                  shift.startTime == shift.finishTime))
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Start and finish time must differ',
+                shift.startTime == null || shift.finishTime == null
+                    ? 'Select start and finish times'
+                    : 'Start and finish time must differ',
                 style: TextStyle(color: AppColors.error, fontSize: 12),
               ),
             ),
@@ -642,7 +651,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
 
   Widget _buildTimeField({
     required String label,
-    required TimeOfDay time,
+    required TimeOfDay? time,
     required VoidCallback onTap,
   }) {
     return Column(
@@ -669,8 +678,10 @@ class _RateShiftPageState extends State<RateShiftPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    _formatTime(time),
-                    style: AppTextStyles.bodyMedium.copyWith(color: textColor),
+                    time == null ? 'Select time' : _formatTime(time),
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: time == null ? mutedColor : textColor,
+                    ),
                   ),
 
                   Icon(Icons.access_time_rounded, color: mutedColor, size: 21),
@@ -806,7 +817,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
   // ==========================================
 
   Future<void> _selectTime(ShiftData shift, {required bool isStartTime}) async {
-    final initialTime = isStartTime ? shift.startTime : shift.finishTime;
+    final initialTime =
+        (isStartTime ? shift.startTime : shift.finishTime) ?? TimeOfDay.now();
     var hour = initialTime.hour;
     var minute = initialTime.minute;
     final hourController = FixedExtentScrollController(initialItem: hour);
@@ -1067,6 +1079,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
     final hasInvalidShift = _shifts.any(
       (shift) =>
           shift.selectedDays.isEmpty ||
+          shift.startTime == null ||
+          shift.finishTime == null ||
           shift.startTime == shift.finishTime ||
           _breakError(shift, unpaid: false) != null ||
           _breakError(shift, unpaid: true) != null,
@@ -1081,7 +1095,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
           _showField(_rateFieldKey, focus: _rateFocus);
         } else {
           for (final shift in _shifts) {
-            if (shift.startTime == shift.finishTime) {
+            if (shift.startTime == null || shift.finishTime == null ||
+                shift.startTime == shift.finishTime) {
               _showField(shift.timeKey);
               break;
             }
@@ -1111,8 +1126,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
     final apiShifts = _shifts.map((shift) {
       final days = shift.selectedDays.toList()..sort();
       return {
-        'start_time': _formatApiTime(shift.startTime),
-        'end_time': _formatApiTime(shift.finishTime),
+        'start_time': _formatApiTime(shift.startTime!),
+        'end_time': _formatApiTime(shift.finishTime!),
         'break_time': (int.tryParse(shift.breakController.text) ?? 0)
             .toString(),
         'unpaid_break_time':
@@ -1131,8 +1146,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
         final sortedDays = shift.selectedDays.toList()..sort();
 
         return {
-          'startTime': _formatTime(shift.startTime),
-          'finishTime': _formatTime(shift.finishTime),
+          'startTime': _formatTime(shift.startTime!),
+          'finishTime': _formatTime(shift.finishTime!),
 
           'breakTime': int.tryParse(shift.breakController.text) ?? 0,
 
@@ -1164,7 +1179,6 @@ class _RateShiftPageState extends State<RateShiftPage> {
             'shift_arr': jsonEncode(apiShifts),
             'rate': rate.toString(),
             'day_type': rateType,
-            
           },
         ),
       );
@@ -1295,9 +1309,9 @@ class _RateShiftPageState extends State<RateShiftPage> {
 
 class ShiftData {
   ShiftData({Set<int>? initialDays}) : selectedDays = {...?initialDays};
-  TimeOfDay startTime = const TimeOfDay(hour: 9, minute: 0);
+  TimeOfDay? startTime;
 
-  TimeOfDay finishTime = const TimeOfDay(hour: 18, minute: 0);
+  TimeOfDay? finishTime;
 
   final TextEditingController breakController = TextEditingController();
 

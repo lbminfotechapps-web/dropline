@@ -17,7 +17,7 @@ class EventHierarchySelection {
   final List<EventArea> path;
   final EventCategory category;
   final EventChoice event;
-  String get areaId => path.last.areaDetailId ?? path.last.id;
+  String get areaId => path.isEmpty ? '' : path.last.areaDetailId ?? path.last.id;
   String get fullPath => path.map((a) => a.name).join(' > ');
   Map<String, dynamic> toJson() => {
     'area_id': areaId,
@@ -191,8 +191,6 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
   static const _border = Color(0xFF607589);
   _Step _step = _Step.summary;
   bool _showSearch = false;
-  final _sheetKey = GlobalKey();
-  double? _summaryHeight;
   List<EventArea> _selectedPath = [];
   final List<EventArea> _path = [];
   EventArea? _room;
@@ -220,7 +218,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
     if (_room != null) _room!,
   ];
   String get _pathLabel => _activeAreaPath.map((a) => a.name).join(' > ');
-  bool get _ready => _selectedPath.isNotEmpty && _category != null && _event != null;
+  bool get _ready => _category != null && _event != null;
 
   @override
   void initState() {
@@ -237,9 +235,6 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
     _search.dispose(); _name.dispose(); _firstEvent.dispose(); super.dispose();
   }
   void _go(_Step step) {
-    if (_step == _Step.summary) {
-      _summaryHeight = _sheetKey.currentContext?.size?.height;
-    }
     FocusScope.of(context).unfocus();
     _search.clear();
     _showSearch = false;
@@ -421,16 +416,14 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
                   colorScheme: const ColorScheme.dark(primary: _accent, surface: _bg),
                 ),
           child: Material(
-            key: _sheetKey,
             color: context.backgroundColor(_bg), borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             clipBehavior: Clip.antiAlias,
-            child: SafeArea(top: false, child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: _step == _Step.category && _summaryHeight != null
-                    ? _summaryHeight!.clamp(0.0, (media.size.height - media.viewInsets.bottom - media.padding.top) * (media.viewInsets.bottom > 0 ? .93 : .65))
-                    : 0,
-                maxHeight: (media.size.height - media.viewInsets.bottom - media.padding.top) * (media.viewInsets.bottom > 0 ? .93 : .65),
+            child: SizedBox(
+              height: (media.size.height * .5).clamp(
+                0.0,
+                (media.size.height - media.viewInsets.bottom - media.padding.top).clamp(0.0, media.size.height),
               ),
+              child: SafeArea(top: false,
               child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: Column(
                 mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: context.mutedColor(_muted), borderRadius: BorderRadius.circular(5)))),
@@ -451,7 +444,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
                       ),
                     IconButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), icon: const Icon(Icons.close)),
                   ]),
-                  Flexible(child: SingleChildScrollView(key: ValueKey('$_step:$_depth'), child: Column(
+                  Expanded(child: SingleChildScrollView(key: ValueKey('$_step:$_depth'), child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       ..._content(),
                       if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: Colors.redAccent))),
@@ -508,7 +501,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
     switch (_step) {
       case _Step.summary:
         return [
-          _caption('Area'), Row(children: [Expanded(child: _dropdown(_selectedPath.isEmpty ? 'Select area' : _selectedPath.reversed.take(2).toList().reversed.map((a) => a.name).join(' / '), () => _openArea(false))), const SizedBox(width: 8), _newButton(() => _openArea(true))]),
+          _caption('Area (optional)'), Row(children: [Expanded(child: _dropdown(_selectedPath.isEmpty ? 'Select area' : _selectedPath.reversed.take(2).toList().reversed.map((a) => a.name).join(' / '), () => _openArea(false))), const SizedBox(width: 8), _newButton(() => _openArea(true))]),
           if (_selectedPath.isNotEmpty) _caption(_selectedPath.map((a) => a.name).join(' > ')),
           _caption('Category'), Row(children: [
             Expanded(child: _dropdown(_category?.name ?? 'Select category', () => _openCategory())),

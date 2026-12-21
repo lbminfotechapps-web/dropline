@@ -1392,6 +1392,7 @@ class _AddEventPageState extends State<AddEventPage> {
                               if (!_selectedItemIds.add(item.id)) {
                                 _selectedItemIds.remove(item.id);
                               }
+                              _attachmentValidationAttempted = false;
                             })
                           : null,
                       child: Icon(
