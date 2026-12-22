@@ -385,6 +385,13 @@ class AppRouter {
         name: 'personalDetails',
         builder: (context, state) {
           final extra = state.extra;
+          if (extra is ({ProfileDetails details, List<ProfileOption> countries, String? workCountryCode})) {
+            return PersonalDetailsPage(
+              details: extra.details,
+              countries: extra.countries,
+              workCountryCode: extra.workCountryCode,
+            );
+          }
           if (extra
               is ({ProfileDetails details, List<ProfileOption> countries})) {
             return PersonalDetailsPage(

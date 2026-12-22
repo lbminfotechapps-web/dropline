@@ -1,4 +1,5 @@
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/services/country_service.dart';
 import 'dart:io';
 
 import 'package:country_code_picker/country_code_picker.dart';
@@ -15,10 +16,12 @@ class PersonalDetailsPage extends StatefulWidget {
     super.key,
     this.details = const ProfileDetails(),
     this.countries = const [],
+    this.workCountryCode,
   });
 
   final ProfileDetails details;
   final List<ProfileOption> countries;
+  final String? workCountryCode;
 
   @override
   State<PersonalDetailsPage> createState() => _PersonalDetailsPageState();
@@ -53,15 +56,19 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
   void initState() {
     super.initState();
     final details = widget.details;
-    if (details.countrycode.isNotEmpty) {
-      _dialCode = details.countrycode;
-      _phoneCountryCode = details.countrycode;
-    } else {
-      _dialCode = '+44';
-    }
+    final fallbackCountry = CountryService.countryForCode(
+      widget.workCountryCode ?? CountryService.countryCode,
+    ) ?? CountryCode.fromCountryCode('GB');
+    final savedCode = details.countrycode.trim();
+    final savedCountry = savedCode.startsWith('+')
+        ? CountryCode.tryFromDialCode(savedCode)
+        : CountryService.countryForCode(savedCode);
+    final phoneCountry = savedCountry ?? fallbackCountry;
+    _phoneCountryCode = phoneCountry.code ?? 'GB';
+    _dialCode = phoneCountry.dialCode;
     _nameController.text = details.fullName;
     final savedPhone = details.contactNumber.trim();
-    final savedDialCode = details.countrycode.trim();
+    final savedDialCode = savedCountry?.dialCode ?? '';
     _phoneController.text = savedDialCode.isNotEmpty &&
             savedPhone.startsWith(savedDialCode)
         ? savedPhone.substring(savedDialCode.length).trimLeft()
@@ -75,6 +82,15 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
     _regionController.text = details.stateCountryRegion;
     _postalController.text = details.postcodeZipcode;
     _addressCountry = details.addressCountryId;
+    if (_addressCountry.isEmpty) {
+      final defaultCode = fallbackCountry.code;
+      for (final country in widget.countries) {
+        if (CountryService.codeForCountryName(country.name) == defaultCode) {
+          _addressCountry = country.id;
+          break;
+        }
+      }
+    }
     _photoPath = details.photoPath;
   }
 
@@ -158,7 +174,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.backgroundColor(AppColors.background),
+      backgroundColor: context.appColors.background,
       resizeToAvoidBottomInset: true,
       appBar: const CustomAppBar(title: 'Personal details'),
       body: ConstrainedBox(
@@ -199,38 +215,34 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                           flagWidth: 22,
                           padding: const EdgeInsets.only(left: 8),
                           textStyle: TextStyle(
-                            color: context.foregroundColor(
-                              AppColors.textPrimary,
-                            ),
+                            color: context.appColors.textPrimary,
                             fontSize: 14,
                           ),
-                          dialogBackgroundColor: context.surfaceColor(
-                            AppColors.surface,
-                          ),
+                          dialogBackgroundColor: context.appColors.surface,
                           dialogTextStyle: TextStyle(
-                            color: context.foregroundColor(Colors.white),
+                            color: context.appColors.textPrimary,
                             fontSize: 14,
                           ),
                           searchStyle: TextStyle(
-                            color: context.foregroundColor(Colors.white),
+                            color: context.appColors.textPrimary,
                           ),
                           headerTextStyle: TextStyle(
-                            color: context.foregroundColor(Colors.white),
+                            color: context.appColors.textPrimary,
                             fontSize: 18,
                             fontWeight: FontWeight.w500,
                           ),
                           closeIcon: Icon(
                             Icons.close,
-                            color: context.foregroundColor(Colors.white),
+                            color: context.appColors.textPrimary,
                           ),
                           searchDecoration: InputDecoration(
                             hintText: 'Search country or code',
                             hintStyle: TextStyle(
-                              color: context.mutedColor(Colors.white70),
+                              color: context.appColors.textSecondary,
                             ),
                             prefixIcon: Icon(
                               Icons.search,
-                              color: context.foregroundColor(Colors.white),
+                              color: context.appColors.textPrimary,
                             ),
                           ),
                           onChanged: (country) {
@@ -303,9 +315,9 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: context.surfaceColor(AppColors.surface),
+              color: context.appColors.surface,
               border: Border.all(
-                color: context.borderColor(AppColors.border),
+                color: context.appColors.border,
                 width: 1.5,
               ),
             ),
@@ -315,13 +327,13 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => Icon(
                       Icons.person_outline_rounded,
-                      color: context.linkColor(AppColors.iconColor),
+                      color: context.appColors.iconColor,
                       size: 38,
                     ),
                   )
                 : Icon(
                     Icons.person_outline_rounded,
-                    color: context.linkColor(AppColors.iconColor),
+                    color: context.appColors.iconColor,
                     size: 38,
                   ),
           ),
@@ -330,7 +342,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
             child: Text(
               'Add photo (optional)',
               style: TextStyle(
-                color: context.foregroundColor(AppColors.textPrimary),
+                color: context.appColors.textPrimary,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),
@@ -363,7 +375,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
           Text(
             label,
             style: TextStyle(
-              color: context.foregroundColor(AppColors.textPrimary),
+              color: context.appColors.textPrimary,
               fontSize: 13,
               fontWeight: FontWeight.w500,
             ),
@@ -376,9 +388,9 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                 ? TextCapitalization.words
                 : TextCapitalization.none,
             onChanged: (_) => _markChanged(),
-            cursorColor: AppColors.primary,
+            cursorColor: context.appColors.primary,
             style: TextStyle(
-              color: context.foregroundColor(AppColors.textPrimary),
+              color: context.appColors.textPrimary,
               fontSize: 14,
             ),
             validator: (value) {
@@ -402,11 +414,11 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
               hintText: hint,
               prefixIcon: prefixIcon,
               hintStyle: TextStyle(
-                color: context.mutedColor(AppColors.hintText),
+                color: context.appColors.hintText,
                 fontSize: 13,
               ),
               filled: true,
-              fillColor: context.surfaceColor(AppColors.inputBackground),
+              fillColor: context.appColors.inputBackground,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 14,
@@ -417,13 +429,13 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(13),
                 borderSide: BorderSide(
-                  color: context.borderColor(AppColors.border),
+                  color: context.appColors.border,
                 ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(13),
                 borderSide: BorderSide(
-                  color: context.accentColor(AppColors.primary),
+                  color: context.appColors.primary,
                   width: 1.5,
                 ),
               ),
@@ -461,7 +473,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
           Text(
             label,
             style: TextStyle(
-              color: context.foregroundColor(AppColors.textPrimary),
+              color: context.appColors.textPrimary,
               fontSize: 13,
               fontWeight: FontWeight.w500,
             ),
@@ -472,19 +484,19 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                 ? value
                 : null,
             isExpanded: true,
-            dropdownColor: context.surfaceColor(AppColors.surface),
+            dropdownColor: context.appColors.surface,
             icon: Icon(
               Icons.keyboard_arrow_down_rounded,
-              color: context.mutedColor(AppColors.textSecondary),
+              color: context.appColors.textSecondary,
             ),
             style: TextStyle(
-              color: context.foregroundColor(AppColors.textPrimary),
+              color: context.appColors.textPrimary,
               fontSize: 14,
             ),
             hint: Text(
               hint,
               style: TextStyle(
-                color: context.mutedColor(AppColors.hintText),
+                color: context.appColors.hintText,
                 fontSize: 13,
               ),
             ),
@@ -499,7 +511,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
             },
             decoration: InputDecoration(
               filled: true,
-              fillColor: context.surfaceColor(AppColors.inputBackground),
+              fillColor: context.appColors.inputBackground,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 14,
                 vertical: 13,
@@ -507,13 +519,13 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(13),
                 borderSide: BorderSide(
-                  color: context.borderColor(AppColors.border),
+                  color: context.appColors.border,
                 ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(13),
                 borderSide: BorderSide(
-                  color: context.accentColor(AppColors.primary),
+                  color: context.appColors.primary,
                 ),
               ),
             ),
@@ -530,9 +542,9 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
   Widget _buildAddressSection() {
     return Container(
       decoration: BoxDecoration(
-        color: context.surfaceColor(AppColors.cardBackground),
+        color: context.appColors.cardBackground,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: context.borderColor(AppColors.border)),
+        border: Border.all(color: context.appColors.border),
       ),
       child: Column(
         children: [
@@ -551,7 +563,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                     child: Text(
                       'Address',
                       style: TextStyle(
-                        color: context.foregroundColor(AppColors.textPrimary),
+                        color: context.appColors.textPrimary,
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
                       ),
@@ -562,7 +574,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                     turns: _addressExpanded ? 0.5 : 0,
                     child: Icon(
                       Icons.keyboard_arrow_down_rounded,
-                      color: context.foregroundColor(AppColors.textPrimary),
+                      color: context.appColors.textPrimary,
                     ),
                   ),
                 ],
@@ -571,7 +583,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
           ),
 
           if (_addressExpanded) ...[
-            Divider(height: 1, color: context.borderColor(AppColors.border)),
+            Divider(height: 1, color: context.appColors.border),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 18, 14, 4),
               child: Column(
@@ -619,7 +631,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                     'Your address country can differ '
                     'from your country of work.',
                     style: TextStyle(
-                      color: context.mutedColor(AppColors.textSecondary),
+                      color: context.appColors.textSecondary,
                       fontSize: 11,
                       height: 1.5,
                     ),
@@ -643,9 +655,9 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
       decoration: BoxDecoration(
-        color: context.backgroundColor(AppColors.background),
+        color: context.appColors.background,
         border: Border(
-          top: BorderSide(color: context.borderColor(AppColors.border)),
+          top: BorderSide(color: context.appColors.border),
         ),
       ),
       child: SizedBox(
@@ -653,12 +665,10 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
         child: ElevatedButton(
           onPressed: _hasChanges ? _saveDetails : null,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: AppColors.primaryText,
-            disabledBackgroundColor: context.borderColor(
-              AppColors.disabledButton,
-            ),
-            disabledForegroundColor: context.mutedColor(AppColors.disabledText),
+            backgroundColor: context.appColors.buttonPrimary,
+            foregroundColor: context.appColors.buttonText,
+            disabledBackgroundColor: context.appColors.disabledButton,
+            disabledForegroundColor: context.appColors.disabledText,
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(13),

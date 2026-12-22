@@ -294,7 +294,7 @@ class _SelectLocationPageState extends State<SelectLocationPage> {
                               padding: EdgeInsets.all(40),
                               child: Center(
                                 child: CircularProgressIndicator(
-                                  color: context.foregroundColor(AppColors.white),
+                                  color: context.appColors.textPrimary,
                                 ),
                               ),
                             )
@@ -388,7 +388,7 @@ class _SelectLocationPageState extends State<SelectLocationPage> {
                               const SizedBox(height: 20),
                               Center(
                                 child: CircularProgressIndicator(
-                                  color: context.foregroundColor(AppColors.white),
+                                  color: context.appColors.textPrimary,
                                 ),
                               ),
                             ],
@@ -461,9 +461,9 @@ class _SelectLocationPageState extends State<SelectLocationPage> {
           icon: const Icon(Icons.edit_outlined, size: 17),
           label: const Text('Edit Areas'),
           style: OutlinedButton.styleFrom(
-            foregroundColor: context.foregroundColor(AppColors.white),
+            foregroundColor: context.appColors.textPrimary,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-            side: BorderSide(color: AppColors.white.withValues(alpha: 0.35)),
+            side: BorderSide(color: context.appColors.border),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),
@@ -487,27 +487,27 @@ class _SelectLocationPageState extends State<SelectLocationPage> {
                   ? () => _useLocation(context)
                   : null,
               icon: _isSubmitting
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Color(0xFF151C29),
+                        color: context.appColors.buttonText,
                       ),
                     )
                   : const Icon(Icons.arrow_forward_rounded, size: 22),
               label: Text(
                 _isSubmitting ? 'Preparing event data...' : 'Use Location',
                 style: AppTextStyles.buttonMedium.copyWith(
-                  color: const Color(0xFF151C29),
+                  color: context.appColors.buttonText,
                   fontWeight: FontWeight.w500,
                 ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF7F8F9),
-                foregroundColor: const Color(0xFF151C29),
-                disabledBackgroundColor: const Color(0xFF8290A1),
-                disabledForegroundColor: const Color(0xFFCAD1DA),
+                backgroundColor: context.appColors.buttonPrimary,
+                foregroundColor: context.appColors.buttonText,
+                disabledBackgroundColor: context.appColors.disabledButton,
+                disabledForegroundColor: context.appColors.disabledText,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18),

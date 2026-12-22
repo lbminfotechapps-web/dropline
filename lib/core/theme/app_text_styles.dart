@@ -11,10 +11,62 @@ class AppTextStyles {
 
   static const String fontFamily = 'Poppins';
 
-  // ==========================================
-  // DISPLAY TEXT
-  // Large text for clock, timer, dashboard
-  // ==========================================
+static TextTheme buildTextTheme({
+  required Color primaryColor,
+  required Color secondaryColor,
+}) {
+  return TextTheme(
+    displayLarge: displayLarge.copyWith(
+      color: primaryColor,
+    ),
+    displayMedium: displayMedium.copyWith(
+      color: primaryColor,
+    ),
+    displaySmall: displaySmall.copyWith(
+      color: primaryColor,
+    ),
+
+    headlineLarge: headingLarge.copyWith(
+      color: primaryColor,
+    ),
+    headlineMedium: headingMedium.copyWith(
+      color: primaryColor,
+    ),
+    headlineSmall: headingSmall.copyWith(
+      color: primaryColor,
+    ),
+
+    titleLarge: titleLarge.copyWith(
+      color: primaryColor,
+    ),
+    titleMedium: titleMedium.copyWith(
+      color: primaryColor,
+    ),
+    titleSmall: titleSmall.copyWith(
+      color: primaryColor,
+    ),
+
+    bodyLarge: bodyLarge.copyWith(
+      color: primaryColor,
+    ),
+    bodyMedium: bodyMedium.copyWith(
+      color: primaryColor,
+    ),
+    bodySmall: bodySmall.copyWith(
+      color: secondaryColor,
+    ),
+
+    labelLarge: labelLarge.copyWith(
+      color: primaryColor,
+    ),
+    labelMedium: labelMedium.copyWith(
+      color: primaryColor,
+    ),
+    labelSmall: labelSmall.copyWith(
+      color: secondaryColor,
+    ),
+  );
+}
 
   static const TextStyle displayLarge = TextStyle(
     fontFamily: fontFamily,

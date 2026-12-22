@@ -84,10 +84,10 @@ class EventAttachmentPreview extends StatelessWidget {
                       fit: BoxFit.cover,
                       alignment: Alignment.center,
                       errorBuilder: (_, _, _) {
-                        return const Center(
+                        return Center(
                           child: Text(
                             'Unable to open photo.',
-                            style: TextStyle(color: Colors.white),
+                            style: TextStyle(color: context.appColors.textPrimary),
                           ),
                         );
                       },

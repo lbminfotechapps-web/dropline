@@ -210,7 +210,7 @@ class SpecificLocationPage extends StatelessWidget {
                               SliverFillRemaining(
                                 child: Center(
                                   child: CircularProgressIndicator(
-                                    color: context.foregroundColor(AppColors.white),
+                                    color: context.appColors.textPrimary,
                                   ),
                                 ),
                               )
@@ -309,7 +309,7 @@ class SpecificLocationPage extends StatelessWidget {
     return Row(
       children: [
         Material(
-          color: AppColors.white.withValues(alpha: 0.10),
+          color: context.appColors.surface,
           borderRadius: BorderRadius.circular(17),
           child: InkWell(
             onTap: () => context.pop(),
@@ -320,12 +320,12 @@ class SpecificLocationPage extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(17),
                 border: Border.all(
-                  color: AppColors.white.withValues(alpha: 0.20),
+                  color: context.appColors.border,
                 ),
               ),
               child: Icon(
                 Icons.arrow_back_rounded,
-                color: context.foregroundColor(AppColors.white),
+                color: context.appColors.textPrimary,
                 size: 24,
               ),
             ),
@@ -367,8 +367,8 @@ class SpecificLocationPage extends StatelessWidget {
                 child: ElevatedButton(
                   onPressed: () => _showAddSpecificLocationSheet(context),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF7F8F9),
-                    foregroundColor: const Color(0xFF151C29),
+                    backgroundColor: context.appColors.buttonPrimary,
+                    foregroundColor: context.appColors.buttonText,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
@@ -377,7 +377,7 @@ class SpecificLocationPage extends StatelessWidget {
                   child: Text(
                     '+ Add Specific Location',
                     style: AppTextStyles.buttonMedium.copyWith(
-                      color: const Color(0xFF151C29),
+                      color: context.appColors.buttonText,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -396,12 +396,12 @@ class SpecificLocationPage extends StatelessWidget {
                   //     ? null
                   //     : () => _finishSetup(context),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: context.foregroundColor(AppColors.white),
+                    foregroundColor: context.appColors.textPrimary,
                     disabledForegroundColor: context.mutedColor(
                       AppColors.textSecondary,
                     ),
                     side: BorderSide(
-                      color: AppColors.white.withValues(alpha: 0.28),
+                      color: context.appColors.border,
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),

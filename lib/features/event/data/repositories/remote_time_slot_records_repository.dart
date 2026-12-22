@@ -37,7 +37,7 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
     }
     return [
       for (final event in result['events'] as List)
-        ..._parseEvent(event, result['date'], result['area_event_det']),
+        ..._parseEvent(event, result['date'], result['area_event_det'], result['fld_time']),
     ];
   }
 
@@ -45,6 +45,7 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
     dynamic event,
     dynamic resultDate,
     Object? resultAreaEventDetails,
+    Object? resultTime,
   ) sync* {
     if (event is! Map) throw const FormatException('Invalid event record.');
     final eventId = _text(event['event_id']);
@@ -73,7 +74,7 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
         id: '$projectId:$eventId:file:${_text(file['file_id'])}',
         projectId: projectId,
         type: type,
-        date: DateTime.tryParse(_text(file['created_date'])) ?? date,
+        date: _recordDate(file, event, date, resultTime),
         categoryId: categoryId,
         eventChoiceId: eventChoiceId,
         name: _text(file['file_name']),
@@ -94,7 +95,7 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
         id: '$projectId:$eventId:note:${_text(note['note_id'])}',
         projectId: projectId,
         type: TimeSlotRecordType.note,
-        date: DateTime.tryParse(_text(note['created_date'])) ?? date,
+        date: _recordDate(note, event, date, resultTime),
         categoryId: categoryId,
         eventChoiceId: eventChoiceId,
         name: 'Note',
@@ -105,6 +106,21 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
         ),
       );
     }
+  }
+
+  DateTime _recordDate(Map item, Map event, DateTime fallback, Object? resultTime) {
+    final date = DateTime.tryParse(_text(item['created_date'])) ?? fallback;
+    for (final value in [item['fld_time'], event['fld_time'], resultTime]) {
+      final match = RegExp(r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$')
+          .firstMatch(_text(value).trim());
+      if (match == null) continue;
+      final hour = int.parse(match[1]!);
+      final minute = int.parse(match[2]!);
+      final second = int.parse(match[3] ?? '0');
+      if (hour > 23 || minute > 59 || second > 59) continue;
+      return DateTime(date.year, date.month, date.day, hour, minute, second);
+    }
+    return date;
   }
 
   Iterable<Map> _items(dynamic value) {

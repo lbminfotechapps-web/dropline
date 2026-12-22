@@ -51,7 +51,7 @@ class DashboardDateCard extends StatelessWidget {
         vertical: 30 * scale,
       ),
       decoration: BoxDecoration(
-        color: context.surfaceColor(AppColors.cardBackground),
+        color: context.appColors.cardBackground,
         borderRadius: BorderRadius.circular(40 * scale),
         border: Border.all(
           color: context
@@ -80,7 +80,7 @@ class DashboardDateCard extends StatelessWidget {
             style: context
                 .themedText(AppTextStyles.titleMedium)
                 .copyWith(
-                  color: context.mutedColor(AppColors.textSecondary),
+                  color: context.appColors.textSecondary,
                   fontSize: 28 * scale,
                   letterSpacing: 4 * scale,
                   fontWeight: FontWeight.w500,

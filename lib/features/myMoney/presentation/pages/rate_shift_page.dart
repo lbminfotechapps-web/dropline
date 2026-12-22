@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:dropline/features/myMoney/presentation/pages/rate_shift_storage.dart';
 import 'package:dropline/features/myMoney/presentation/bloc/myworkbloc.dart';
@@ -26,14 +26,13 @@ class RateShiftPage extends StatefulWidget {
 }
 
 class _RateShiftPageState extends State<RateShiftPage> {
-  Color get primaryColor => context.accentColor(AppColors.primary);
-  Color get textColor => context.foregroundColor(AppColors.textPrimary);
-  Color get borderColor => context.borderColor(AppColors.border);
-  Color get cardColor => context.surfaceColor(AppColors.cardBackground);
-  Color get inputColor => context.surfaceColor(AppColors.inputBackground);
-  Color get mutedColor => context.mutedColor(AppColors.textSecondary);
-  Color get selectedTextColor =>
-      WhiteAppTheme.isEnabled(context) ? Colors.white : AppColors.primaryText;
+  Color get primaryColor => context.appColors.primary;
+  Color get textColor => context.appColors.textPrimary;
+  Color get borderColor => context.appColors.border;
+  Color get cardColor => context.appColors.cardBackground;
+  Color get inputColor => context.appColors.inputBackground;
+  Color get mutedColor => context.appColors.textSecondary;
+  Color get selectedTextColor => context.appColors.buttonText;
 
   final TextEditingController _rateController = TextEditingController();
   final FocusNode _rateFocus = FocusNode();
@@ -193,7 +192,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
         if (!didPop) _handleBack();
       },
       child: Scaffold(
-        backgroundColor: context.backgroundColor(AppColors.background),
+        backgroundColor: context.appColors.background,
         appBar: CustomAppBar(title: 'Rate & shift', onBackPressed: _handleBack),
         body: SafeArea(
           child: Column(
@@ -1036,7 +1035,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
 
   Widget _buildSaveButton() {
     return Container(
-      color: context.backgroundColor(AppColors.background),
+      color: context.appColors.background,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       width: double.infinity,
       child: SizedBox(

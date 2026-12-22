@@ -76,20 +76,6 @@ class EventHierarchyRepository {
     return load(category.id);
   }
 
-  Future<EventArea> saveArea({required String? parentId, required String name}) async {
-    final clean = name.trim();
-    if (clean.isEmpty) throw ArgumentError('Enter area name');
-    if (parentId != null && !_areas.any((a) => a.key == parentId)) {
-      throw StateError('Parent area not found');
-    }
-    for (final area in children(parentId)) {
-      if (_normal(area.name) == _normal(clean)) return area;
-    }
-    final area = EventArea(id: _id(), name: clean, parentId: parentId);
-    _areas.add(area);
-    return area;
-  }
-
   Future<EventCategory> saveCategory(String name, String firstEvent) async {
     if (name.trim().isEmpty || firstEvent.trim().isEmpty) {
       throw ArgumentError('Both names are required');
@@ -162,7 +148,7 @@ class EventHierarchyRepository {
   }
 }
 
-enum _Step { summary, area, newArea, category, event, newCategory }
+enum _Step { summary, area, category, event, newCategory }
 
 class EventHierarchySheet extends StatefulWidget {
   const EventHierarchySheet({super.key, required this.projectName, required this.repository, this.initialSelection});
@@ -196,7 +182,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
   EventArea? _room;
   EventCategory? _category, _workingCategory;
   EventChoice? _event, _workingEvent;
-  bool _creatingArea = false, _busy = false, _fromEvent = false;
+  bool _busy = false, _fromEvent = false;
   bool _loadingAreas = false;
   String? _areaLoadError;
   bool _loadingCategories = false;
@@ -251,7 +237,6 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
           if (_path.isNotEmpty) { _path.removeLast(); _room = null; _search.clear(); }
           else { _go(_Step.summary); }
           break;
-        case _Step.newArea: _go(_path.isEmpty ? _Step.summary : _Step.area); break;
         case _Step.category: _go(_fromEvent ? _Step.event : _Step.summary); break;
         case _Step.event: _go(_Step.category); _fromEvent = false; break;
         case _Step.newCategory: _go(_Step.summary); break;
@@ -259,13 +244,11 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
       }
     });
   }
-  void _openArea(bool create) {
+  void _openArea() {
     setState(() {
-      _creatingArea = create;
       _path.clear();
       _room = null;
-      if (create) _name.clear();
-      _go(create ? _Step.newArea : _Step.area);
+      _go(_Step.area);
     });
     _loadAreas();
   }
@@ -366,24 +349,6 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
       });
     }
   }
-  Future<void> _saveArea() async {
-    if (_busy || _name.text.trim().isEmpty) return;
-    setState(() { _busy = true; _error = null; });
-    try {
-      final area = await _repo.saveArea(parentId: _parentId, name: _name.text);
-      if (!mounted) return;
-      if (_depth < _repo.areaLabels.length - 1) {
-        setState(() {
-          _path.add(area);
-          _room = null;
-          _go(_Step.area);
-        });
-      } else {
-        _useArea([..._path, area]);
-      }
-    } catch (e) { if (mounted) setState(() => _error = e.toString()); }
-    finally { if (mounted) setState(() => _busy = false); }
-  }
   Future<void> _saveCategory() async {
     if (_busy || _name.text.trim().isEmpty || _firstEvent.text.trim().isEmpty) return;
     setState(() { _busy = true; _error = null; });
@@ -396,8 +361,8 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
   }
   bool _matches(String value) => value.toLowerCase().contains(_search.text.trim().toLowerCase());
   String get _title => switch (_step) {
-    _Step.summary => 'Add event', _Step.area => _creatingArea ? 'Add area' : 'Select area',
-    _Step.newArea => 'New area', _Step.category => 'Choose category',
+    _Step.summary => 'Add event', _Step.area => 'Select area',
+    _Step.category => 'Choose category',
     _Step.event => 'Choose event', _Step.newCategory => 'New category',
   };
 
@@ -489,7 +454,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
     )));
   Widget _empty() => const Padding(padding: EdgeInsets.all(16), child: Text('No matching items', textAlign: TextAlign.center));
   List<Widget> _content() {
-    if (_step == _Step.area || _step == _Step.newArea) {
+    if (_step == _Step.area) {
       if (_loadingAreas) return [const LinearProgressIndicator()];
       if (_areaLoadError case final error?) {
         return [
@@ -501,7 +466,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
     switch (_step) {
       case _Step.summary:
         return [
-          _caption('Area (optional)'), Row(children: [Expanded(child: _dropdown(_selectedPath.isEmpty ? 'Select area' : _selectedPath.reversed.take(2).toList().reversed.map((a) => a.name).join(' / '), () => _openArea(false))), const SizedBox(width: 8), _newButton(() => _openArea(true))]),
+          _caption('Area (optional)'), _dropdown(_selectedPath.isEmpty ? 'Select area' : _selectedPath.reversed.take(2).toList().reversed.map((a) => a.name).join(' / '), _openArea),
           if (_selectedPath.isNotEmpty) _caption(_selectedPath.map((a) => a.name).join(' > ')),
           _caption('Category'), Row(children: [
             Expanded(child: _dropdown(_category?.name ?? 'Select category', () => _openCategory())),
@@ -518,7 +483,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
         final last = _depth == _repo.areaLabels.length - 1;
         return [
           if (_activeAreaPath.isNotEmpty) _breadcrumb(_pathLabel),
-          Row(children: [Expanded(child: _caption(_level)), _newButton(() => setState(() { _name.clear(); _go(_Step.newArea); }))]),
+          _caption(_level),
           if (_showSearch && children.isNotEmpty) _field(_search, 'Search ${_level.toLowerCase()}', search: true),
           for (final area in areas) _row(area.name, () => _chooseArea(area), selected: _room?.key == area.key, next: !last),
           if (children.isEmpty)
@@ -527,15 +492,6 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
               child: Text('No ${_level.toLowerCase()} added yet', textAlign: TextAlign.center),
             )
           else if (areas.isEmpty) _empty(),
-        ];
-      case _Step.newArea:
-        return [
-          _breadcrumb([
-            ..._path.map((area) => area.name),
-            _name.text.trim().isEmpty ? 'New $_level' : _name.text.trim(),
-          ].join(' > ')),
-          _caption('$_level name'),
-          _field(_name, 'Enter name'),
         ];
       case _Step.category:
         if (_loadingCategories) return [const LinearProgressIndicator()];
@@ -564,7 +520,12 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
             _caption('No events found for this category')
           else ...[
             if (_showSearch) _field(_search, 'Search ${_events.length} events', search: true),
-            for (final event in events) _row(event.name, () => setState(() => _workingEvent = event), selected: _workingEvent?.id == event.id),
+            for (final event in events) _row(event.name, () => setState(() {
+              _workingEvent = event;
+              _category = _workingCategory;
+              _event = event;
+              _go(_Step.summary);
+            }), selected: _workingEvent?.id == event.id),
             if (events.isEmpty) _empty(),
           ],
         ];
@@ -573,7 +534,7 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
     }
   }
   Widget _primary(String label, VoidCallback? action) => FilledButton(onPressed: _busy ? null : action,
-    style: FilledButton.styleFrom(backgroundColor: _accent, foregroundColor: const Color(0xFF172717), minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)));
+    style: FilledButton.styleFrom(backgroundColor: context.appColors.buttonPrimary, foregroundColor: context.appColors.buttonText, minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))), child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)));
   Widget? _footer() {
     switch (_step) {
       case _Step.summary:
@@ -583,11 +544,8 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
         final path = _activeAreaPath;
         if (path.isEmpty) return null;
         return _primary('Use area', () => _useArea(path));
-      case _Step.newArea:
-        if (_loadingAreas || _areaLoadError != null) return null;
-        return _primary('Save area', _name.text.trim().isEmpty ? null : _saveArea);
       case _Step.category: return null;
-      case _Step.event: return _primary('Use event', _loadingEvents || _eventLoadError != null || _workingCategory == null || _workingEvent == null ? null : () => setState(() { _category = _workingCategory; _event = _workingEvent; _go(_Step.summary); }));
+      case _Step.event: return null;
       case _Step.newCategory: return _primary('Save category', _name.text.trim().isEmpty || _firstEvent.text.trim().isEmpty ? null : _saveCategory);
     }
   }

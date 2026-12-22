@@ -8,6 +8,11 @@ class TimeSlotRecord {
     required this.date,
     required this.categoryId,
     required this.eventChoiceId,
+    this.eventId = '',
+    this.projectName = '',
+    this.timeSlotId = '',
+    this.time = '',
+    this.userId = '',
     this.name = '',
     this.note = '',
     this.areaEventDetails = '',
@@ -20,10 +25,19 @@ class TimeSlotRecord {
   final DateTime date;
   final String categoryId;
   final String eventChoiceId;
+
+  final String eventId;
+  final String projectName;
+  final String timeSlotId;
+  final String time;
+  final String userId;
+
   final String name;
   final String note;
   final String areaEventDetails;
   final Uri? fileUrl;
+
+  String get uniqueId => '$eventId-${type.name}-$id';
 }
 
 class TimeSlotRecordsQuery {

@@ -75,4 +75,5 @@ class ApiClient {
   static const String shareRecordData = '/submit_file_shared_data';
 
   static const String getSentReceivedRecord = '/get_shared_files_data';
+  static const String getUserProjectAccess = '/get_user_project_access_control';
 }

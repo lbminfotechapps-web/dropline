@@ -1,5 +1,6 @@
-﻿import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/theme/app_theme.dart';
 import 'package:country_code_picker/country_code_picker.dart';
+import 'package:dropline/core/services/country_service.dart';
 import 'package:dropline/core/router/app_router.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
@@ -32,6 +33,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
   ProfileOption? _country;
   ProfileOption? _jobTitle;
   String _kinPhoneCountryCode = 'GB';
+  String _kinDialCode = '+44';
   String _healthSupport = '';
   late final Future<void> _healthSupportLoad;
   bool _openingHealthSupport = false;
@@ -64,6 +66,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
   @override
   void initState() {
     super.initState();
+    _setKinCountry(CountryService.countryCode);
     _profileBloc = Profilebloc(getUserProfile: sl<GetUserProfile>());
     _healthSupportLoad = _restoreProfile();
     _loadOptions();
@@ -93,7 +96,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
           );
           _kinNameController.text = update.kinName;
           _kinRelationshipController.text = update.kinRelationship;
-          _kinPhoneController.text = update.kinPhoneNumber;
+          _restoreKinPhone(update.kinPhoneNumber);
           _healthSupport = update.healthSupport;
         });
       }
@@ -102,7 +105,10 @@ class _MyProfilePageState extends State<MyProfilePage> {
       debugPrint('Profile load failed (${error.runtimeType}).');
       if (mounted) setState(() => _profileLoadFailed = true);
     } finally {
-      if (mounted) setState(() => _restoring = false);
+      if (mounted) setState(() {
+        _applyDefaultWorkCountry();
+        _restoring = false;
+      });
     }
   }
 
@@ -161,7 +167,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
       }
       _kinNameController.text = profile.kinName;
       _kinRelationshipController.text = profile.kinRelationship;
-      _kinPhoneController.text = profile.kinPhone;
+      _restoreKinPhone(profile.kinPhone);
       _healthSupport = profile.healthSupport ?? _healthSupport;
     });
   }
@@ -177,6 +183,47 @@ class _MyProfilePageState extends State<MyProfilePage> {
 
   ProfileOption? _savedOption(String id, String name) =>
       id.isEmpty ? null : ProfileOption(id: id, name: name.isEmpty ? id : name);
+
+  String? get _workCountryCode =>
+      CountryService.codeForCountryName(_country?.name ?? '') ??
+      CountryService.countryCode;
+
+  void _applyDefaultWorkCountry() {
+    if (_country != null) return;
+    final code = CountryService.countryCode?.toUpperCase();
+    if (code == null) return;
+    for (final country in _countries) {
+      if (CountryService.codeForCountryName(country.name) == code) {
+        _country = country;
+        return;
+      }
+    }
+  }
+
+  void _setKinCountry(String? code) {
+    final country = CountryService.countryForCode(code);
+    if (country == null) return;
+    _kinPhoneCountryCode = country.code ?? _kinPhoneCountryCode;
+    _kinDialCode = country.dialCode ?? _kinDialCode;
+  }
+
+  void _restoreKinPhone(String value) {
+    final phone = value.trim();
+    if (phone.startsWith('+')) {
+      final dialCodes = codes.map((entry) => entry['dial_code'] ?? '')
+          .where((code) => code.isNotEmpty).toSet().toList()
+        ..sort((a, b) => b.length.compareTo(a.length));
+      for (final dialCode in dialCodes) {
+        if (phone.startsWith(dialCode)) {
+          _setKinCountry(CountryCode.tryFromDialCode(dialCode)?.code);
+          _kinPhoneController.text = phone.substring(dialCode.length).trimLeft();
+          return;
+        }
+      }
+    }
+    _setKinCountry(_workCountryCode);
+    _kinPhoneController.text = value;
+  }
 
   List<ProfileOption> get _addressCountries {
     final saved = _savedAddressCountry;
@@ -202,6 +249,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
       setState(() {
         _countries = results[0];
         _jobs = results[1];
+        _applyDefaultWorkCountry();
       });
     } catch (error) {
       debugPrint('Profile options request failed (${error.runtimeType}).');
@@ -245,7 +293,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
     var searchVersion = 0;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: context.surfaceColor(AppColors.sheetBackground),
+      backgroundColor: context.appColors.sheetBackground,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
@@ -267,7 +315,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                     height: 5,
                     width: 48,
                     decoration: BoxDecoration(
-                      color: context.mutedColor(AppColors.sheetHandle),
+                      color: context.appColors.sheetHandle,
                       borderRadius: BorderRadius.circular(20),
                     ),
                   ),
@@ -276,7 +324,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                 Text(
                   title,
                   style: TextStyle(
-                    color: context.foregroundColor(AppColors.textPrimary),
+                    color: context.appColors.textPrimary,
                     fontSize: 22,
                     fontWeight: FontWeight.w500,
                   ),
@@ -337,7 +385,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                       final isSelected = selected?.id == option.id;
 
                       return Material(
-                        color: context.surfaceColor(AppColors.cardBackground),
+                        color: context.appColors.cardBackground,
                         borderRadius: BorderRadius.circular(12),
                         child: InkWell(
                           onTap: () {
@@ -354,8 +402,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: isSelected
-                                    ? AppColors.primary
-                                    : context.borderColor(AppColors.border),
+                                    ? context.appColors.primary
+                                    : context.appColors.border,
                               ),
                             ),
                             child: Row(
@@ -364,9 +412,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                                   child: Text(
                                     option.name,
                                     style: TextStyle(
-                                      color: context.foregroundColor(
-                                        AppColors.textPrimary,
-                                      ),
+                                      color: context.appColors.textPrimary,
                                       fontSize: 14,
                                     ),
                                   ),
@@ -374,9 +420,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                                 if (isSelected)
                                   Icon(
                                     Icons.check_circle_rounded,
-                                    color: context.accentColor(
-                                      AppColors.primary,
-                                    ),
+                                    color: context.appColors.primary,
                                     size: 21,
                                   ),
                               ],
@@ -403,7 +447,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: context.surfaceColor(AppColors.sheetBackground),
+      backgroundColor: context.appColors.sheetBackground,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -425,7 +469,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                     height: 5,
                     width: 48,
                     decoration: BoxDecoration(
-                      color: context.mutedColor(AppColors.sheetHandle),
+                      color: context.appColors.sheetHandle,
                       borderRadius: BorderRadius.circular(20),
                     ),
                   ),
@@ -434,7 +478,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                 Text(
                   title,
                   style: TextStyle(
-                    color: context.foregroundColor(AppColors.textPrimary),
+                    color: context.appColors.textPrimary,
                     fontSize: 22,
                     fontWeight: FontWeight.w500,
                   ),
@@ -450,8 +494,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
                       Navigator.pop(sheetContext);
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.primaryText,
+                      backgroundColor: context.appColors.buttonPrimary,
+                      foregroundColor: context.appColors.buttonText,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -485,28 +529,28 @@ class _MyProfilePageState extends State<MyProfilePage> {
         keyboardType: keyboardType,
         onChanged: (_) => _markChanged(),
         style: TextStyle(
-          color: context.foregroundColor(AppColors.textPrimary),
+          color: context.appColors.textPrimary,
           fontSize: 14,
         ),
-        cursorColor: AppColors.primary,
+        cursorColor: context.appColors.primary,
         decoration: InputDecoration(
           labelText: label,
           prefixIcon: prefixIcon,
           labelStyle: TextStyle(
-            color: context.mutedColor(AppColors.textSecondary),
+            color: context.appColors.textSecondary,
           ),
           filled: true,
-          fillColor: context.surfaceColor(AppColors.inputBackground),
+          fillColor: context.appColors.inputBackground,
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(
-              color: context.borderColor(AppColors.border),
+              color: context.appColors.border,
             ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(
-              color: context.accentColor(AppColors.primary),
+              color: context.appColors.primary,
             ),
           ),
         ),
@@ -536,6 +580,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                 addressLine1: user?.address ?? '',
               ),
           countries: _addressCountries,
+          workCountryCode: _workCountryCode,
         ),
       );
       if (!mounted || result == null) return;
@@ -565,32 +610,32 @@ class _MyProfilePageState extends State<MyProfilePage> {
             flagWidth: 22,
             padding: const EdgeInsets.only(left: 8),
             textStyle: TextStyle(
-              color: context.foregroundColor(AppColors.textPrimary),
+              color: context.appColors.textPrimary,
               fontSize: 14,
             ),
-            dialogBackgroundColor: context.surfaceColor(AppColors.surface),
+            dialogBackgroundColor: context.appColors.surface,
             dialogTextStyle: TextStyle(
-              color: context.foregroundColor(Colors.white),
+              color: context.appColors.textPrimary,
               fontSize: 14,
             ),
             searchStyle: TextStyle(
-              color: context.foregroundColor(Colors.white),
+              color: context.appColors.textPrimary,
             ),
             headerTextStyle: TextStyle(
-              color: context.foregroundColor(Colors.white),
+              color: context.appColors.textPrimary,
               fontSize: 18,
               fontWeight: FontWeight.w500,
             ),
             closeIcon: Icon(
               Icons.close,
-              color: context.foregroundColor(Colors.white),
+              color: context.appColors.textPrimary,
             ),
             searchDecoration: InputDecoration(
               hintText: 'Search country or code',
-              hintStyle: TextStyle(color: context.mutedColor(Colors.white70)),
+              hintStyle: TextStyle(color: context.appColors.textSecondary),
               prefixIcon: Icon(
                 Icons.search,
-                color: context.foregroundColor(Colors.white),
+                color: context.appColors.textPrimary,
               ),
             ),
             onChanged: (country) {
@@ -598,6 +643,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
               if (code == null || code == _kinPhoneCountryCode) return;
               setState(() {
                 _kinPhoneCountryCode = code;
+                _kinDialCode = country.dialCode ?? _kinDialCode;
                 _hasChanges = true;
               });
             },
@@ -618,15 +664,15 @@ class _MyProfilePageState extends State<MyProfilePage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: context.surfaceColor(AppColors.sheetBackground),
+      backgroundColor: context.appColors.sheetBackground,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
-          final foreground = context.foregroundColor(AppColors.textPrimary);
-          final muted = context.mutedColor(AppColors.textSecondary);
-          final border = context.borderColor(AppColors.border);
+          final foreground = context.appColors.textPrimary;
+          final muted = context.appColors.textSecondary;
+          final border = context.appColors.border;
           return SafeArea(
             top: false,
             child: SingleChildScrollView(
@@ -670,18 +716,14 @@ class _MyProfilePageState extends State<MyProfilePage> {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: Material(
-                              color: context.surfaceColor(
-                                AppColors.cardBackground,
-                              ),
+                              color: context.appColors.cardBackground,
                               shape: RoundedRectangleBorder(
                                 side: BorderSide(color: border),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: RadioListTile<String>(
                                 value: choice,
-                                activeColor: context.accentColor(
-                                  AppColors.primary,
-                                ),
+                                activeColor: context.appColors.primary,
                                 title: Text(
                                   choice,
                                   style: TextStyle(color: foreground),
@@ -739,33 +781,33 @@ class _MyProfilePageState extends State<MyProfilePage> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          backgroundColor: context.surfaceColor(AppColors.cardBackground),
+          backgroundColor: context.appColors.cardBackground,
           surfaceTintColor: AppColors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: context.borderColor(AppColors.cardBorder)),
+            side: BorderSide(color: context.appColors.cardBorder),
           ),
           titleTextStyle: Theme.of(dialogContext).textTheme.titleLarge
               ?.copyWith(
-                color: context.foregroundColor(AppColors.textPrimary),
+                color: context.appColors.textPrimary,
                 fontWeight: FontWeight.w500,
               ),
           contentTextStyle: Theme.of(dialogContext).textTheme.bodyMedium
-              ?.copyWith(color: context.mutedColor(AppColors.textSecondary)),
+              ?.copyWith(color: context.appColors.textSecondary),
           title: const Text('Log out?'),
           content: const Text('Are you sure you want to log out?'),
           actions: [
             TextButton(
               style: TextButton.styleFrom(
-                foregroundColor: context.mutedColor(AppColors.textSecondary),
+                foregroundColor: context.appColors.textSecondary,
               ),
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text('Cancel'),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.buttonPrimary,
-                foregroundColor: AppColors.buttonText,
+                backgroundColor: context.appColors.buttonPrimary,
+                foregroundColor: context.appColors.buttonText,
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Log out'),
@@ -819,7 +861,11 @@ class _MyProfilePageState extends State<MyProfilePage> {
             countryId: _country?.id ?? '',
             kinName: _kinNameController.text.trim(),
             kinRelationship: _kinRelationshipController.text.trim(),
-            kinPhoneNumber: _kinPhoneController.text.trim(),
+            kinPhoneNumber: _kinPhoneController.text.trim().isEmpty
+                ? ''
+                : _kinPhoneController.text.trim().startsWith('+')
+                    ? _kinPhoneController.text.trim()
+                    : '$_kinDialCode${_kinPhoneController.text.trim()}',
             jobTradeId: _jobTitle?.id ?? '',
             healthSupport: _healthSupport,
           ),
@@ -851,7 +897,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.backgroundColor(AppColors.background),
+      backgroundColor: context.appColors.background,
       appBar: CustomAppBar(
         title: 'Profile',
         showBackButton: true,
@@ -861,7 +907,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
             onPressed: _isLoggingOut ? null : _logout,
             icon: Icon(
               Icons.logout_outlined,
-              color: context.mutedColor(const Color(0xFFADC6D9)),
+              color: context.appColors.textSecondary,
             ),
           ),
         ],
@@ -911,6 +957,9 @@ class _MyProfilePageState extends State<MyProfilePage> {
                                   onSelected: (value) {
                                     setState(() {
                                       _country = value;
+                                      if (_kinPhoneController.text.trim().isEmpty) {
+                                        _setKinCountry(CountryService.codeForCountryName(value.name));
+                                      }
                                       _hasChanges = true;
                                     });
                                   },
@@ -999,14 +1048,10 @@ class _MyProfilePageState extends State<MyProfilePage> {
                               ? _saveChanges
                               : null,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: AppColors.primaryText,
-                            disabledBackgroundColor: context.borderColor(
-                              AppColors.disabledButton,
-                            ),
-                            disabledForegroundColor: context.mutedColor(
-                              AppColors.disabledText,
-                            ),
+                            backgroundColor: context.appColors.buttonPrimary,
+                            foregroundColor: context.appColors.buttonText,
+                            disabledBackgroundColor: context.appColors.disabledButton,
+                            disabledForegroundColor: context.appColors.disabledText,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -1040,7 +1085,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
     required VoidCallback onTap,
   }) {
     return Material(
-      color: context.surfaceColor(AppColors.cardBackground),
+      color: context.appColors.cardBackground,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: _saving || _restoring ? null : onTap,
@@ -1052,7 +1097,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: context.borderColor(AppColors.border),
+              color: context.appColors.border,
               width: 1,
             ),
           ),
@@ -1066,7 +1111,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                     Text(
                       title,
                       style: TextStyle(
-                        color: context.foregroundColor(AppColors.textPrimary),
+                        color: context.appColors.textPrimary,
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),
@@ -1078,7 +1123,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: context.mutedColor(AppColors.textSecondary),
+                          color: context.appColors.textSecondary,
                           fontSize: 11,
                         ),
                       ),
@@ -1092,7 +1137,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
               else if (icon != null)
                 Icon(
                   icon,
-                  color: context.foregroundColor(AppColors.textPrimary),
+                  color: context.appColors.textPrimary,
                   size: 21,
                 ),
             ],

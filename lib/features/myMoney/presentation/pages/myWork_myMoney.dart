@@ -1,5 +1,4 @@
 import 'package:dropline/core/router/app_router.dart';
-import 'package:dropline/features/myMoney/presentation/pages/rate_shift_page.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/app_text_styles.dart';
@@ -13,7 +12,7 @@ class MyMoneyPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.backgroundColor(AppColors.background),
+      backgroundColor: context.appColors.background,
       appBar: const CustomAppBar(title: 'My money'),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -51,20 +50,18 @@ class MyMoneyPage extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return Material(
-      color: context.surfaceColor(AppColors.cardBackground),
+      color: context.appColors.cardBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
-          color: context.borderColor(AppColors.border),
+          color: context.appColors.border,
           width: 1,
         ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        splashColor: context
-            .accentColor(AppColors.primary)
-            .withValues(alpha: 0.15),
+        splashColor: context.appColors.primary.withValues(alpha: 0.15),
         child: Container(
           width: double.infinity,
           height: 118,
@@ -81,7 +78,7 @@ class MyMoneyPage extends StatelessWidget {
                 ),
                 child: Icon(
                   icon,
-                  color: context.accentColor(AppColors.iconColor),
+                  color: context.appColors.iconColor,
                   size: 25,
                 ),
               ),

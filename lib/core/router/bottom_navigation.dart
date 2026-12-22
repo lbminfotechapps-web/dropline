@@ -1,4 +1,3 @@
-import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
@@ -35,7 +34,12 @@ class _HomeShellState extends State<HomeShell> {
       final punches = await storage.readPunchInResult();
       if (mounted && request == _sessionRequest) {
         final punchUserId = punches.isEmpty ? '' : punches.first.userId.trim();
-        setState(() => _clockedIn = userId.isNotEmpty && punches.isNotEmpty && (punchUserId.isEmpty || punchUserId == userId));
+        setState(
+          () => _clockedIn =
+              userId.isNotEmpty &&
+              punches.isNotEmpty &&
+              (punchUserId.isEmpty || punchUserId == userId),
+        );
       }
     } catch (_) {
       // Keep the last known state when storage cannot be read.
@@ -75,7 +79,8 @@ class _HomeShellState extends State<HomeShell> {
   ];
 
   Future<void> _onTabTapped(int index) async {
-    if (index == 1 && widget.navigationShell.currentIndex == 1 &&
+    if (index == 1 &&
+        widget.navigationShell.currentIndex == 1 &&
         _workspaceExit.onWorkspaceRequested != null) {
       if (!await _workspaceExit.onWorkspaceRequested!()) return;
       if (!mounted) return;
@@ -103,7 +108,7 @@ class _HomeShellState extends State<HomeShell> {
         }
       },
       child: Scaffold(
-        backgroundColor: context.backgroundColor(Color(0xFF0C2938)),
+        backgroundColor: context.appColors.background,
         body: WorkspaceExitScope(
           controller: _workspaceExit,
           goToWorkspace: () => _navigateToTab(1),
@@ -121,8 +126,8 @@ class _HomeShellState extends State<HomeShell> {
                 final item = _items[index];
                 final selected = index == currentIndex;
                 final color = selected
-                    ? context.accentColor(AppColors.primary)
-                    : context.mutedColor(const Color(0xFFADC6D9));
+                    ? context.appColors.primary
+                    : context.appColors.textSecondary;
                 return Expanded(
                   child: InkWell(
                     onTap: () => _onTabTapped(index),
@@ -140,9 +145,9 @@ class _HomeShellState extends State<HomeShell> {
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: selected
-                            ? const [
+                            ? [
                                 BoxShadow(
-                                  color: Color(0x33000000),
+                                  color: context.appColors.shadow,
                                   blurRadius: 8,
                                   offset: Offset(0, 2),
                                 ),
@@ -155,7 +160,11 @@ class _HomeShellState extends State<HomeShell> {
                           if (index == 0 && _clockedIn)
                             AnimatedClockIcon(color: color)
                           else
-                            Icon(selected ? item.selectedIcon : item.icon, color: color, size: 24),
+                            Icon(
+                              selected ? item.selectedIcon : item.icon,
+                              color: color,
+                              size: 24,
+                            ),
                           const SizedBox(height: 4),
                           Text(
                             item.label,

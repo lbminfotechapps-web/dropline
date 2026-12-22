@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:dropline/core/secure_storage/secure_storage.dart';
-import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_setup_pages.dart';
 
 import '../../domain/entities/project_entity.dart';
+import '../../domain/entities/role_task_entity.dart';
 import 'package:dropline/features/certificate/presentation/pages/dropline_card.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
-import 'package:dropline/features/companies/presentation/invitation_ready.dart';
+import 'invitations_page.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/router/app_router.dart';
 import 'package:go_router/go_router.dart';
@@ -38,14 +38,11 @@ class MePage extends StatefulWidget {
 }
 
 class _MePageState extends State<MePage> {
-  static const _background = Color(0xFF092A3B);
-  static const _surface = Color(0xFF0D3042);
-  static const _border = Color(0xFF31576B);
-  static const _muted = Color(0xFF8EB5C9);
-  static const _primaryAccent = AppColors.primary;
   String _category = 'All';
   String _query = '';
   bool _showSearch = false;
+  bool _loadingProjectAccess = false;
+  String? _loadingProjectId;
 
   String userId = '';
 
@@ -75,60 +72,78 @@ class _MePageState extends State<MePage> {
     await completion.future;
   }
 
-  Future<void> _openSentInvitations() async {
-    final state = _projectBloc.state;
-    if (state is! ProjectLoaded || state.projects.isEmpty) {
+  Future<void> _openProject(ProjectEntity project) async {
+    if (_loadingProjectAccess) return;
+    final projectId = project.projectId.trim();
+    final loginUserId = userId.trim();
+    if (projectId.isEmpty || loginUserId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Load a project to view invitations.')),
+        const SnackBar(
+          content: Text('Unable to load project access. Please try again.'),
+        ),
       );
       return;
     }
-    final ProjectEntity? project;
-    if (state.projects.length == 1) {
-      project = state.projects.first;
-    } else {
-      project = await showModalBottomSheet<ProjectEntity>(
-        context: context,
-        backgroundColor: context.surfaceColor(_surface),
-        builder: (context) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              ListTile(
-                title: Text(
-                  'Select project',
-                  style: TextStyle(
-                    color: context.foregroundColor(Colors.white),
-                  ),
-                ),
-              ),
-              for (final project in state.projects)
-                ListTile(
-                  title: Text(
-                    project.projectName,
-                    style: TextStyle(
-                      color: context.foregroundColor(Colors.white),
-                    ),
-                  ),
-                  onTap: () => Navigator.of(context).pop(project),
-                ),
-            ],
+    setState(() {
+      _loadingProjectAccess = true;
+      _loadingProjectId = projectId;
+    });
+    ProjectBloc? accessBloc;
+    try {
+      RoleTaskResponseEntity? access;
+      if (project.createdById.trim() != loginUserId) {
+        accessBloc = sl<ProjectBloc>();
+        final response = accessBloc.stream.firstWhere(
+          (state) =>
+              state is ProjectAccessLoaded || state is ProjectAccesssError,
+        );
+        accessBloc.add(FetchProjectAccess(loginUserId, projectId));
+        final state = await response;
+        if (!mounted) return;
+        if (state is! ProjectAccessLoaded ||
+            state.projectAccess == null ||
+            !state.projectAccess!.status) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Unable to load project access. Please try again.'),
+            ),
+          );
+          return;
+        }
+        access = state.projectAccess;
+      }
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => ProjectSetupPage(
+            projectId: project.projectId,
+            projectMobile: project.createdByMobNo,
+            companyId: project.companyId,
+            projectName: project.projectName,
+            companyName: project.companyName,
+            tradeName: project.tradeName,
+            createdById: project.createdById,
+            createdByName: project.createdByName,
+            showCompanyInSubtitle: false,
+            projectAccess: access,
           ),
         ),
       );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to load project access. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      await accessBloc?.close();
+      if (mounted)
+        setState(() {
+          _loadingProjectAccess = false;
+          _loadingProjectId = null;
+        });
     }
-    final selectedProject = project;
-    if (!mounted || selectedProject == null) return;
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => InvitationReadyPage(
-          returnToMe: false,
-          projectId: selectedProject.projectId,
-          projectName: selectedProject.projectName,
-          companyName: selectedProject.companyName,
-        ),
-      ),
-    );
   }
 
   @override
@@ -144,16 +159,16 @@ class _MePageState extends State<MePage> {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: size * 0.9,
-          color: color ?? context.foregroundColor(const Color(0xFFF0F4FC)),
+          color: color ?? context.appColors.textPrimary,
           fontWeight: bold ? FontWeight.w500 : FontWeight.w500,
         ),
       );
 
   Widget _panel({required Widget child, VoidCallback? onTap}) => Material(
-    color: context.surfaceColor(_surface),
+    color: context.appColors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: context.borderColor(_border), width: .7),
+      side: BorderSide(color: context.appColors.border, width: .7),
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(onTap: onTap, child: child),
@@ -170,13 +185,13 @@ class _MePageState extends State<MePage> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       child: Row(
         children: [
-          Icon(icon, color: context.mutedColor(_muted), size: 22),
+          Icon(icon, color: context.appColors.textSecondary, size: 22),
           const SizedBox(width: 10),
           Expanded(child: _text(label, 14, bold: true)),
           if (chevron)
             Icon(
               Icons.chevron_right,
-              color: context.mutedColor(_muted),
+              color: context.appColors.textSecondary,
               size: 18,
             ),
         ],
@@ -200,8 +215,8 @@ class _MePageState extends State<MePage> {
         tooltip: 'Profile',
         onPressed: () => context.push(AppRouter.profile),
         style: IconButton.styleFrom(
-          side: BorderSide(color: context.mutedColor(_muted)),
-          foregroundColor: context.mutedColor(_muted),
+          side: BorderSide(color: context.appColors.textSecondary),
+          foregroundColor: context.appColors.textSecondary,
         ),
         icon: const Icon(Icons.person_outline, size: 26),
       ),
@@ -209,44 +224,8 @@ class _MePageState extends State<MePage> {
   );
 
   void _showInvitations() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: context.backgroundColor(_background),
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: Icon(
-                Icons.send_outlined,
-                color: context.mutedColor(_muted),
-              ),
-              title: _text('Sent invitations', 16),
-              trailing: _text(
-                '${widget.sentInvitationCount}',
-                16,
-                color: _primaryAccent,
-              ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _openSentInvitations();
-              },
-            ),
-            ListTile(
-              leading: Icon(
-                Icons.mark_email_unread_outlined,
-                color: context.mutedColor(_muted),
-              ),
-              title: _text('Received invitations', 16),
-              trailing: _text(
-                '${widget.receivedInvitationCount}',
-                16,
-                color: _primaryAccent,
-              ),
-            ),
-          ],
-        ),
-      ),
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const InvitationsPage()),
     );
   }
 
@@ -281,7 +260,7 @@ class _MePageState extends State<MePage> {
       if (state is ProjectError) {
         return Column(
           children: [
-            _text(state.message, 14, color: context.mutedColor(_muted)),
+            _text(state.message, 14, color: context.appColors.textSecondary),
             TextButton(
               onPressed: () => _projectBloc.add(FetchProjectsEvent(userId)),
               child: const Text('Retry'),
@@ -308,7 +287,7 @@ class _MePageState extends State<MePage> {
             child: _text(
               'No projects found',
               14,
-              color: context.mutedColor(_muted),
+              color: context.appColors.textSecondary,
             ),
           ),
         );
@@ -320,21 +299,7 @@ class _MePageState extends State<MePage> {
               padding: const EdgeInsets.only(bottom: 8),
               child: _panel(
                 onTap: project.projectType.trim().toLowerCase() == 'business'
-                    ? () => Navigator.of(context).push<void>(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ProjectSetupPage(
-                            projectId: project.projectId,
-                            projectMobile: project.createdByMobNo,
-                            companyId: project.companyId,
-                            projectName: project.projectName,
-                            companyName: project.companyName,
-                            tradeName: project.tradeName,
-                            createdById: project.createdById,
-                            createdByName: project.createdByName,
-                            showCompanyInSubtitle: false,
-                          ),
-                        ),
-                      )
+                    ? () => _openProject(project)
                     : null,
                 // onTap: () => Navigator.of(context).push<void>(
                 //   MaterialPageRoute<void>(
@@ -374,14 +339,14 @@ class _MePageState extends State<MePage> {
                               ),
                               decoration: BoxDecoration(
                                 border: Border.all(
-                                  color: context.borderColor(_border),
+                                  color: context.appColors.border,
                                 ),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: _text(
                                 project.projectType,
                                 11,
-                                color: context.mutedColor(_muted),
+                                color: context.appColors.textSecondary,
                               ),
                             ),
                           ],
@@ -390,11 +355,20 @@ class _MePageState extends State<MePage> {
                       if (project.projectType.trim().toLowerCase() ==
                           'business') ...[
                         const SizedBox(width: 10),
-                        Icon(
-                          Icons.chevron_right,
-                          color: context.mutedColor(_muted),
-                          size: 24,
-                        ),
+                        if (_loadingProjectId == project.projectId.trim())
+                          SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: context.appColors.primary,
+                            ),
+                          )
+                        else
+                          Icon(
+                            Icons.chevron_right,
+                            color: context.appColors.textSecondary,
+                            size: 24,
+                          ),
                       ],
                     ],
                   ),
@@ -408,7 +382,7 @@ class _MePageState extends State<MePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.backgroundColor(_background),
+    backgroundColor: context.appColors.background,
     appBar: CustomAppBar(
       title: 'Dropline · Site',
       height: 56,
@@ -433,7 +407,7 @@ class _MePageState extends State<MePage> {
                     icon: const Icon(Icons.mail_outline, size: 23),
                     label: const Text('Invites'),
                     style: TextButton.styleFrom(
-                      foregroundColor: context.mutedColor(_muted),
+                      foregroundColor: context.appColors.textSecondary,
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                     ),
                   ),
@@ -459,7 +433,7 @@ class _MePageState extends State<MePage> {
                       Icon(
                         Icons.work_outline,
                         size: 26,
-                        color: context.mutedColor(_muted),
+                        color: context.appColors.textSecondary,
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -471,14 +445,14 @@ class _MePageState extends State<MePage> {
                             _text(
                               'Shifts, rates & payments',
                               14,
-                              color: context.mutedColor(_muted),
+                              color: context.appColors.textSecondary,
                             ),
                           ],
                         ),
                       ),
                       Icon(
                         Icons.chevron_right,
-                        color: context.mutedColor(_muted),
+                        color: context.appColors.textSecondary,
                       ),
                     ],
                   ),
@@ -505,7 +479,7 @@ class _MePageState extends State<MePage> {
                         padding: EdgeInsets.symmetric(vertical: 12),
                         child: VerticalDivider(
                           width: 1,
-                          color: context.borderColor(_border),
+                          color: context.appColors.border,
                         ),
                       ),
                       Expanded(
@@ -543,7 +517,7 @@ class _MePageState extends State<MePage> {
                   PopupMenuButton<String>(
                     tooltip: 'Filter projects',
                     initialValue: _category,
-                    color: context.surfaceColor(_surface),
+                    color: context.appColors.surface,
                     onSelected: (value) => setState(() => _category = value),
                     itemBuilder: (_) => [
                       for (final category in ['All', 'Business', 'Personal'])
@@ -563,12 +537,12 @@ class _MePageState extends State<MePage> {
                           _text(
                             _category,
                             14,
-                            color: context.mutedColor(_muted),
+                            color: context.appColors.textSecondary,
                           ),
                           Icon(
                             Icons.expand_more,
                             size: 18,
-                            color: context.mutedColor(_muted),
+                            color: context.appColors.textSecondary,
                           ),
                         ],
                       ),
@@ -582,8 +556,8 @@ class _MePageState extends State<MePage> {
                     }),
                     icon: Icon(_showSearch ? Icons.close : Icons.search),
                     style: IconButton.styleFrom(
-                      foregroundColor: context.mutedColor(_muted),
-                      side: BorderSide(color: context.mutedColor(_muted)),
+                      foregroundColor: context.appColors.textSecondary,
+                      side: BorderSide(color: context.appColors.textSecondary),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -593,10 +567,8 @@ class _MePageState extends State<MePage> {
                   FilledButton(
                     onPressed: _newProject,
                     style: FilledButton.styleFrom(
-                      backgroundColor: context.accentColor(_primaryAccent),
-                      foregroundColor: WhiteAppTheme.isEnabled(context)
-                          ? Colors.white
-                          : AppColors.primaryText,
+                      backgroundColor: context.appColors.buttonPrimary,
+                      foregroundColor: context.appColors.buttonText,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       minimumSize: const Size(0, 40),
                       shape: RoundedRectangleBorder(
@@ -618,23 +590,21 @@ class _MePageState extends State<MePage> {
                 TextField(
                   autofocus: true,
                   onChanged: (value) => setState(() => _query = value),
-                  style: TextStyle(
-                    color: context.foregroundColor(Colors.white),
-                  ),
+                  style: TextStyle(color: context.appColors.textPrimary),
                   decoration: InputDecoration(
                     hintText: 'Search projects',
-                    hintStyle: TextStyle(color: context.mutedColor(_muted)),
+                    hintStyle: TextStyle(
+                      color: context.appColors.textSecondary,
+                    ),
                     prefixIcon: Icon(
                       Icons.search,
-                      color: context.mutedColor(_muted),
+                      color: context.appColors.textSecondary,
                     ),
                     filled: true,
-                    fillColor: context.surfaceColor(_surface),
+                    fillColor: context.appColors.inputBackground,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(
-                        color: context.borderColor(_border),
-                      ),
+                      borderSide: BorderSide(color: context.appColors.border),
                     ),
                   ),
                 ),

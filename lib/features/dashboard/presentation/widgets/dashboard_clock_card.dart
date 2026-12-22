@@ -17,10 +17,10 @@ class DashboardClockCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       decoration: BoxDecoration(
-        color: context.surfaceColor(AppColors.cardBackground),
+        color: context.appColors.cardBackground,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: context.borderColor(AppColors.border),
+          color: context.appColors.border,
           width: 1.1,
         ),
       ),
@@ -29,7 +29,7 @@ class DashboardClockCard extends StatelessWidget {
           Text(
             'CLOCK-IN TIME',
             style: TextStyle(
-              color: context.mutedColor(AppColors.textSecondary),
+              color: context.appColors.textSecondary,
               fontSize: 10,
               fontWeight: FontWeight.w500,
               letterSpacing: 1.2,
@@ -45,7 +45,7 @@ class DashboardClockCard extends StatelessWidget {
                 child: Text(
                   '$hours:$minutes',
                   style: TextStyle(
-                    color: context.foregroundColor(AppColors.textPrimary),
+                    color: context.appColors.textPrimary,
                     fontSize: 39,
                     fontWeight: FontWeight.w500,
                     height: 1,
@@ -66,7 +66,7 @@ class DashboardClockCard extends StatelessWidget {
                       AppColors.textPrimary,
                     ),
                     side: BorderSide(
-                      color: context.borderColor(AppColors.border),
+                      color: context.appColors.border,
                     ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 11,
@@ -91,7 +91,7 @@ class DashboardClockCard extends StatelessWidget {
                 ? 'You can edit your start time.'
                 : 'Your start time.',
             style: TextStyle(
-              color: context.mutedColor(AppColors.textSecondary),
+              color: context.appColors.textSecondary,
               fontSize: 11,
             ),
           ),
@@ -121,7 +121,7 @@ class DashboardWorkspaceCard extends StatelessWidget {
         Text(
           'Choose your workspace',
           style: TextStyle(
-            color: context.foregroundColor(AppColors.textPrimary),
+            color: context.appColors.textPrimary,
             fontSize: 16,
             fontWeight: FontWeight.w500,
           ),
@@ -175,13 +175,13 @@ class DashboardWorkspaceCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           decoration: BoxDecoration(
             color: isSelected
-                ? context.surfaceColor(AppColors.surface)
-                : context.surfaceColor(AppColors.cardBackground),
+                ? context.appColors.surface
+                : context.appColors.cardBackground,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isSelected
-                  ? AppColors.primary
-                  : context.borderColor(AppColors.border),
+                  ? context.appColors.primary
+                  : context.appColors.border,
               width: isSelected ? 1.3 : 1,
             ),
           ),
@@ -197,7 +197,7 @@ class DashboardWorkspaceCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: context.foregroundColor(AppColors.textPrimary),
+                        color: context.appColors.textPrimary,
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
@@ -208,7 +208,7 @@ class DashboardWorkspaceCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: context.mutedColor(AppColors.textSecondary),
+                        color: context.appColors.textSecondary,
                         fontSize: 10,
                       ),
                     ),
@@ -223,8 +223,8 @@ class DashboardWorkspaceCard extends StatelessWidget {
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_unchecked_rounded,
                 color: isSelected
-                    ? context.accentColor(AppColors.primary)
-                    : context.mutedColor(AppColors.textSecondary),
+                    ? context.appColors.primary
+                    : context.appColors.textSecondary,
                 size: 19,
               ),
             ],
@@ -254,7 +254,7 @@ class DashboardTimeBottomSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: context.surfaceColor(AppColors.sheetBackground),
+      backgroundColor: context.appColors.sheetBackground,
       barrierColor: AppColors.black.withValues(alpha: 0.65),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -309,22 +309,22 @@ class _DashboardTimeBottomSheetState
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.dark(
-              primary: AppColors.primary,
-              onPrimary: AppColors.primaryText,
-              surface: context.surfaceColor(AppColors.surface),
-              onSurface: context.foregroundColor(AppColors.textPrimary),
+            colorScheme: Theme.of(context).colorScheme.copyWith(
+              primary: context.appColors.primary,
+              onPrimary: context.appColors.primaryText,
+              surface: context.appColors.surface,
+              onSurface: context.appColors.textPrimary,
             ),
             timePickerTheme: TimePickerThemeData(
-              backgroundColor: context.surfaceColor(AppColors.surface),
-              hourMinuteColor: context.surfaceColor(AppColors.inputBackground),
+              backgroundColor: context.appColors.surface,
+              hourMinuteColor: context.appColors.inputBackground,
               hourMinuteTextColor: context.foregroundColor(
                 AppColors.textPrimary,
               ),
               dialBackgroundColor: context.surfaceColor(
                 AppColors.cardBackground,
               ),
-              dialHandColor: AppColors.primary,
+              dialHandColor: context.appColors.primary,
             ),
           ),
           child: MediaQuery(
@@ -375,7 +375,7 @@ class _DashboardTimeBottomSheetState
               width: 54,
               height: 5,
               decoration: BoxDecoration(
-                color: context.mutedColor(AppColors.sheetHandle),
+                color: context.appColors.sheetHandle,
                 borderRadius: BorderRadius.circular(20),
               ),
             ),
@@ -386,7 +386,7 @@ class _DashboardTimeBottomSheetState
           Text(
             'Edit clock-in time',
             style: TextStyle(
-              color: context.foregroundColor(AppColors.textPrimary),
+              color: context.appColors.textPrimary,
               fontSize: 22,
               fontWeight: FontWeight.w500,
             ),
@@ -397,7 +397,7 @@ class _DashboardTimeBottomSheetState
           Text(
             widget.workspaceLabel,
             style: TextStyle(
-              color: context.mutedColor(AppColors.textSecondary),
+              color: context.appColors.textSecondary,
               fontSize: 13,
             ),
           ),
@@ -407,7 +407,7 @@ class _DashboardTimeBottomSheetState
           Text(
             'START TIME',
             style: TextStyle(
-              color: context.mutedColor(AppColors.textSecondary),
+              color: context.appColors.textSecondary,
               fontSize: 10,
               fontWeight: FontWeight.w500,
               letterSpacing: 1.2,
@@ -427,17 +427,17 @@ class _DashboardTimeBottomSheetState
                   horizontal: 14,
                 ),
                 decoration: BoxDecoration(
-                  color: context.surfaceColor(AppColors.inputBackground),
+                  color: context.appColors.inputBackground,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: context.borderColor(AppColors.border),
+                    color: context.appColors.border,
                   ),
                 ),
                 child: Row(
                   children: [
                     Icon(
                       Icons.access_time_rounded,
-                      color: context.linkColor(AppColors.iconColor),
+                      color: context.appColors.iconColor,
                       size: 20,
                     ),
 
@@ -446,7 +446,7 @@ class _DashboardTimeBottomSheetState
                     Text(
                       _timeController.text,
                       style: TextStyle(
-                        color: context.foregroundColor(AppColors.textPrimary),
+                        color: context.appColors.textPrimary,
                         fontSize: 17,
                         fontWeight: FontWeight.w500,
                       ),
@@ -456,7 +456,7 @@ class _DashboardTimeBottomSheetState
 
                     Icon(
                       Icons.keyboard_arrow_down_rounded,
-                      color: context.mutedColor(AppColors.textSecondary),
+                      color: context.appColors.textSecondary,
                       size: 20,
                     ),
                   ],
@@ -480,7 +480,7 @@ class _DashboardTimeBottomSheetState
                         AppColors.textPrimary,
                       ),
                       side: BorderSide(
-                        color: context.borderColor(AppColors.border),
+                        color: context.appColors.border,
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(11),
@@ -499,8 +499,8 @@ class _DashboardTimeBottomSheetState
                   child: ElevatedButton(
                     onPressed: _saveTime,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.primaryText,
+                      backgroundColor: context.appColors.buttonPrimary,
+                      foregroundColor: context.appColors.buttonText,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(11),

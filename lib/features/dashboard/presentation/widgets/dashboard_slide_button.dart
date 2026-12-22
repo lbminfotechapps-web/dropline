@@ -35,7 +35,7 @@ class _DashboardSlideButtonState extends State<DashboardSlideButton> {
     final handleSize = compact ? 48.0 : 52.0;
     const padding = 4.0;
     final whiteTheme = WhiteAppTheme.isEnabled(context);
-    final trackColor = context.accentColor(AppColors.primary);
+    final trackColor = context.appColors.primary;
     final progressColor = whiteTheme ? Colors.black : AppColors.primary;
     final labelColor = whiteTheme ? Colors.white : AppColors.primaryText;
     final handleColor = whiteTheme ? Colors.white : AppColors.primarySoft;
@@ -58,7 +58,7 @@ class _DashboardSlideButtonState extends State<DashboardSlideButton> {
             decoration: BoxDecoration(
               color: trackColor,
               borderRadius: BorderRadius.circular(40),
-              border: Border.all(color: context.borderColor(AppColors.border)),
+              border: Border.all(color: context.appColors.border),
             ),
             child: Stack(
               children: [

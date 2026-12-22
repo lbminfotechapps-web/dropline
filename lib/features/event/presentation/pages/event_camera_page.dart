@@ -371,6 +371,12 @@ class _EventCameraPageState extends State<EventCameraPage>
                 child: IconButton.filled(
                   tooltip: 'Close camera',
                   onPressed: locked ? null : widget.onClose,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black87,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: Colors.black54,
+                    disabledForegroundColor: Colors.white54,
+                  ),
                   icon: const Icon(Icons.close),
                 ),
               ),

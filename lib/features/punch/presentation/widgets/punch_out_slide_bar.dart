@@ -1,5 +1,4 @@
 import 'package:dropline/core/theme/app_theme.dart';
-import 'package:dropline/core/theme/appcolors.dart';
 import 'package:flutter/material.dart';
 
 class PunchOutSlideBar extends StatefulWidget {
@@ -30,12 +29,11 @@ class _PunchOutSlideBarState extends State<PunchOutSlideBar> {
     const barHeight = 64.0;
     const handleSize = 52.0;
     const padding = 5.0;
-    final whiteTheme = WhiteAppTheme.isEnabled(context);
-    final trackColor = context.accentColor(AppColors.primary);
-    final progressColor = whiteTheme ? Colors.black : AppColors.primary;
-    final labelColor = whiteTheme ? Colors.white : AppColors.primaryText;
-    final handleColor = whiteTheme ? Colors.white : AppColors.primarySoft;
-    final handleInk = whiteTheme ? WhiteAppTheme.accent : AppColors.primaryText;
+    final trackColor = context.appColors.buttonPrimary;
+    final progressColor = context.appColors.buttonText;
+    final labelColor = context.appColors.buttonText;
+    final handleColor = context.isWhiteTheme ? Colors.white : context.appColors.primarySoft;
+    final handleInk = context.isWhiteTheme ? context.appColors.primary : context.appColors.primaryText;
 
     return SizedBox(
       height: barHeight,
@@ -52,7 +50,7 @@ class _PunchOutSlideBarState extends State<PunchOutSlideBar> {
               color: trackColor,
               borderRadius: BorderRadius.circular(40),
               border: Border.all(
-                color: context.borderColor(AppColors.border),
+                color: context.appColors.border,
                 width: 1.2,
               ),
             ),

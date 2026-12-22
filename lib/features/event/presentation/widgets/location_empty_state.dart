@@ -28,12 +28,10 @@ class LocationEmptyState extends StatelessWidget {
             width: 76,
             height: 76,
             decoration: BoxDecoration(
-              color: AppColors.white.withValues(alpha: 0.05),
+              color: context.appColors.surface,
               borderRadius: BorderRadius.circular(25),
               border: Border.all(
-                color: AppColors.white.withValues(
-                  alpha: 0.25,
-                ),
+                color: context.appColors.border,
               ),
             ),
             child: Icon(

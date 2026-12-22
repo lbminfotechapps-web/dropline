@@ -13,13 +13,6 @@ import 'package:intl/intl.dart';
 import '../../domain/repositories/profile_cache.dart';
 import '../../domain/usecases/get_user_profile.dart';
 
-const _background = Color(0xFF1E3040);
-const _surface = Color(0xFF24394B);
-const _border = Color(0xFF395063);
-const _foreground = Color(0xFFF5FAFF);
-const _muted = Color(0xFFAAC1D2);
-const _accent = Color(0xFFC7F47D);
-
 class MyCardPage extends StatefulWidget {
   const MyCardPage({super.key, this.embedded = false});
 
@@ -197,10 +190,10 @@ class _MyCardPageState extends State<MyCardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = context.foregroundColor(_foreground);
-    final muted = context.mutedColor(_muted);
+    final foreground = context.appColors.textPrimary;
+    final muted = context.appColors.textSecondary;
     return Scaffold(
-      backgroundColor: context.backgroundColor(_background),
+      backgroundColor: context.appColors.background,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -217,12 +210,10 @@ class _MyCardPageState extends State<MyCardPage> {
                           tooltip: 'Back',
                           onPressed: () => Navigator.of(context).maybePop(),
                           style: IconButton.styleFrom(
-                            backgroundColor: context.surfaceColor(_surface),
+                            backgroundColor: context.appColors.surface,
                             foregroundColor: muted,
                             minimumSize: const Size(44, 44),
-                            side: BorderSide(
-                              color: context.borderColor(_border),
-                            ),
+                            side: BorderSide(color: context.appColors.border),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(13),
                             ),
@@ -308,8 +299,9 @@ class _MyCardPageState extends State<MyCardPage> {
                                   : () => _share(sections),
                               style: FilledButton.styleFrom(
                                 minimumSize: const Size(0, 52),
-                                backgroundColor: _accent,
-                                foregroundColor: _background,
+                                backgroundColor:
+                                    context.appColors.buttonPrimary,
+                                foregroundColor: context.appColors.buttonText,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
@@ -337,9 +329,9 @@ class _MyCardPageState extends State<MyCardPage> {
   }
 
   Widget _panel(List<_CardSection> sections, Color foreground, Color muted) {
-    final border = context.borderColor(_border);
+    final border = context.appColors.border;
     return Material(
-      color: context.surfaceColor(_surface),
+      color: context.appColors.surface,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: border),
         borderRadius: BorderRadius.circular(19),
@@ -384,8 +376,8 @@ class _MyCardPageState extends State<MyCardPage> {
                             _selected.remove(row.id);
                           }
                         }),
-                  activeColor: _accent,
-                  checkColor: _background,
+                  activeColor: context.appColors.primary,
+                  checkColor: context.appColors.primaryText,
                   checkboxShape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(5),
                   ),
@@ -394,9 +386,7 @@ class _MyCardPageState extends State<MyCardPage> {
                   controlAffinity: ListTileControlAffinity.trailing,
                   secondary: row.isName
                       ? CircleAvatar(
-                          backgroundColor: context.surfaceColor(
-                            const Color(0xFF3C586B),
-                          ),
+                          backgroundColor: context.appColors.inputBackground,
                           foregroundColor: foreground,
                           child: row.available
                               ? Text(

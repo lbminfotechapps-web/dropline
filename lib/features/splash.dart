@@ -1,3 +1,4 @@
+import 'package:dropline/core/services/country_service.dart';
 import 'package:dropline/core/session/session_verification_service.dart';
 import 'dart:async';
 import 'dart:io';
@@ -27,11 +28,21 @@ class _SplashScreenState extends State<SplashScreen>
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
   late Animation<double> _opacityAnimation;
+
   Timer? _navigationTimer;
+
+  // NEW: Country initialization future.
+  late final Future<void> _countryInitialization;
 
   @override
   void initState() {
     super.initState();
+
+    // ==========================================
+    // NEW: INITIALIZE COUNTRY IN BACKGROUND
+    // ==========================================
+
+    _countryInitialization = CountryService.initialize();
 
     _controller = AnimationController(
       vsync: this,
@@ -56,8 +67,23 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _navigate() async {
     String destination = AppRouter.login;
 
+    // ==========================================
+    // STEP 0: COMPLETE COUNTRY INITIALIZATION
+    // ==========================================
+
+    try {
+      await _countryInitialization;
+
+      debugPrint('Splash Country Code: ${CountryService.countryCode}');
+    } catch (e) {
+      debugPrint('Splash country detection error: $e');
+    }
+
+    if (!mounted) return;
+
     try {
       final secureStorage = sl<SecureStorage>();
+
       if (Platform.isIOS) {
         await secureStorage.resetSessionOnFreshIosInstall();
       }
@@ -82,11 +108,14 @@ class _SplashScreenState extends State<SplashScreen>
       if (userId.isNotEmpty) {
         if (await sl<SessionVerificationService>().verify()) {
           if (!mounted) return;
+
           context.go(AppRouter.login);
+
           showDeactivationMessage(context);
+
           return;
         }
-        // Default navigation for logged-in user
+
         destination = AppRouter.dashboard;
 
         // ==========================================
@@ -109,13 +138,10 @@ class _SplashScreenState extends State<SplashScreen>
           // STEP 4: NAVIGATE BASED ON PUNCH STATUS
           // ==========================================
 
-          // Verify the punch belongs to logged-in user
           if (punch.userId.trim() == userId) {
             if (punchStatus == '1') {
-              // User already punched in
               destination = AppRouter.addEvent;
             } else if (punchStatus == '0') {
-              // User not punched in
               destination = AppRouter.dashboard;
             }
           }
@@ -124,7 +150,6 @@ class _SplashScreenState extends State<SplashScreen>
     } catch (e) {
       debugPrint('Splash navigation error: $e');
 
-      // On error, navigate to login
       destination = AppRouter.login;
     }
 
@@ -139,13 +164,13 @@ class _SplashScreenState extends State<SplashScreen>
   void dispose() {
     _navigationTimer?.cancel();
     _controller.dispose();
+
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // backgroundColor: AppColors.background,
       body: SizedBox.expand(
         child: DecoratedBox(
           decoration: const BoxDecoration(

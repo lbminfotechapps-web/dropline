@@ -58,13 +58,13 @@ class LocationBreadcrumb extends StatelessWidget {
     required bool isActive,
   }) {
     final borderColor = isActive
-        ? AppColors.primary
-        : AppColors.white.withValues(alpha: 0.22);
+        ? context.appColors.primary
+        : context.appColors.border;
 
     return Material(
       color: isActive
-          ? AppColors.primary.withValues(alpha: 0.12)
-          : AppColors.white.withValues(alpha: 0.06),
+          ? context.appColors.primary.withValues(alpha: 0.12)
+          : context.appColors.surface,
       borderRadius: BorderRadius.circular(30),
       child: InkWell(
         onTap: item.onTap,
@@ -87,7 +87,7 @@ class LocationBreadcrumb extends StatelessWidget {
             style: context
                 .themedText(AppTextStyles.labelMedium)
                 .copyWith(
-                  color: isActive ? AppColors.primary : context.foregroundColor(AppColors.white),
+                  color: isActive ? context.appColors.primary : context.appColors.textPrimary,
                   fontWeight: FontWeight.w500,
                 ),
           ),

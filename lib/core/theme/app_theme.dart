@@ -1,3 +1,4 @@
+import 'package:dropline/core/theme/app_theme_colors.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -109,4 +110,18 @@ extension AppThemeContext on BuildContext {
           : current.decorationColor,
     );
   }
+
+  ThemeData get appTheme => Theme.of(this);
+
+TextTheme get appText => appTheme.textTheme;
+
+bool get isWhiteTheme =>
+    WhiteAppTheme.isEnabled(this);
+
+AppThemeColors get appColors => AppThemeColors(
+      isWhite: isWhiteTheme,
+    );
+
+ColorScheme get appColorScheme =>
+    appTheme.colorScheme;
 }

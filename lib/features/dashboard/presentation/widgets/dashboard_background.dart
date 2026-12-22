@@ -1,5 +1,4 @@
 import 'package:dropline/core/theme/app_theme.dart';
-import 'package:dropline/core/theme/appcolors.dart';
 import 'package:flutter/material.dart';
 
 class DashboardBackground extends StatelessWidget {
@@ -14,7 +13,7 @@ class DashboardBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: context.themedGradient(AppColors.backgroundGradient),
+        gradient: context.appColors.backgroundGradient,
       ),
       child: child,
     );

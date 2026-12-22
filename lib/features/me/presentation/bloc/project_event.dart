@@ -12,5 +12,11 @@ abstract class ProjectEvent extends Equatable {
 class FetchProjectsEvent extends ProjectEvent {
   final String userId;
   final Completer<void>? completion;
-  FetchProjectsEvent(this.userId, {this.completion});
+const  FetchProjectsEvent(this.userId, {this.completion});
+}
+
+class FetchProjectAccess extends ProjectEvent {
+  final String userId;
+  final String projectId;
+  const FetchProjectAccess(this.userId, this.projectId);
 }
