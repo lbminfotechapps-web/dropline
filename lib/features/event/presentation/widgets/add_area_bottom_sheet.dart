@@ -89,12 +89,12 @@ class _AddAreaBottomSheetState
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          color: const Color(0xFF293448),
+          color: context.appColors.sheetBackground,
           borderRadius: const BorderRadius.vertical(
             top: Radius.circular(34),
           ),
           border: Border.all(
-            color: AppColors.white.withValues(alpha: 0.13),
+            color: context.appColors.border,
           ),
         ),
         child: SafeArea(
@@ -142,14 +142,12 @@ class _AddAreaBottomSheetState
                             ? null
                             : () => Navigator.pop(context),
                         style: IconButton.styleFrom(
-                          backgroundColor: AppColors.white
-                              .withValues(alpha: 0.10),
+                          backgroundColor: context.appColors.surface,
                           shape: RoundedRectangleBorder(
                             borderRadius:
                                 BorderRadius.circular(14),
                             side: BorderSide(
-                              color: AppColors.white
-                                  .withValues(alpha: 0.20),
+                              color: context.appColors.border,
                             ),
                           ),
                         ),
@@ -211,7 +209,7 @@ class _AddAreaBottomSheetState
                       hintText: widget.hintText,
                       hintStyle: context.themedText(AppTextStyles.inputHint),
                       filled: true,
-                      fillColor: context.surfaceColor(Color(0xFF1B2535)),
+                      fillColor: context.appColors.inputBackground,
                       contentPadding:
                           const EdgeInsets.symmetric(
                         horizontal: 20,
@@ -220,23 +218,23 @@ class _AddAreaBottomSheetState
                       border: OutlineInputBorder(
                         borderRadius:
                             BorderRadius.circular(18),
-                        borderSide: const BorderSide(
-                          color: AppColors.white,
+                        borderSide: BorderSide(
+                          color: context.appColors.inputBorder,
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius:
                             BorderRadius.circular(18),
-                        borderSide: const BorderSide(
-                          color: AppColors.white,
+                        borderSide: BorderSide(
+                          color: context.appColors.inputBorder,
                           width: 1.3,
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius:
                             BorderRadius.circular(18),
-                        borderSide: const BorderSide(
-                          color: AppColors.white,
+                        borderSide: BorderSide(
+                          color: context.appColors.inputFocusedBorder,
                           width: 2,
                         ),
                       ),
@@ -271,12 +269,9 @@ class _AddAreaBottomSheetState
                     child: ElevatedButton(
                       onPressed: _isSaving ? null : _save,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor:
-                            const Color(0xFFF5F6F8),
-                        foregroundColor:
-                            const Color(0xFF152033),
-                        disabledBackgroundColor:
-                            const Color(0xFFAFB5BD),
+                        backgroundColor: context.appColors.buttonPrimary,
+                        foregroundColor: context.appColors.buttonText,
+                        disabledBackgroundColor: context.appColors.disabledButton,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius:
@@ -284,12 +279,12 @@ class _AddAreaBottomSheetState
                         ),
                       ),
                       child: _isSaving
-                          ? const SizedBox(
+                          ? SizedBox(
                               height: 22,
                               width: 22,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Color(0xFF152033),
+                                color: context.appColors.buttonText,
                               ),
                             )
                           : Text(
@@ -297,7 +292,7 @@ class _AddAreaBottomSheetState
                               style:
                                   AppTextStyles.buttonMedium
                                       .copyWith(
-                                color: const Color(0xFF152033),
+                                color: context.appColors.buttonText,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),

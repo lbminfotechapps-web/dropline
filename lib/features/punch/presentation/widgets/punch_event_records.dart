@@ -37,8 +37,9 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
         final value = await showDialog<String>(
           context: context,
           builder: (dialogContext) => AlertDialog(
+            backgroundColor: context.appColors.surface,
             title: const Text('Edit note'),
-            content: TextField(controller: controller, autofocus: true, minLines: 3, maxLines: 8),
+            content: TextField(controller: controller, autofocus: true, minLines: 3, maxLines: 8, style: TextStyle(color: context.appColors.textPrimary), cursorColor: context.appColors.primary),
             actions: [
               TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
               TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Save')),
@@ -148,13 +149,13 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
       showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          backgroundColor: context.surfaceColor(AppColors.surface),
+          backgroundColor: context.appColors.surface,
           surfaceTintColor: Colors.transparent,
           scrollable: true,
           content: SelectableText(
             record.item.text,
             style: TextStyle(
-              color: context.foregroundColor(AppColors.textPrimary),
+              color: context.appColors.textPrimary,
               fontSize: 16,
               height: 1.5,
             ),
@@ -172,7 +173,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: context.surfaceColor(AppColors.surface),
+      backgroundColor: context.appColors.surface,
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: SizedBox(
@@ -214,7 +215,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
       EventItemType.photo => 'Photo',
     };
     return Material(
-      color: context.surfaceColor(const Color(0xFF234256)),
+      color: context.appColors.cardBackground,
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: Stack(children: [
@@ -229,7 +230,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => Icon(
                       Icons.broken_image_outlined,
-                      color: context.mutedColor(AppColors.textSecondary),
+                      color: context.appColors.textSecondary,
                     ),
                   ),
                 ],
@@ -239,7 +240,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: context.borderColor(const Color(0xFF3A596E)),
+                    color: context.appColors.border,
                   ),
                 ),
                 child: Column(
@@ -249,7 +250,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
                       children: [
                         Icon(
                           icon,
-                          color: context.mutedColor(AppColors.textSecondary),
+                          color: context.appColors.textSecondary,
                           size: item.type == EventItemType.audio ? 30 : 22,
                         ),
                         const SizedBox(width: 6),
@@ -259,7 +260,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: context.foregroundColor(Colors.white),
+                              color: context.appColors.textPrimary,
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                             ),
@@ -280,7 +281,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: context.mutedColor(AppColors.textSecondary),
+                          color: context.appColors.textSecondary,
                           fontSize: 12,
                         ),
                       ),
@@ -338,10 +339,10 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
           padding: const EdgeInsets.only(top: 8, bottom: 8),
           child: Row(children: [
             Expanded(child: Text('Today', style: TextStyle(
-              color: context.foregroundColor(Colors.white), fontSize: 20, fontWeight: FontWeight.w500,
+              color: context.appColors.textPrimary, fontSize: 20, fontWeight: FontWeight.w500,
             ))),
             if (widget.showCounts)
-              Text('${groups[today]!.length} items', style: TextStyle(color: context.mutedColor(AppColors.textSecondary))),
+              Text('${groups[today]!.length} items', style: TextStyle(color: context.appColors.textSecondary)),
           ]),
         ),
         Expanded(child: SingleChildScrollView(
@@ -358,7 +359,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
                   child: Text(
                     _dateLabel(date),
                     style: TextStyle(
-                      color: context.foregroundColor(Colors.white),
+                      color: context.appColors.textPrimary,
                       fontSize: 20,
                       fontWeight: FontWeight.w500,
                     ),
@@ -368,7 +369,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
                   Text(
                     '${groups[date]!.length} items',
                     style: TextStyle(
-                      color: context.mutedColor(AppColors.textSecondary),
+                      color: context.appColors.textSecondary,
                     ),
                   ),
               ],
@@ -380,7 +381,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
               child: Text(
                 'No events yet. Tap Add to record your work.',
                 style: TextStyle(
-                  color: context.mutedColor(AppColors.textSecondary),
+                  color: context.appColors.textSecondary,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -413,7 +414,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
             label: Text(_showOld ? 'Hide Old Records' : 'View Old Records'),
             icon: Icon(_showOld ? Icons.expand_less : Icons.expand_more),
             style: TextButton.styleFrom(
-              foregroundColor: context.mutedColor(AppColors.textSecondary),
+              foregroundColor: context.appColors.textSecondary,
             ),
           ),
       ],

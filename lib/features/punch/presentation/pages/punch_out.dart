@@ -329,7 +329,7 @@ class _PunchOutPageState extends State<PunchOutPage>
 
   Widget _buildPage(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.backgroundColor(AppColors.background),
+      backgroundColor: context.appColors.background,
       appBar: CustomAppBar(
         title: projectName.isEmpty ? 'No Project Selected' : projectName,
         showBackButton: false,
@@ -356,14 +356,14 @@ class _PunchOutPageState extends State<PunchOutPage>
                           Text(
                             'Clocked in',
                             style: TextStyle(
-                              color: context.foregroundColor(Colors.white),
+                              color: context.appColors.textPrimary,
                               fontSize: 16,
                             ),
                           ),
                           const Spacer(),
                           Icon(
                             Icons.circle,
-                            color: context.accentColor(AppColors.primary),
+                            color: context.appColors.primary,
                             size: 11,
                           ),
                           const Spacer(),
@@ -448,13 +448,8 @@ class _PunchOutPageState extends State<PunchOutPage>
                                       ? null
                                       : _onAddWorkDetails,
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: context.accentColor(
-                                      AppColors.primary,
-                                    ),
-                                    foregroundColor:
-                                        WhiteAppTheme.isEnabled(context)
-                                        ? Colors.white
-                                        : AppColors.primaryText,
+                                    backgroundColor: context.appColors.buttonPrimary,
+                                    foregroundColor: context.appColors.buttonText,
                                     minimumSize: const Size(150, 60),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
@@ -547,7 +542,7 @@ class _PunchOutPageState extends State<PunchOutPage>
     bool selected,
   ) {
     final color = selected
-        ? context.accentColor(AppColors.primary)
+        ? context.appColors.primary
         : context.mutedColor(const Color(0xFFADC6D9));
     return Expanded(
       child: InkWell(

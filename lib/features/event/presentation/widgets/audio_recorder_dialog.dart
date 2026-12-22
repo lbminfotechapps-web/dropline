@@ -184,9 +184,9 @@ class AudioRecorderDialogState extends State<AudioRecorderDialog>
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: CircleAvatar(
-              backgroundColor: AppColors.primary,
+              backgroundColor: context.appColors.primary,
               child: IconButton(
-                color: AppColors.primaryText,
+                color: context.appColors.primaryText,
                 onPressed: _busy ? null : _recording ? _stop : _path != null
                     ? finish
                     : _start,

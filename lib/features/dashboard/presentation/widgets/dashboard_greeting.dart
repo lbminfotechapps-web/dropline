@@ -76,7 +76,7 @@ class DashboardGreeting extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: context.foregroundColor(AppColors.textPrimary),
+                  color: context.appColors.textPrimary,
                   fontSize: 21,
                   fontWeight: FontWeight.w500,
                   letterSpacing: -0.4,
@@ -86,7 +86,7 @@ class DashboardGreeting extends StatelessWidget {
               Text(
                 formattedDate,
                 style: TextStyle(
-                  color: context.mutedColor(AppColors.textSecondary),
+                  color: context.appColors.textSecondary,
                   fontSize: 10,
                   letterSpacing: 1.2,
                   fontWeight: FontWeight.w500,
@@ -100,7 +100,7 @@ class DashboardGreeting extends StatelessWidget {
 
         PopupMenuButton<String>(
           tooltip: 'Profile options',
-          color: context.surfaceColor(AppColors.surface),
+          color: context.appColors.surface,
           onSelected: (value) {
             if (value == 'profile') {
               context.push('/profile');
@@ -115,7 +115,7 @@ class DashboardGreeting extends StatelessWidget {
               child: Text(
                 'My Profile',
                 style: TextStyle(
-                  color: context.foregroundColor(AppColors.textPrimary),
+                  color: context.appColors.textPrimary,
                 ),
               ),
             ),
@@ -125,7 +125,7 @@ class DashboardGreeting extends StatelessWidget {
                 child: Text(
                   'Logout',
                   style: TextStyle(
-                    color: context.foregroundColor(AppColors.textPrimary),
+                    color: context.appColors.textPrimary,
                   ),
                 ),
               ),
@@ -135,14 +135,14 @@ class DashboardGreeting extends StatelessWidget {
             width: 54,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.primary,
+              color: context.appColors.primary,
               shape: BoxShape.circle,
               border: Border.all(
-                color: context.borderColor(AppColors.border),
+                color: context.appColors.border,
                 width: 1.5,
               ),
             ),
-            child:Icon(Icons.person_2_rounded,color: AppColors.primaryText,)
+            child: Icon(Icons.person_2_rounded, color: context.appColors.primaryText),
             //  const Text(
             //   'ME',
             //   style: TextStyle(

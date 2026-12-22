@@ -133,7 +133,7 @@ Future<void> _finishSetup(BuildContext context) async {
                           SliverFillRemaining(
                             child: Center(
                               child: CircularProgressIndicator(
-                                color: context.foregroundColor(AppColors.white),
+                                color: context.appColors.textPrimary,
                               ),
                             ),
                           )
@@ -208,7 +208,7 @@ Future<void> _finishSetup(BuildContext context) async {
     return Row(
       children: [
         Material(
-          color: AppColors.white.withValues(alpha: 0.10),
+          color: context.appColors.surface,
           borderRadius: BorderRadius.circular(17),
           child: InkWell(
             onTap: () => context.pop(),
@@ -219,12 +219,12 @@ Future<void> _finishSetup(BuildContext context) async {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(17),
                 border: Border.all(
-                  color: AppColors.white.withValues(alpha: 0.20),
+                  color: context.appColors.border,
                 ),
               ),
               child: Icon(
                 Icons.arrow_back_rounded,
-                color: context.foregroundColor(AppColors.white),
+                color: context.appColors.textPrimary,
                 size: 24,
               ),
             ),
@@ -263,8 +263,8 @@ Future<void> _finishSetup(BuildContext context) async {
                 child: ElevatedButton(
                   onPressed: () => _showAddSubAreaSheet(context),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF7F8F9),
-                    foregroundColor: const Color(0xFF151C29),
+                    backgroundColor: context.appColors.buttonPrimary,
+                    foregroundColor: context.appColors.buttonText,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
@@ -273,7 +273,7 @@ Future<void> _finishSetup(BuildContext context) async {
                   child: Text(
                     '+ Add Sub-area',
                     style: AppTextStyles.buttonMedium.copyWith(
-                      color: const Color(0xFF151C29),
+                      color: context.appColors.buttonText,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -291,12 +291,12 @@ Future<void> _finishSetup(BuildContext context) async {
                   //     ? null
                   //     : () => _finishSetup(context),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: context.foregroundColor(AppColors.white),
+                    foregroundColor: context.appColors.textPrimary,
                     disabledForegroundColor: context.mutedColor(
                       AppColors.textSecondary,
                     ),
                     side: BorderSide(
-                      color: AppColors.white.withValues(alpha: 0.28),
+                      color: context.appColors.border,
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),

@@ -42,9 +42,10 @@ void main() {
                         'project_id': '2',
                         'category_id': '8',
                         'event_category_event_id': '9',
+                        'fld_time': '15:45:00',
                         'area_event_det': 'Level 3 · Safety check',
                         'files': [
-                          {'file_id': '1', 'type': 'IMAGE'},
+                          {'file_id': '1', 'type': 'IMAGE', 'created_date': '2026-12-10 09:42:00'},
                           {
                             'file_id': '2',
                             'type': 'PDF',
@@ -54,7 +55,7 @@ void main() {
                           {'file_id': '3', 'type': 'AUDIO'},
                         ],
                         'notes': [
-                          {'note_id': '1', 'note': 'Inspection complete'},
+                          {'note_id': '1', 'note': 'Inspection complete', 'created_date': '2026-12-10 14:35:00'},
                         ],
                       },
                     ],
@@ -73,6 +74,7 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: MyUpdatesPage()));
     await tester.pumpAndSettle();
+    expect(find.text('15:45'), findsNWidgets(4));
 
     for (final (card, preview, details) in [
       (

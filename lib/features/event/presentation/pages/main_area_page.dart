@@ -79,7 +79,7 @@ Future<void> _finishSetup(BuildContext context) async {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.backgroundColor(AppColors.background),
+      backgroundColor: context.appColors.background,
       body: Column(
         children: [
           Expanded(
@@ -113,7 +113,7 @@ Future<void> _finishSetup(BuildContext context) async {
                       SliverFillRemaining(
                         child: Center(
                           child: CircularProgressIndicator(
-                            color: context.foregroundColor(AppColors.white),
+                            color: context.appColors.textPrimary,
                           ),
                         ),
                       )
@@ -126,7 +126,7 @@ Future<void> _finishSetup(BuildContext context) async {
                                 context.read<MainAreaCubit>().loadAreas(),
                             child: Text(
                               'Unable to load areas. Tap to retry.',
-                              style: TextStyle(color: context.foregroundColor(AppColors.white)),
+                              style: TextStyle(color: context.appColors.textPrimary),
                             ),
                           ),
                         ),
@@ -187,15 +187,15 @@ Future<void> _finishSetup(BuildContext context) async {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: AppColors.white.withValues(alpha: 0.08),
+                color: context.appColors.surface,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: AppColors.white.withValues(alpha: 0.22),
+                  color: context.appColors.border,
                 ),
               ),
               child: Icon(
                 Icons.location_on_outlined,
-                color: context.foregroundColor(AppColors.white),
+                color: context.appColors.textPrimary,
                 size: 26,
               ),
             ),
@@ -239,8 +239,8 @@ Future<void> _finishSetup(BuildContext context) async {
                 child: ElevatedButton(
                   onPressed: () => _showAddAreaSheet(context),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFF7F8F9),
-                    foregroundColor: const Color(0xFF151C29),
+                    backgroundColor: context.appColors.buttonPrimary,
+                    foregroundColor: context.appColors.buttonText,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
@@ -249,7 +249,7 @@ Future<void> _finishSetup(BuildContext context) async {
                   child: Text(
                     '+ Add Main Area',
                     style: AppTextStyles.buttonMedium.copyWith(
-                      color: const Color(0xFF151C29),
+                      color: context.appColors.buttonText,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -267,12 +267,12 @@ Future<void> _finishSetup(BuildContext context) async {
                   //     ? null
                   //     : () => _finishSetup(context),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: context.foregroundColor(AppColors.white),
+                    foregroundColor: context.appColors.textPrimary,
                     disabledForegroundColor: context.mutedColor(
                       AppColors.textSecondary,
                     ),
                     side: BorderSide(
-                      color: AppColors.white.withValues(alpha: 0.28),
+                      color: context.appColors.border,
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),

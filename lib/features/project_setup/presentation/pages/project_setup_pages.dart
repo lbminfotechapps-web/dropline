@@ -5,6 +5,7 @@ import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 
 import 'package:dropline/features/project_setup/presentation/pages/area_labels.dart';
+import 'package:dropline/features/me/domain/entities/role_task_entity.dart';
 import 'package:dropline/features/projectevent/presentation/bloc/project_event_bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
@@ -34,6 +35,7 @@ class ProjectSetupPage extends StatelessWidget {
     this.onEvents,
     this.onMasterFlows,
     this.onBackToProject,
+    this.projectAccess,
   });
 
   final String projectId;
@@ -50,6 +52,7 @@ class ProjectSetupPage extends StatelessWidget {
   final VoidCallback? onEvents;
   final VoidCallback? onMasterFlows;
   final VoidCallback? onBackToProject;
+  final RoleTaskResponseEntity? projectAccess;
 
   static const _background = Color(0xFF092A3B);
   static const _surface = Color(0xFF0D3042);
@@ -61,6 +64,10 @@ class ProjectSetupPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
      final accent = context.accentColor(AppColors.primary);
+    bool hasAccess(Set<String> taskIds) => projectAccess == null ||
+        (projectAccess!.status && projectAccess!.result.any(
+          (task) => taskIds.contains(task.roleTaskDefineId.trim()) && task.isEnabled,
+        ));
     void goBack() {
       if (onBackToProject != null) {
         onBackToProject!();
@@ -90,8 +97,11 @@ class ProjectSetupPage extends StatelessWidget {
               String subtitle,
               VoidCallback? onTap, {
               double subtitleFontSize = 8,
+              bool enabled = true,
             }) {
-              return Padding(
+              return Opacity(
+                opacity: enabled ? 1 : 0.45,
+                child: Padding(
                 padding: EdgeInsets.only(bottom: 7 * scale),
                 child: Material(
                   color: context.surfaceColor(_surface),
@@ -104,7 +114,7 @@ class ProjectSetupPage extends StatelessWidget {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
-                    onTap: onTap,
+                    onTap: enabled ? onTap : null,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(minHeight: 41 * scale),
                       child: Padding(
@@ -153,6 +163,7 @@ class ProjectSetupPage extends StatelessWidget {
                     ),
                   ),
                 ),
+                ),
               );
             }
 
@@ -187,6 +198,7 @@ class ProjectSetupPage extends StatelessWidget {
                                     ),
                                   ),
                                 ),
+                            enabled: hasAccess({'4'}),
                             // context.push<Map<String, dynamic>>(
                             //   Uri(
                             //     path: AppRouter.areaLabels,
@@ -275,6 +287,7 @@ class ProjectSetupPage extends StatelessWidget {
                                     debugPrint('Unable to open project events');
                                   }
                                 },
+                            enabled: hasAccess({'5'}),
                           ),
                           menuItem(
                             'Companies & people',
@@ -295,6 +308,7 @@ class ProjectSetupPage extends StatelessWidget {
                                   ),
                                 ),
                             subtitleFontSize: 7,
+                            enabled: hasAccess({'2', '3'}),
                           ),
                          
                           // menuItem(

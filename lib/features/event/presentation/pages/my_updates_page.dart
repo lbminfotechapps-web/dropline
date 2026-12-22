@@ -44,11 +44,11 @@ class MyUpdatesPage extends StatefulWidget {
 }
 
 class _MyUpdatesPageState extends State<MyUpdatesPage> {
-  Color get _background => context.backgroundColor(Color(0xFF0C2938));
-  Color get _surface => context.surfaceColor(Color(0xFF173B4B));
-  Color get _muted => context.mutedColor(Color(0xFFA5C1CF));
-  Color get _border => context.borderColor(Color(0xFF2B4C5B));
-  Color get _accent => context.accentColor(Color(0xFFB5FF65));
+  Color get _background => context.appColors.background;
+  Color get _surface => context.appColors.surface;
+  Color get _muted => context.appColors.textSecondary;
+  Color get _border => context.appColors.border;
+  Color get _accent => context.appColors.primary;
   final _store = EventDraftStore();
   List<EventDraftRecord> _records = [];
   bool _loading = true;
@@ -97,7 +97,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
       final userId = (await sl<SecureStorage>().getUserId()).trim();
       if (!mounted || bloc.isClosed) return;
       if (userId.isEmpty) throw StateError('Please sign in again.');
-      bloc.add(GetInvitePeopleEvent(loginUserId: userId));
+      bloc.add(GetInvitePeopleEvent(loginUserId: userId,type: 'user-wise'));
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
@@ -789,7 +789,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             onPressed: () => Navigator.pop(context, true),
                             style: FilledButton.styleFrom(
                               backgroundColor: _accent,
-                              foregroundColor: _background,
+                              foregroundColor: context.appColors.buttonText,
                               minimumSize: Size.fromHeight(46),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(11),
@@ -867,7 +867,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                 onPressed: () => Navigator.pop(dialogContext, controller.text),
                 style: FilledButton.styleFrom(
                   backgroundColor: _accent,
-                  foregroundColor: _background,
+                  foregroundColor: context.appColors.buttonText,
                 ),
                 child: Text('Save'),
               ),
@@ -1490,7 +1490,7 @@ Map<String, String> _recordDetails(EventDraftRecord record) {
                     icon: Icon(Icons.share_outlined),
                     style: FilledButton.styleFrom(
                       backgroundColor: _accent,
-                      foregroundColor: _background,
+                      foregroundColor: context.appColors.buttonText,
                     ),
                     label: Text('${_selectedRecords.length} File selected'),
                   ),
@@ -1658,7 +1658,7 @@ Map<String, String> _recordDetails(EventDraftRecord record) {
                                               : Colors.transparent,
                                           foregroundColor:
                                               _selectedType == entry.$1
-                                              ? _background
+                                              ? context.appColors.buttonText
                                               : _muted,
                                           padding: EdgeInsets.symmetric(
                                             vertical: 12,
@@ -1979,7 +1979,7 @@ Map<String, String> _recordDetails(EventDraftRecord record) {
                               ? Center(
                                   child: TextButton(
                                     onPressed: () => bloc.add(
-                                      GetInvitePeopleEvent(loginUserId: userId),
+                                      GetInvitePeopleEvent(loginUserId: userId,type: 'user-wise'),
                                     ),
                                     child: const Text(
                                       'Unable to load people. Tap to retry.',
@@ -2137,7 +2137,7 @@ Map<String, String> _recordDetails(EventDraftRecord record) {
                             ),
                             style: FilledButton.styleFrom(
                               backgroundColor: _accent,
-                              foregroundColor: _background,
+                              foregroundColor: context.appColors.buttonText,
                               minimumSize: Size.fromHeight(50),
                             ),
                           ),
@@ -2307,7 +2307,7 @@ Map<String, String> _recordDetails(EventDraftRecord record) {
                                           ? _accent
                                           : _surface,
                                       foregroundColor: filter == entry.$1
-                                          ? _background
+                                          ? context.appColors.buttonText
                                           : context.foregroundColor(
                                               Colors.white,
                                             ),
@@ -2547,9 +2547,7 @@ Map<String, String> _recordDetails(EventDraftRecord record) {
     final photo = record.item.type == EventItemType.photo;
     final voice = record.item.type == EventItemType.audio;
     final time = record.isRemote ? record.date : record.createdAt;
-    final label = readOnly || time == null
-        ? ''
-        : DateFormat('HH:mm').format(time);
+    final label = time == null ? '' : DateFormat('HH:mm').format(time);
     return Semantics(
       button: true,
       label: '${record.item.type.name} ${_recordProjectName(record)} $label',

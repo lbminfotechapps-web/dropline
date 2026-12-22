@@ -1,5 +1,4 @@
 import 'package:dropline/core/theme/app_theme.dart';
-import 'package:dropline/core/theme/appcolors.dart';
 import 'package:flutter/material.dart';
 
 class WorkDetailsCard extends StatelessWidget {
@@ -10,7 +9,7 @@ class WorkDetailsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.primary,
+      color: context.appColors.primary,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -26,25 +25,25 @@ class WorkDetailsCard extends StatelessWidget {
                 width: 37,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.primaryText, width: 1.8),
+                  border: Border.all(color: context.appColors.primaryText, width: 1.8),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.add_rounded,
-                  color: AppColors.primaryText,
+                  color: context.appColors.primaryText,
                   size: 26,
                 ),
               ),
 
               const SizedBox(width: 14),
 
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Add',
                       style: TextStyle(
-                        color: AppColors.primaryText,
+                        color: context.appColors.primaryText,
                         fontSize: 17,
                         fontWeight: FontWeight.w500,
                       ),
@@ -53,7 +52,7 @@ class WorkDetailsCard extends StatelessWidget {
                     Text(
                       'Photo · Note · Audio · PDF',
                       style: TextStyle(
-                        color: AppColors.primaryText,
+                        color: context.appColors.primaryText,
                         fontSize: 11,
                       ),
                     ),
@@ -63,9 +62,9 @@ class WorkDetailsCard extends StatelessWidget {
 
               const SizedBox(width: 6),
 
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
-                color: AppColors.primaryText,
+                color: context.appColors.primaryText,
                 size: 27,
               ),
             ],
@@ -96,10 +95,10 @@ class PunchWorkSessionCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 22, 16, 20),
       decoration: BoxDecoration(
-        color: context.surfaceColor(AppColors.cardBackground),
+        color: context.appColors.cardBackground,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: context.borderColor(AppColors.border),
+          color: context.appColors.border,
           width: 1.2,
         ),
       ),
@@ -111,8 +110,8 @@ class PunchWorkSessionCard extends StatelessWidget {
               Container(
                 width: 11,
                 height: 11,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
+                decoration: BoxDecoration(
+                  color: context.appColors.primary,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -120,7 +119,7 @@ class PunchWorkSessionCard extends StatelessWidget {
               Text(
                 'Clocked in',
                 style: TextStyle(
-                  color: context.foregroundColor(AppColors.textPrimary),
+                  color: context.appColors.textPrimary,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
@@ -133,7 +132,7 @@ class PunchWorkSessionCard extends StatelessWidget {
           Text(
             'Time worked',
             style: TextStyle(
-              color: context.mutedColor(AppColors.textSecondary),
+              color: context.appColors.textSecondary,
               fontSize: 15,
             ),
           ),
@@ -145,7 +144,7 @@ class PunchWorkSessionCard extends StatelessWidget {
             child: Text(
               isLoading ? '--:--:--' : workedDuration,
               style: TextStyle(
-                color: context.foregroundColor(AppColors.textPrimary),
+                color: context.appColors.textPrimary,
                 fontSize: 66,
                 fontWeight: FontWeight.w500,
                 letterSpacing: -2,
@@ -160,14 +159,14 @@ class PunchWorkSessionCard extends StatelessWidget {
           Text(
             'hours : minutes : seconds',
             style: TextStyle(
-              color: context.mutedColor(AppColors.textSecondary),
+              color: context.appColors.textSecondary,
               fontSize: 12,
             ),
           ),
 
           const SizedBox(height: 21),
 
-          Divider(color: context.borderColor(AppColors.border), thickness: 1),
+          Divider(color: context.appColors.border, thickness: 1),
 
           const SizedBox(height: 12),
 
@@ -184,7 +183,7 @@ class PunchWorkSessionCard extends StatelessWidget {
               Container(
                 height: 51,
                 width: 1,
-                color: context.borderColor(AppColors.border),
+                color: context.appColors.border,
               ),
 
               Expanded(
@@ -211,7 +210,7 @@ class PunchWorkSessionCard extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            color: context.mutedColor(AppColors.textSecondary),
+            color: context.appColors.textSecondary,
             fontSize: 11,
           ),
         ),
@@ -219,7 +218,7 @@ class PunchWorkSessionCard extends StatelessWidget {
         Text(
           value,
           style: TextStyle(
-            color: context.foregroundColor(AppColors.textPrimary),
+            color: context.appColors.textPrimary,
             fontSize: 23,
             fontWeight: FontWeight.w500,
           ),

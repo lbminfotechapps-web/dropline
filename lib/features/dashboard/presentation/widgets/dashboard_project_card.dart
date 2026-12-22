@@ -67,7 +67,7 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
           from: context,
           to: navigator.context,
         ),
-        backgroundColor: context.surfaceColor(AppColors.sheetBackground),
+        backgroundColor: context.appColors.sheetBackground,
         modalBarrierColor: AppColors.black.withValues(alpha: 0.65),
         barrierLabel: MaterialLocalizations.of(
           context,
@@ -142,7 +142,7 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
                 border: Border.all(
                   color: widget.showError
                       ? Colors.redAccent
-                      : context.borderColor(AppColors.border),
+                      : context.appColors.border,
                 ),
               ),
               child: Row(
@@ -189,7 +189,7 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
 
                   Icon(
                     Icons.keyboard_arrow_down_rounded,
-                    color: context.mutedColor(AppColors.textSecondary),
+                    color: context.appColors.textSecondary,
                     size: 22,
                   ),
                 ],
@@ -408,7 +408,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                   width: 54,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: context.mutedColor(AppColors.sheetHandle),
+                    color: context.appColors.sheetHandle,
                     borderRadius: BorderRadius.circular(20),
                   ),
                 ),
@@ -437,7 +437,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                         Text(
                           'Personal and Business projects',
                           style: TextStyle(
-                            color: context.mutedColor(AppColors.textSecondary),
+                            color: context.appColors.textSecondary,
                             fontSize: 14,
                           ),
                         ),
@@ -462,13 +462,13 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                         _showSearch
                             ? Icons.close_rounded
                             : Icons.search_rounded,
-                        color: context.linkColor(AppColors.iconColor),
+                        color: context.appColors.iconColor,
                       ),
                     ),
                     const SizedBox(width: 4),
                   ],
                   Material(
-                    color: AppColors.primary,
+                    color: context.appColors.buttonPrimary,
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
                       onTap: _isSubmitting
@@ -484,7 +484,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                           _showAddProject
                               ? Icons.close_rounded
                               : Icons.add_rounded,
-                          color: AppColors.primaryText,
+                          color: context.appColors.buttonText,
                           size: 25,
                         ),
                       ),
@@ -497,22 +497,12 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
 
               // ADD PROJECT FIELD
               if (_showAddProject) ...[
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: context.surfaceColor(AppColors.inputBackground),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: context.borderColor(AppColors.border),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      _buildProjectTypeTab('Personal'),
-                      const SizedBox(width: 4),
-                      _buildProjectTypeTab('Business'),
-                    ],
-                  ),
+                Row(
+                  children: [
+                    _buildProjectTypeTab('Personal'),
+                    const SizedBox(width: 4),
+                    _buildProjectTypeTab('Business'),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 _buildAddProjectField(),
@@ -544,7 +534,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                       AppColors.textPrimary,
                     ),
                     side: BorderSide(
-                      color: context.borderColor(AppColors.border),
+                      color: context.appColors.border,
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(30),
@@ -574,10 +564,10 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
         controller: _searchController,
         autofocus: true,
         style: TextStyle(
-          color: context.foregroundColor(AppColors.textPrimary),
+          color: context.appColors.textPrimary,
           fontSize: 13,
         ),
-        cursorColor: AppColors.primary,
+        cursorColor: context.appColors.primary,
         onChanged: (value) {
           setState(() {
             _searchQuery = value.trim().toLowerCase();
@@ -585,25 +575,25 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
         },
         decoration: InputDecoration(
           hintText: 'Search project',
-          hintStyle: TextStyle(color: context.mutedColor(AppColors.hintText)),
+          hintStyle: TextStyle(color: context.appColors.hintText),
           prefixIcon: Icon(
             Icons.search_rounded,
-            color: context.linkColor(AppColors.iconColor),
+            color: context.appColors.iconColor,
             size: 20,
           ),
           filled: true,
-          fillColor: context.surfaceColor(AppColors.inputBackground),
+          fillColor: context.appColors.inputBackground,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(13),
             borderSide: BorderSide(
-              color: context.borderColor(AppColors.border),
+              color: context.appColors.border,
             ),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(13),
             borderSide: BorderSide(
-              color: context.accentColor(AppColors.primary),
+              color: context.appColors.primary,
             ),
           ),
         ),
@@ -651,23 +641,23 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? AppColors.primary.withValues(alpha: 0.12)
-                    : AppColors.transparent,
+                    ? context.appColors.primary
+                    : context.surfaceColor(const Color(0xFF0D3042)),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: isSelected
-                      ? AppColors.primary.withValues(alpha: 0.45)
-                      : AppColors.transparent,
+                      ? context.appColors.primary
+                      : context.borderColor(const Color(0xFF31576B)),
                 ),
               ),
               child: Text(
                 type,
                 style: TextStyle(
                   color: isSelected
-                      ? context.accentColor(AppColors.primary)
-                      : context.mutedColor(AppColors.textSecondary),
+                      ? context.appColors.primaryText
+                      : context.mutedColor(const Color(0xFF8EB5C9)),
                   fontSize: 14,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ),
@@ -691,17 +681,17 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
               onSubmitted: (_) => _submitPersonalProject(),
               onChanged: (_) => setState(() {}),
               style: TextStyle(
-                color: context.foregroundColor(AppColors.textPrimary),
+                color: context.appColors.textPrimary,
                 fontSize: 14,
               ),
-              cursorColor: AppColors.primary,
+              cursorColor: context.appColors.primary,
               decoration: InputDecoration(
                 hintText: 'Enter Personal Project name',
                 hintStyle: TextStyle(
-                  color: context.mutedColor(AppColors.hintText),
+                  color: context.appColors.hintText,
                 ),
                 filled: true,
-                fillColor: context.surfaceColor(AppColors.inputBackground),
+                fillColor: context.appColors.inputBackground,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 12,
@@ -711,7 +701,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                   borderSide: BorderSide(
                     color: _projectInvalid
                         ? Colors.redAccent
-                        : context.borderColor(AppColors.border),
+                        : context.appColors.border,
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
@@ -719,7 +709,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                   borderSide: BorderSide(
                     color: _projectInvalid
                         ? Colors.redAccent
-                        : context.accentColor(AppColors.primary),
+                        : context.appColors.primary,
                   ),
                 ),
               ),
@@ -734,8 +724,8 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
           child: ElevatedButton(
             onPressed: _isSubmitting ? null : _submitPersonalProject,
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.primaryText,
+              backgroundColor: context.appColors.buttonPrimary,
+              foregroundColor: context.appColors.buttonText,
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -761,7 +751,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
         if (state is ProjectLoading) {
           return Center(
             child: CircularProgressIndicator(
-              color: context.accentColor(AppColors.primary),
+              color: context.appColors.primary,
             ),
           );
         }
@@ -775,7 +765,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
             child: Text(
               'Loading projects...',
               style: TextStyle(
-                color: context.mutedColor(AppColors.textSecondary),
+                color: context.appColors.textSecondary,
               ),
             ),
           );
@@ -801,7 +791,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                     ? 'No matching projects found'
                     : 'No projects available',
                 style: TextStyle(
-                  color: context.mutedColor(AppColors.textSecondary),
+                  color: context.appColors.textSecondary,
                   fontSize: 13,
                 ),
               ),
@@ -838,9 +828,9 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
           constraints: const BoxConstraints(minHeight: 65),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           decoration: BoxDecoration(
-            color: context.surfaceColor(AppColors.cardBackground),
+            color: context.appColors.cardBackground,
             borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: context.borderColor(AppColors.border)),
+            border: Border.all(color: context.appColors.border),
           ),
           child: Row(
             children: [
@@ -854,7 +844,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: context.foregroundColor(AppColors.textPrimary),
+                        color: context.appColors.textPrimary,
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
                       ),
@@ -864,7 +854,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: context.mutedColor(AppColors.textSecondary),
+                        color: context.appColors.textSecondary,
                         fontSize: 11,
                       ),
                     ),
@@ -876,7 +866,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
               Text(
                 'Select',
                 style: TextStyle(
-                  color: context.accentColor(AppColors.primary),
+                  color: context.appColors.primary,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                 ),
@@ -907,7 +897,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
             message.isNotEmpty ? message : 'Unable to load projects',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: context.mutedColor(AppColors.textSecondary),
+              color: context.appColors.textSecondary,
               fontSize: 13,
             ),
           ),
@@ -919,7 +909,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
             icon: const Icon(Icons.refresh_rounded),
             label: const Text('Retry'),
             style: TextButton.styleFrom(
-              foregroundColor: context.accentColor(AppColors.primary),
+              foregroundColor: context.appColors.primary,
             ),
           ),
         ],

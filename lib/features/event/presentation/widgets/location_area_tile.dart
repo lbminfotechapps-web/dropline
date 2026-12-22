@@ -21,7 +21,7 @@ class LocationAreaTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: const Color(0xFF3C485B),
+      color: context.appColors.cardBackground,
       borderRadius: BorderRadius.circular(24),
       child: InkWell(
         onTap: onTap,
@@ -35,8 +35,8 @@ class LocationAreaTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: isSelected
-                  ? AppColors.primary
-                  : Colors.transparent,
+                  ? context.appColors.primary
+                  : context.appColors.cardBorder,
               width: 1.8,
             ),
           ),
@@ -46,12 +46,10 @@ class LocationAreaTile extends StatelessWidget {
                 height: 48,
                 width: 48,
                 decoration: BoxDecoration(
-                  color: context.surfaceColor(const Color(0xFF2D394C)),
+                  color: context.appColors.surface,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: AppColors.white.withValues(
-                      alpha: 0.12,
-                    ),
+                    color: context.appColors.border,
                   ),
                 ),
                 child: Icon(

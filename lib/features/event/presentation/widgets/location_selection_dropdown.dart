@@ -37,12 +37,12 @@ class LocationSelectionDropdown extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFF354154),
+        color: context.appColors.cardBackground,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: selected != null
-              ? AppColors.primary
-              : AppColors.white.withValues(alpha: 0.15),
+              ? context.appColors.primary
+              : context.appColors.border,
           width: 1.2,
         ),
       ),
@@ -57,8 +57,8 @@ class LocationSelectionDropdown extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: selected != null
-                      ? AppColors.primary
-                      : AppColors.white.withValues(alpha: 0.12),
+                      ? context.appColors.primary
+                      : context.appColors.surface,
                   shape: BoxShape.circle,
                 ),
                 child: Text(
@@ -67,8 +67,8 @@ class LocationSelectionDropdown extends StatelessWidget {
                       .themedText(AppTextStyles.labelMedium)
                       .copyWith(
                         color: selected != null
-                            ? const Color(0xFF253322)
-                            : context.foregroundColor(AppColors.white),
+                            ? context.appColors.primaryText
+                            : context.appColors.textPrimary,
                         fontWeight: FontWeight.w500,
                       ),
                 ),
@@ -97,7 +97,7 @@ class LocationSelectionDropdown extends StatelessWidget {
             ),
             initialValue: selected?.id,
             isExpanded: true,
-            dropdownColor: const Color(0xFF354154),
+            dropdownColor: context.appColors.surface,
             icon: Icon(
               Icons.keyboard_arrow_down_rounded,
               color: context.foregroundColor(AppColors.white),
@@ -105,7 +105,7 @@ class LocationSelectionDropdown extends StatelessWidget {
             style: context.themedText(AppTextStyles.inputText),
             decoration: InputDecoration(
               filled: true,
-              fillColor: context.surfaceColor(Color(0xFF263246)),
+              fillColor: context.appColors.inputBackground,
               hintText: hintText,
               hintStyle: context.themedText(AppTextStyles.inputHint),
               contentPadding: const EdgeInsets.symmetric(
@@ -119,15 +119,13 @@ class LocationSelectionDropdown extends StatelessWidget {
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
                 borderSide: BorderSide(
-                  color: AppColors.white.withValues(
-                    alpha: 0.15,
-                  ),
+                  color: context.appColors.inputBorder,
                 ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
                 borderSide: BorderSide(
-                  color: context.accentColor(AppColors.primary),
+                  color: context.appColors.inputFocusedBorder,
                   width: 1.5,
                 ),
               ),

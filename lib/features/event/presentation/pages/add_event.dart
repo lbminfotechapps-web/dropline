@@ -725,9 +725,11 @@ class _AddEventPageState extends State<AddEventPage> {
       if (!mounted) return;
 
       _pendingHierarchy = null;
-      setState(() => _selectedItemIds.removeAll(scope.selectedItemIds!));
+      setState(() {
+        _selectedItemIds.removeAll(scope.selectedItemIds!);
+        _attachmentValidationAttempted = false;
+      });
       _message('Event added successfully.');
-      context.go(AppRouter.dashboard);
     } catch (e, stackTrace) {
       debugPrint('ADD EVENT ERROR: $e');
       debugPrintStack(stackTrace: stackTrace);
@@ -961,7 +963,7 @@ class _AddEventPageState extends State<AddEventPage> {
                       TextButton.icon(
                         onPressed: _pickAudio,
                         style: TextButton.styleFrom(
-                          foregroundColor: AppColors.textSecondary,
+                          foregroundColor: context.appColors.textSecondary,
                         ),
                         icon: const Icon(Icons.attach_file),
                         label: const Text('Choose audio file'),
@@ -974,8 +976,8 @@ class _AddEventPageState extends State<AddEventPage> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.primaryText,
+              backgroundColor: context.appColors.buttonPrimary,
+              foregroundColor: context.appColors.buttonText,
             ),
             onPressed: _closeNoteVoice,
             child: const Text('Save'),
@@ -1099,8 +1101,8 @@ class _AddEventPageState extends State<AddEventPage> {
                               }
                             },
                       style: FilledButton.styleFrom(
-                        backgroundColor: _green,
-                        foregroundColor: AppColors.primaryText,
+                        backgroundColor: context.appColors.buttonPrimary,
+                        foregroundColor: context.appColors.buttonText,
                         shape: const RoundedRectangleBorder(
                           borderRadius: _actionBorderRadius,
                         ),
@@ -1137,10 +1139,14 @@ class _AddEventPageState extends State<AddEventPage> {
                       }
                     : null,
                 style: TextButton.styleFrom(
-                  backgroundColor: index == _selectedTime ? _green : null,
-                  foregroundColor: context.mutedColor(_muted),
+                  backgroundColor: index == _selectedTime
+                      ? context.appColors.primary
+                      : null,
+                  foregroundColor: index == _selectedTime
+                      ? context.appColors.primaryText
+                      : context.appColors.textSecondary,
                   disabledForegroundColor: index == _selectedTime
-                      ? AppColors.primaryText
+                      ? context.appColors.primaryText
                       : context.mutedColor(_muted),
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   minimumSize: const Size(0, 30),
@@ -1321,7 +1327,7 @@ class _AddEventPageState extends State<AddEventPage> {
                   color: _attachmentInvalid
                       ? AppColors.error
                       : selected
-                      ? _green
+                      ? context.appColors.primary
                       : context.borderColor(_line),
                   width: _attachmentInvalid
                       ? 2
@@ -1382,35 +1388,36 @@ class _AddEventPageState extends State<AddEventPage> {
                               : context.mutedColor(_muted),
                           size: 25,
                         ),
-                  if (!widget.isPersonal) Positioned(
-                    top: 2,
-                    right: 2,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _canEdit
-                          ? () => setState(() {
-                              if (!_selectedItemIds.add(item.id)) {
-                                _selectedItemIds.remove(item.id);
-                              }
-                              _attachmentValidationAttempted = false;
-                            })
-                          : null,
-                      child: Icon(
-                        included
-                            ? Icons.check_circle
-                            : Icons.radio_button_unchecked,
-                        color: included
-                            ? context.accentColor(_green)
-                            : _attachmentInvalid
-                            ? AppColors.error
-                            : context.mutedColor(AppColors.textSecondary),
-                        size: 23,
-                        shadows: const [
-                          Shadow(color: Colors.black54, blurRadius: 3),
-                        ],
+                  if (!widget.isPersonal)
+                    Positioned(
+                      top: 2,
+                      right: 2,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _canEdit
+                            ? () => setState(() {
+                                if (!_selectedItemIds.add(item.id)) {
+                                  _selectedItemIds.remove(item.id);
+                                }
+                                _attachmentValidationAttempted = false;
+                              })
+                            : null,
+                        child: Icon(
+                          included
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          color: included
+                              ? context.accentColor(_green)
+                              : _attachmentInvalid
+                              ? AppColors.error
+                              : context.mutedColor(AppColors.textSecondary),
+                          size: 23,
+                          shadows: const [
+                            Shadow(color: Colors.black54, blurRadius: 3),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -1553,7 +1560,7 @@ class _AddEventPageState extends State<AddEventPage> {
                   controller: controller,
                   autofocus: true,
                   textInputAction: TextInputAction.done,
-                  cursorColor: AppColors.primary,
+                  cursorColor: context.appColors.primary,
                   style: TextStyle(
                     color: context.foregroundColor(AppColors.textPrimary),
                   ),
@@ -1611,8 +1618,8 @@ class _AddEventPageState extends State<AddEventPage> {
             ),
             FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.primaryText,
+                backgroundColor: context.appColors.buttonPrimary,
+                foregroundColor: context.appColors.buttonText,
               ),
               onPressed: () =>
                   Navigator.of(dialogContext).pop(controller.text.trim()),
@@ -1681,7 +1688,7 @@ class _AddEventPageState extends State<AddEventPage> {
       maxLines: null,
       keyboardType: TextInputType.multiline,
       textAlignVertical: TextAlignVertical.top,
-      cursorColor: _green,
+      cursorColor: context.appColors.primary,
       style: TextStyle(
         color: context.foregroundColor(_ink),
         fontSize: 14,

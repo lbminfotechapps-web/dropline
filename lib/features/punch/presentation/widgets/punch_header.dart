@@ -1,5 +1,4 @@
 import 'package:dropline/core/theme/app_theme.dart';
-import 'package:dropline/core/theme/appcolors.dart';
 import 'package:flutter/material.dart';
 
 class PunchHeader extends StatelessWidget {
@@ -28,13 +27,13 @@ class PunchHeader extends StatelessWidget {
             width: 43,
             height: 43,
             decoration: BoxDecoration(
-              color: context.surfaceColor(AppColors.surface),
+              color: context.appColors.surface,
               borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: context.borderColor(AppColors.border)),
+              border: Border.all(color: context.appColors.border),
             ),
             child: Icon(
               Icons.arrow_back_rounded,
-              color: context.foregroundColor(AppColors.textPrimary),
+              color: context.appColors.textPrimary,
               size: 23,
             ),
           ),
@@ -51,7 +50,7 @@ class PunchHeader extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: context.foregroundColor(AppColors.textPrimary),
+                  color: context.appColors.textPrimary,
                   fontSize: 19,
                   fontWeight: FontWeight.w500,
                 ),
@@ -65,10 +64,10 @@ class PunchHeader extends StatelessWidget {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: context.surfaceColor(AppColors.surface),
+                  color: context.appColors.surface,
                   borderRadius: BorderRadius.circular(9),
                   border: Border.all(
-                    color: context.borderColor(AppColors.border),
+                    color: context.appColors.border,
                   ),
                 ),
                 child: Row(
@@ -77,14 +76,14 @@ class PunchHeader extends StatelessWidget {
                     Icon(
                       Icons.work_outline_rounded,
                       size: 14,
-                      color: context.linkColor(AppColors.iconColor),
+                      color: context.appColors.iconColor,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       workspace,
                       style: TextStyle(
                         fontSize: 11,
-                        color: context.mutedColor(AppColors.textSecondary),
+                        color: context.appColors.textSecondary,
                       ),
                     ),
                   ],
@@ -103,14 +102,14 @@ class PunchHeader extends StatelessWidget {
             height: 50,
             width: 50,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
+            decoration: BoxDecoration(
+              color: context.appColors.primary,
               shape: BoxShape.circle,
             ),
-            child: const Text(
+            child: Text(
               'ME',
               style: TextStyle(
-                color: AppColors.primaryText,
+                color: context.appColors.primaryText,
                 fontSize: 21,
                 fontWeight: FontWeight.w500,
               ),

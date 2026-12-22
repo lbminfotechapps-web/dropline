@@ -111,7 +111,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 height: 176,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  color: context.surfaceColor(AppColors.inputBackground),
+                  color: context.appColors.inputBackground,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: ListWheelScrollView.useDelegate(
@@ -135,8 +135,8 @@ class _DashboardPageState extends State<DashboardPage> {
                                 ? FontWeight.w700
                                 : FontWeight.w400,
                             color: value == selected
-                                ? context.accentColor(AppColors.primary)
-                                : context.mutedColor(AppColors.textSecondary),
+                                ? context.appColors.primary
+                                : context.appColors.textSecondary,
                           ),
                         ),
                       ),
@@ -147,12 +147,12 @@ class _DashboardPageState extends State<DashboardPage> {
             );
 
             return AlertDialog(
-              backgroundColor: context.surfaceColor(AppColors.surface),
+              backgroundColor: context.appColors.surface,
               title: Text(
                 'Select Time',
                 style: TextStyle(
                   fontSize: 16,
-                  color: context.foregroundColor(AppColors.textPrimary),
+                  color: context.appColors.textPrimary,
                 ),
               ),
               content: SizedBox(
@@ -235,7 +235,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
                 TextButton(
                   style: TextButton.styleFrom(
-                    foregroundColor: context.accentColor(AppColors.primary),
+                    foregroundColor: context.appColors.primary,
                   ),
                   onPressed: () => Navigator.pop(
                     dialogContext,
@@ -484,7 +484,7 @@ class _DashboardPageState extends State<DashboardPage> {
           );
       },
       child: Scaffold(
-        backgroundColor: context.backgroundColor(AppColors.background),
+        backgroundColor: context.appColors.background,
         appBar: CustomAppBar(
           title: '',
           showBackButton: false,
@@ -584,7 +584,7 @@ class _DashboardPageState extends State<DashboardPage> {
                           style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w500,
-                    color: context.foregroundColor(AppColors.textPrimary),
+                    color: context.appColors.textPrimary,
                   ),
                         ),
                         const SizedBox(height: 12),

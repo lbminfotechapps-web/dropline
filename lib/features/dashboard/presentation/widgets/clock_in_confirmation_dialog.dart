@@ -1,4 +1,5 @@
 import 'package:dropline/core/theme/appcolors.dart';
+import 'package:dropline/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 class ClockInConfirmationDialog extends StatelessWidget {
@@ -20,7 +21,7 @@ class ClockInConfirmationDialog extends StatelessWidget {
         '${clockInTime.minute.toString().padLeft(2, '0')}';
 
     return Dialog(
-      backgroundColor: AppColors.clockInConfirmationBackground,
+      backgroundColor: context.appColors.surface,
       surfaceTintColor: AppColors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: ConstrainedBox(
@@ -28,7 +29,7 @@ class ClockInConfirmationDialog extends StatelessWidget {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(18, 22, 18, 8),
           child: DefaultTextStyle(
-            style: const TextStyle(color: AppColors.primaryText, fontSize: 14),
+            style: TextStyle(color: context.appColors.textPrimary, fontSize: 14),
             textAlign: TextAlign.center,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -46,7 +47,7 @@ class ClockInConfirmationDialog extends StatelessWidget {
                 _detail('Project', projectName),
                 Divider(
                   height: 26,
-                  color: AppColors.primaryText.withValues(alpha: 0.15),
+                  color: context.appColors.divider,
                 ),
                 const Text(
                   'Clock-in time',
@@ -63,8 +64,8 @@ class ClockInConfirmationDialog extends StatelessWidget {
                 FilledButton(
                   onPressed: () => Navigator.of(context).pop(true),
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.clockInConfirmationAction,
-                    foregroundColor: AppColors.white,
+                    backgroundColor: context.appColors.buttonPrimary,
+                    foregroundColor: context.appColors.buttonText,
                     minimumSize: const Size(0, 44),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -78,7 +79,7 @@ class ClockInConfirmationDialog extends StatelessWidget {
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(false),
                   style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primaryText,
+                    foregroundColor: context.appColors.textPrimary,
                   ),
                   child: const Text('Go back'),
                 ),

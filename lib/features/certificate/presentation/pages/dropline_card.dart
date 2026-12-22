@@ -67,19 +67,19 @@ class DroplineCard extends StatelessWidget {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        backgroundColor: context.backgroundColor(AppColors.background),
+        backgroundColor: context.appColors.background,
         appBar: const CustomAppBar(title: 'Dropline Cards'),
         body: SafeArea(
           top: false,
           child: Column(
             children: [
               TabBar(
-                labelColor: AppColors.primary,
+                labelColor: context.appColors.primary,
                 unselectedLabelColor: context.mutedColor(
                   AppColors.textSecondary,
                 ),
-                indicatorColor: AppColors.primary,
-                dividerColor: context.borderColor(AppColors.border),
+                indicatorColor: context.appColors.primary,
+                dividerColor: context.appColors.border,
                 labelStyle: TextStyle(fontWeight: FontWeight.w500),
                 tabs: [
                   Tab(text: 'My Cards'),
@@ -230,14 +230,14 @@ class _CardList extends StatelessWidget {
               Icon(
                 Icons.badge_outlined,
                 size: 48,
-                color: context.mutedColor(AppColors.textSecondary),
+                color: context.appColors.textSecondary,
               ),
               const SizedBox(height: 12),
               Text(
                 emptyMessage,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: context.mutedColor(AppColors.textSecondary),
+                  color: context.appColors.textSecondary,
                 ),
               ),
             ],
@@ -255,17 +255,17 @@ class _CardList extends StatelessWidget {
         return Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: context.surfaceColor(AppColors.surface),
+            color: context.appColors.surface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: context.borderColor(AppColors.border)),
+            border: Border.all(color: context.appColors.border),
           ),
           child: Row(
             children: [
               CircleAvatar(
-                backgroundColor: context.backgroundColor(AppColors.background),
+                backgroundColor: context.appColors.background,
                 child: Icon(
                   Icons.person_outline,
-                  color: context.accentColor(AppColors.primary),
+                  color: context.appColors.primary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -276,7 +276,7 @@ class _CardList extends StatelessWidget {
                     Text(
                       card.name,
                       style: TextStyle(
-                        color: context.foregroundColor(AppColors.textPrimary),
+                        color: context.appColors.textPrimary,
                         fontSize: 16,
                         fontWeight: FontWeight.w500,
                       ),
@@ -286,7 +286,7 @@ class _CardList extends StatelessWidget {
                       Text(
                         card.designation,
                         style: TextStyle(
-                          color: context.mutedColor(AppColors.textSecondary),
+                          color: context.appColors.textSecondary,
                         ),
                       ),
                     ],
@@ -295,20 +295,20 @@ class _CardList extends StatelessWidget {
                       Text(
                         card.company,
                         style: TextStyle(
-                          color: context.mutedColor(AppColors.textSecondary),
+                          color: context.appColors.textSecondary,
                         ),
                       ),
                     ],
                     if (card.phone.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(card.phone, style: TextStyle(
-                        color: context.mutedColor(AppColors.textSecondary),
+                        color: context.appColors.textSecondary,
                       )),
                     ],
                     if (card.email.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(card.email, style: TextStyle(
-                        color: context.mutedColor(AppColors.textSecondary),
+                        color: context.appColors.textSecondary,
                       )),
                     ],
                   ],

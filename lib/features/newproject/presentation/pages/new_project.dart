@@ -1,6 +1,5 @@
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
-import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/features/event/presentation/pages/add_event.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_setup_pages.dart';
@@ -50,11 +49,6 @@ class NewProjectPage extends StatefulWidget {
 }
 
 class _NewProjectPageState extends State<NewProjectPage> {
-  static const _background = Color(0xFF092A3B);
-  static const _surface = Color(0xFF0D3042);
-  static const _border = Color(0xFF31576B);
-  static const _muted = Color(0xFF8EB5C9);
-  static const _primaryAccent = AppColors.primary;
   final _formKey = GlobalKey<FormState>();
   final _project = TextEditingController();
   final _company = TextEditingController();
@@ -259,7 +253,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.backgroundColor(_background),
+      backgroundColor: context.appColors.background,
       appBar: const CustomAppBar(title: 'New project'),
       body: SafeArea(
         top: false,
@@ -275,7 +269,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
               value,
               style: TextStyle(
                 fontSize: size * s,
-                color: color ?? context.mutedColor(_muted),
+                color: color ?? context.appColors.textSecondary,
                 fontWeight: bold ? FontWeight.w500 : FontWeight.w500,
                 letterSpacing: .15 * s,
               ),
@@ -295,23 +289,23 @@ class _NewProjectPageState extends State<NewProjectPage> {
               focusNode: focus,
               autofocus: autofocus,
               style: TextStyle(
-                color: context.foregroundColor(const Color(0xFFE4EFF5)),
+                color: context.appColors.textPrimary,
                 fontSize: 7 * s,
               ),
               validator: (value) =>
                   value == null || value.trim().isEmpty ? 'Required' : null,
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: TextStyle(color: context.mutedColor(_muted)),
+                hintStyle: TextStyle(color: context.appColors.hintText),
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(
                   horizontal: 6 * s,
                   vertical: 8 * s,
                 ),
                 filled: true,
-                fillColor: context.surfaceColor(_surface),
-                enabledBorder: border(context.borderColor(_border)),
-                focusedBorder: border(context.mutedColor(_muted)),
+                fillColor: context.appColors.inputBackground,
+                enabledBorder: border(context.appColors.inputBorder),
+                focusedBorder: border(context.appColors.inputFocusedBorder),
                 errorBorder: border(Colors.redAccent),
                 focusedErrorBorder: border(Colors.redAccent),
               ),
@@ -335,12 +329,12 @@ class _NewProjectPageState extends State<NewProjectPage> {
                           label('Business or personal'),
                           SizedBox(height: 4 * s),
                           Row(
-                            children: [true, false]
+                            children: [false, true]
                                 .map(
                                   (business) => Expanded(
                                     child: Padding(
                                       padding: EdgeInsets.only(
-                                        right: business ? 4 * s : 0,
+                                        right: business ? 0 : 4 * s,
                                       ),
                                       child: SizedBox(
                                         height: 20 * s,
@@ -349,18 +343,12 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                             padding: EdgeInsets.zero,
                                             backgroundColor:
                                                 _business == business
-                                                ? _primaryAccent
-                                                : context.surfaceColor(
-                                                    _surface,
-                                                  ),
+                                                ? context.appColors.primary
+                                                : context.appColors.surface,
                                             side: BorderSide(
                                               color: _business == business
-                                                  ? context.accentColor(
-                                                      _primaryAccent,
-                                                    )
-                                                  : context.borderColor(
-                                                      _border,
-                                                    ),
+                                                  ? context.appColors.primary
+                                                  : context.appColors.border,
                                             ),
                                             shape: RoundedRectangleBorder(
                                               borderRadius:
@@ -375,10 +363,8 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                           child: label(
                                             business ? 'Business' : 'Personal',
                                             color: _business == business
-                                                ? context.backgroundColor(
-                                                    _background,
-                                                  )
-                                                : context.mutedColor(_muted),
+                                                ? context.appColors.primaryText
+                                                : context.appColors.textSecondary,
                                             bold: true,
                                           ),
                                         ),
@@ -413,9 +399,9 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                       horizontal: 6 * s,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: context.surfaceColor(_surface),
+                                      color: context.appColors.inputBackground,
                                       border: Border.all(
-                                        color: context.borderColor(_border),
+                                        color: context.appColors.border,
                                       ),
                                       borderRadius: BorderRadius.circular(
                                         5 * s,
@@ -425,9 +411,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                       child: DropdownButton<String>(
                                         isExpanded: true,
                                         value: _selectedCompanyId,
-                                        dropdownColor: context.surfaceColor(
-                                          _surface,
-                                        ),
+                                        dropdownColor: context.appColors.surface,
                                         hint: label(
                                           'Select a company',
                                           size: 7,
@@ -442,10 +426,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
                                                   fontSize: 7 * s,
-                                                  color: context
-                                                      .foregroundColor(
-                                                        const Color(0xFFE4EFF5),
-                                                      ),
+                                                  color: context.appColors.textPrimary,
                                                 ),
                                               ),
                                             ),
@@ -469,9 +450,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                     style: OutlinedButton.styleFrom(
                                       padding: EdgeInsets.zero,
                                       side: BorderSide(
-                                        color: context.accentColor(
-                                          _primaryAccent,
-                                        ),
+                                        color: context.appColors.primary,
                                       ),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(
@@ -497,7 +476,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                           },
                                     child: label(
                                       '+ New',
-                                      color: _primaryAccent,
+                                      color: context.appColors.primary,
                                       bold: true,
                                     ),
                                   ),
@@ -555,9 +534,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                               child: InputDecorator(
                                 decoration: InputDecoration(
                                   filled: true,
-                                  fillColor: context.surfaceColor(
-                                    AppColors.surface,
-                                  ),
+                                  fillColor: context.appColors.inputBackground,
                                   isDense: true,
                                   contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 10,
@@ -566,13 +543,13 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                   border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(9),
                                     borderSide: BorderSide(
-                                      color: context.borderColor(_border),
+                                      color: context.appColors.border,
                                     ),
                                   ),
                                   enabledBorder: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(9),
                                     borderSide: BorderSide(
-                                      color: context.borderColor(_border),
+                                      color: context.appColors.border,
                                     ),
                                   ),
                                 ),
@@ -591,15 +568,13 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                                   .join(', '),
                                         style: TextStyle(
                                           fontSize: 13,
-                                          color: context.foregroundColor(
-                                            Colors.white,
-                                          ),
+                                          color: context.appColors.textPrimary,
                                         ),
                                       ),
                                     ),
                                     Icon(
                                       Icons.arrow_drop_down,
-                                      color: context.mutedColor(Colors.white54),
+                                      color: context.appColors.iconSecondary,
                                     ),
                                   ],
                                 ),
@@ -623,9 +598,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                 vertical: 6 * s,
                               ),
                               decoration: BoxDecoration(
-                                color: context
-                                    .surfaceColor(_surface)
-                                    .withValues(alpha: .6),
+                                color: context.appColors.surface.withValues(alpha: .6),
                                 borderRadius: BorderRadius.circular(5 * s),
                               ),
                               child: label(
@@ -651,8 +624,8 @@ class _NewProjectPageState extends State<NewProjectPage> {
                             height: 27 * s,
                             child: FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: _primaryAccent,
-                                foregroundColor: _background,
+                                backgroundColor: context.appColors.buttonPrimary,
+                                foregroundColor: context.appColors.buttonText,
                                 padding: EdgeInsets.zero,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(6 * s),
@@ -664,7 +637,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                     ? 'Creating project…'
                                     : 'Create project',
                                 size: 7,
-                                color: _background,
+                                color: context.appColors.buttonText,
                                 bold: true,
                               ),
                             ),

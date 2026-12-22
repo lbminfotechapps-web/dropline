@@ -1,4 +1,4 @@
-﻿import 'package:dropline/core/di/global_di.dart';
+import 'package:dropline/core/di/global_di.dart';
 
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/services/earnings_excel_service.dart';
@@ -40,12 +40,12 @@ class _EarningsPageState extends State<EarningsPage> {
   bool _exporting = false;
   String userName = '';
 
-  Color get _background => context.backgroundColor(AppColors.background);
-  Color get _surface => context.surfaceColor(AppColors.inputBackground);
-  Color get _border => context.borderColor(AppColors.border);
-  Color get _text => context.foregroundColor(AppColors.textPrimary);
-  Color get _muted => context.mutedColor(AppColors.textSecondary);
-  Color get _accent => context.accentColor(AppColors.primary);
+  Color get _background => context.appColors.background;
+  Color get _surface => context.appColors.inputBackground;
+  Color get _border => context.appColors.border;
+  Color get _text => context.appColors.textPrimary;
+  Color get _muted => context.appColors.textSecondary;
+  Color get _accent => context.appColors.primary;
 
   @override
   void initState() {

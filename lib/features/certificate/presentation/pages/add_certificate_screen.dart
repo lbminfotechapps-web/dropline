@@ -1,4 +1,4 @@
-﻿import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dio/dio.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
@@ -125,7 +125,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
   void _showDocumentBottomSheet() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: context.surfaceColor(AppColors.sheetBackground),
+      backgroundColor: context.appColors.sheetBackground,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(
@@ -150,7 +150,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
               Text(
                 'Add document',
                 style: TextStyle(
-                  color: context.foregroundColor(AppColors.textPrimary),
+                  color: context.appColors.textPrimary,
                   fontSize: 22,
                   fontWeight: FontWeight.w500,
                 ),
@@ -200,7 +200,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
                   child: Text(
                     'Cancel',
                     style: TextStyle(
-                      color: context.mutedColor(AppColors.textSecondary),
+                      color: context.appColors.textSecondary,
                       fontSize: 14,
                     ),
                   ),
@@ -220,7 +220,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
     required VoidCallback onTap,
   }) {
     return Material(
-      color: context.surfaceColor(AppColors.surface),
+      color: context.appColors.surface,
       borderRadius: BorderRadius.circular(13),
       child: InkWell(
         onTap: onTap,
@@ -229,14 +229,14 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(13),
-            border: Border.all(color: context.borderColor(AppColors.border)),
+            border: Border.all(color: context.appColors.border),
           ),
           child: Row(
             children: [
               Icon(
                 icon,
                 size: 26,
-                color: context.linkColor(AppColors.iconColor),
+                color: context.appColors.iconColor,
               ),
 
               const SizedBox(width: 14),
@@ -248,7 +248,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
                     Text(
                       title,
                       style: TextStyle(
-                        color: context.foregroundColor(AppColors.textPrimary),
+                        color: context.appColors.textPrimary,
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
                       ),
@@ -257,7 +257,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: context.mutedColor(AppColors.textSecondary),
+                        color: context.appColors.textSecondary,
                         fontSize: 12,
                       ),
                     ),
@@ -267,7 +267,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
 
               Icon(
                 Icons.chevron_right_rounded,
-                color: context.linkColor(AppColors.iconColor),
+                color: context.appColors.iconColor,
                 size: 20,
               ),
             ],
@@ -296,7 +296,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: context.surfaceColor(AppColors.sheetBackground),
+      backgroundColor: context.appColors.sheetBackground,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -323,7 +323,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
                     child: Text(
                       'Select expiry date',
                       style: TextStyle(
-                        color: context.foregroundColor(AppColors.textPrimary),
+                        color: context.appColors.textPrimary,
                         fontSize: 21,
                         fontWeight: FontWeight.w500,
                       ),
@@ -334,9 +334,9 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
 
                   Theme(
                     data: Theme.of(context).copyWith(
-                      colorScheme: ColorScheme.dark(
-                        primary: AppColors.primary,
-                        onPrimary: AppColors.primaryText,
+                      colorScheme: Theme.of(context).colorScheme.copyWith(
+                        primary: context.appColors.primary,
+                        onPrimary: context.appColors.primaryText,
                         surface: context.surfaceColor(
                           AppColors.sheetBackground,
                         ),
@@ -352,20 +352,20 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
                           AppColors.textPrimary,
                         ),
                         weekdayStyle: TextStyle(
-                          color: context.mutedColor(AppColors.textSecondary),
+                          color: context.appColors.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
                         dayStyle: TextStyle(
-                          color: context.foregroundColor(AppColors.textPrimary),
+                          color: context.appColors.textPrimary,
                         ),
                         yearStyle: TextStyle(
-                          color: context.foregroundColor(AppColors.textPrimary),
+                          color: context.appColors.textPrimary,
                         ),
                         todayForegroundColor: WidgetStatePropertyAll(
-                          AppColors.primary,
+                          context.appColors.primary,
                         ),
                         todayBorder: BorderSide(
-                          color: context.accentColor(AppColors.primary),
+                          color: context.appColors.primary,
                         ),
                       ),
                     ),
@@ -399,8 +399,8 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: AppColors.primaryText,
+                        backgroundColor: context.appColors.buttonPrimary,
+                        foregroundColor: context.appColors.buttonText,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -428,7 +428,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
         width: 48,
         height: 5,
         decoration: BoxDecoration(
-          color: context.mutedColor(AppColors.sheetHandle),
+          color: context.appColors.sheetHandle,
           borderRadius: BorderRadius.circular(10),
         ),
       ),
@@ -505,7 +505,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
       child: Text(
         label,
         style: TextStyle(
-          color: context.foregroundColor(AppColors.textPrimary),
+          color: context.appColors.textPrimary,
           fontSize: 13,
           fontWeight: FontWeight.w500,
         ),
@@ -523,24 +523,24 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
       controller: controller,
       autofocus: autofocus,
       style: TextStyle(
-        color: context.foregroundColor(AppColors.textPrimary),
+        color: context.appColors.textPrimary,
         fontSize: 14,
       ),
-      cursorColor: AppColors.primary,
+      cursorColor: context.appColors.primary,
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(
-          color: context.mutedColor(AppColors.textSecondary),
+          color: context.appColors.textSecondary,
         ),
         filled: true,
-        fillColor: context.surfaceColor(AppColors.surface),
+        fillColor: context.appColors.surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 16,
         ),
         border: _inputBorder(),
         enabledBorder: _inputBorder(),
-        focusedBorder: _inputBorder(color: AppColors.primary),
+        focusedBorder: _inputBorder(color: context.appColors.inputFocusedBorder),
         errorBorder: _inputBorder(color: AppColors.error),
       ),
       validator: requiredField
@@ -554,10 +554,10 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
     );
   }
 
-  OutlineInputBorder _inputBorder({Color color = AppColors.border}) {
+  OutlineInputBorder _inputBorder({Color? color}) {
     return OutlineInputBorder(
       borderRadius: BorderRadius.circular(13),
-      borderSide: BorderSide(color: color),
+      borderSide: BorderSide(color: color ?? context.appColors.inputBorder),
     );
   }
 
@@ -575,9 +575,9 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: context.surfaceColor(AppColors.surface),
+          color: context.appColors.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: context.borderColor(AppColors.border)),
+          border: Border.all(color: context.appColors.border),
         ),
         child: Row(
           children: [
@@ -586,7 +586,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
                   ? Icons.description_outlined
                   : Icons.file_upload_outlined,
               size: 28,
-              color: context.linkColor(AppColors.iconColor),
+              color: context.appColors.iconColor,
             ),
 
             const SizedBox(width: 14),
@@ -600,7 +600,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: context.foregroundColor(AppColors.textPrimary),
+                      color: context.appColors.textPrimary,
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
@@ -611,7 +611,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
                         ? 'Tap to change document'
                         : 'PDF, photo or camera',
                     style: TextStyle(
-                      color: context.mutedColor(AppColors.textSecondary),
+                      color: context.appColors.textSecondary,
                       fontSize: 12,
                     ),
                   ),
@@ -622,7 +622,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
             if (hasDocument)
               Icon(
                 Icons.check_circle_rounded,
-                color: context.accentColor(AppColors.primary),
+                color: context.appColors.primary,
                 size: 22,
               ),
           ],
@@ -643,9 +643,9 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: context.surfaceColor(AppColors.surface),
+          color: context.appColors.surface,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: context.borderColor(AppColors.border)),
+          border: Border.all(color: context.appColors.border),
         ),
         child: Row(
           children: [
@@ -658,15 +658,15 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
                     : DateFormat('dd MMM yyyy').format(_expiryDate!),
                 style: TextStyle(
                   color: _expiryDate != null && !_noExpiry
-                      ? context.foregroundColor(AppColors.textPrimary)
-                      : context.mutedColor(AppColors.textSecondary),
+                      ? context.appColors.textPrimary
+                      : context.appColors.textSecondary,
                   fontSize: 14,
                 ),
               ),
             ),
             Icon(
               Icons.calendar_month_outlined,
-              color: context.linkColor(AppColors.iconColor),
+              color: context.appColors.iconColor,
               size: 21,
             ),
           ],
@@ -684,9 +684,9 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: context.surfaceColor(AppColors.surface),
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.borderColor(AppColors.border)),
+        border: Border.all(color: context.appColors.border),
       ),
       child: Row(
         children: [
@@ -694,7 +694,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
             child: Text(
               'No expiry',
               style: TextStyle(
-                color: context.foregroundColor(AppColors.textPrimary),
+                color: context.appColors.textPrimary,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),
@@ -702,10 +702,10 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
           ),
           Switch(
             value: _noExpiry,
-            activeThumbColor: AppColors.primary,
-            activeTrackColor: context.borderColor(AppColors.border),
-            inactiveThumbColor: context.mutedColor(AppColors.textSecondary),
-            inactiveTrackColor: context.borderColor(AppColors.disabledButton),
+            activeThumbColor: context.appColors.primary,
+            activeTrackColor: context.appColors.border,
+            inactiveThumbColor: context.appColors.textSecondary,
+            inactiveTrackColor: context.appColors.disabledButton,
             onChanged: (value) {
               setState(() {
                 _noExpiry = value;
@@ -733,12 +733,10 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
         ),
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.primaryText,
-          disabledBackgroundColor: context.borderColor(
-            AppColors.disabledButton,
-          ),
-          disabledForegroundColor: context.mutedColor(AppColors.disabledText),
+          backgroundColor: context.appColors.buttonPrimary,
+          foregroundColor: context.appColors.buttonText,
+          disabledBackgroundColor: context.appColors.disabledButton,
+          disabledForegroundColor: context.appColors.disabledText,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -773,7 +771,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: context.backgroundColor(AppColors.background),
+        backgroundColor: context.appColors.background,
         resizeToAvoidBottomInset: true,
         appBar: const CustomAppBar(title: 'Add certificate'),
         body: SafeArea(

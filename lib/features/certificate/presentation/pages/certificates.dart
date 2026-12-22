@@ -1,3 +1,8 @@
+import 'package:dropline/features/companies/domain/entities/invite_people_entity.dart';
+import 'package:dropline/features/companies/presentation/bloc/sub_company_bloc.dart';
+import 'package:dropline/features/companies/presentation/bloc/sub_company_event.dart';
+import 'package:dropline/features/companies/presentation/bloc/sub_company_state.dart';
+
 import '../services/certificate_documents.dart';
 import 'package:dropline/features/certificate/domain/entity/certificate_entity.dart';
 import 'package:dropline/core/theme/app_theme.dart';
@@ -100,35 +105,309 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     });
   }
 
+  Future<void> _shareCertificatesToPerson({
+    required InvitePeopleEntity person,
+    required List<CertificateEntity> certificates,
+    required String userId,
+  }) async {
+    final certificateIds = certificates
+        .map((item) => item.certificateId)
+        .toList();
+
+    debugPrint('Login User ID: $userId');
+    debugPrint('Receiver User ID: ${person.userId}');
+    debugPrint('Certificate IDs: $certificateIds');
+
+    // TODO:
+    // Call your certificate sharing API here.
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Certificate sharing API is not connected.'),
+      ),
+    );
+  }
+
   Future<void> _shareSelected() async {
     final selected = _certificates
         .where((item) => _selectedIds.contains(item.certificateId))
         .toList();
+
     if (selected.isEmpty || _sharing) return;
-    final box = context.findRenderObject() as RenderBox?;
-    final origin = box == null
-        ? null
-        : box.localToGlobal(Offset.zero) & box.size;
+
     setState(() => _sharing = true);
+
     try {
-      final files = await downloadCertificateDocuments(selected);
+      final userId = await sl<SecureStorage>().getUserId();
+
       if (!mounted) return;
-      await SharePlus.instance.share(
-        ShareParams(files: files, sharePositionOrigin: origin),
+
+      final person = await _showInvitePeopleBottomSheet(
+        userId: userId,
+        certificateCount: selected.length,
       );
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Unable to share the selected documents. Please try again.',
-            ),
-          ),
-        );
-      }
+
+      if (!mounted || person == null) return;
+
+      await _shareCertificatesToPerson(
+        person: person,
+        certificates: selected,
+        userId: userId,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to share certificates: $e')),
+      );
     } finally {
-      if (mounted) setState(() => _sharing = false);
+      if (mounted) {
+        setState(() => _sharing = false);
+      }
     }
+  }
+
+  Future<InvitePeopleEntity?> _showInvitePeopleBottomSheet({
+    required String userId,
+    required int certificateCount,
+  }) async {
+    final bloc = context.read<SubCompanyBloc>();
+
+    bloc.add(GetInvitePeopleEvent(loginUserId: userId, type: 'user-wise'));
+
+    InvitePeopleEntity? selectedPerson;
+    String searchText = '';
+
+    return showModalBottomSheet<InvitePeopleEntity>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.appColors.background,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, update) {
+            final colors = context.appColors;
+
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+              ),
+              child: SafeArea(
+                top: false,
+                child: SizedBox(
+                  height: MediaQuery.of(context).size.height * 0.70,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Bottom sheet handle
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: colors.border,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 18),
+
+                        // Header
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Share Certificates',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                Navigator.pop(sheetContext);
+                              },
+                              icon: Icon(
+                                Icons.close_rounded,
+                                color: colors.iconColor,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        Text(
+                          'Share $certificateCount selected '
+                          'certificates with a person.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Search people
+                        TextField(
+                          onChanged: (value) {
+                            update(() {
+                              searchText = value.trim().toLowerCase();
+                            });
+                          },
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 14,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: 'Search people',
+                            hintStyle: TextStyle(color: colors.textSecondary),
+                            prefixIcon: Icon(
+                              Icons.search_rounded,
+                              color: colors.iconColor,
+                            ),
+                            filled: true,
+                            fillColor: colors.cardBackground,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(color: colors.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(color: colors.primary),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Invite people list
+                        Expanded(
+                          child: BlocBuilder<SubCompanyBloc, SubCompanyState>(
+                            bloc: bloc,
+                            builder: (context, state) {
+                              if (state is SubCompanyLoading ||
+                                  state is SubCompanyInitial) {
+                                return const Center(
+                                  child: CircularProgressIndicator(),
+                                );
+                              }
+
+                              if (state is SubCompanyError) {
+                                return Center(
+                                  child: TextButton(
+                                    onPressed: () {
+                                      bloc.add(
+                                          GetInvitePeopleEvent(loginUserId: userId,type: 'user-wise'),
+                                      );
+                                    },
+                                    child: const Text(
+                                      'Unable to load people. '
+                                      'Tap to retry.',
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              final allPeople = _getInvitePeople(state);
+
+                              final people = allPeople.where((person) {
+                                return person.name.toLowerCase().contains(
+                                      searchText,
+                                    ) ||
+                                    person.mobileNo.toLowerCase().contains(
+                                      searchText,
+                                    );
+                              }).toList();
+
+                              if (people.isEmpty) {
+                                return Center(
+                                  child: Text(
+                                    'No matching people',
+                                    style: TextStyle(
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              return ListView.separated(
+                                keyboardDismissBehavior:
+                                    ScrollViewKeyboardDismissBehavior.onDrag,
+                                itemCount: people.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 8),
+                                itemBuilder: (context, index) {
+                                  final person = people[index];
+
+                                  return _buildInvitePersonTile(
+                                    person: person,
+                                    selected:
+                                        selectedPerson?.userId == person.userId,
+                                    onTap: () {
+                                      update(() {
+                                        selectedPerson = person;
+                                      });
+                                    },
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        // Share button
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: ElevatedButton.icon(
+                            onPressed: selectedPerson == null
+                                ? null
+                                : () {
+                                    Navigator.pop(sheetContext, selectedPerson);
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: colors.buttonPrimary,
+                              foregroundColor: colors.buttonText,
+                              disabledBackgroundColor: colors.disabledButton,
+                              disabledForegroundColor: colors.disabledText,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                            ),
+                            icon: const Icon(Icons.send_rounded),
+                            label: Text(
+                              'Share Certificates ($certificateCount)',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -149,7 +428,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: context.backgroundColor(AppColors.background),
+        backgroundColor: context.appColors.background,
 
         appBar: CustomAppBar(
           title: 'Certificates',
@@ -160,7 +439,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
               child: Text(
                 _selectionMode ? 'Cancel' : 'Select',
                 style: TextStyle(
-                  color: context.accentColor(AppColors.certificatePrimary),
+                  color: context.appColors.primary,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                 ),
@@ -214,6 +493,110 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     );
   }
 
+  String _getPersonInitials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+
+    if (name.trim().isEmpty) return '?';
+
+    if (parts.length == 1) {
+      return parts.first[0].toUpperCase();
+    }
+
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  List<InvitePeopleEntity> _getInvitePeople(
+  SubCompanyState state,
+) {
+  debugPrint('Invite People State: ${state.runtimeType}');
+
+  if (state is GetInvitePeopleSuccess) {
+    return state.response.result;
+  }
+
+  return [];
+}
+
+  Widget _buildInvitePersonTile({
+    required InvitePeopleEntity person,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final colors = context.appColors;
+
+    return Material(
+      color: colors.cardBackground,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? colors.primary : colors.border,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 23,
+                backgroundColor: colors.primary.withOpacity(0.15),
+                child: Text(
+                  _getPersonInitials(person.name),
+                  style: TextStyle(
+                    color: colors.primary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+
+              const SizedBox(width: 12),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      person.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+
+                    const SizedBox(height: 4),
+
+                    Text(
+                      person.mobileNo,
+                      style: TextStyle(
+                        color: colors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                color: selected ? colors.primary : colors.iconColor,
+                size: 23,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
   // ----------------------------------------------------
   // SEARCH FIELD
   // ----------------------------------------------------
@@ -222,35 +605,30 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     return Container(
       height: 48,
       decoration: BoxDecoration(
-        color: context.surfaceColor(AppColors.certificateSurface),
+        color: context.appColors.cardBackground,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: context.borderColor(AppColors.certificateBorder),
-        ),
+        border: Border.all(color: context.appColors.border),
       ),
       child: TextField(
         controller: _searchController,
-        style: TextStyle(
-          fontSize: 14,
-          color: context.foregroundColor(AppColors.certificateTextPrimary),
-        ),
-        cursorColor: AppColors.certificatePrimary,
+        style: TextStyle(fontSize: 14, color: context.appColors.textPrimary),
+        cursorColor: context.appColors.primary,
         decoration: InputDecoration(
           hintText: 'Search certificates',
           hintStyle: TextStyle(
-            color: context.mutedColor(AppColors.certificateTextSecondary),
+            color: context.appColors.textSecondary,
             fontSize: 14,
           ),
           prefixIcon: Icon(
             Icons.search_rounded,
             size: 23,
-            color: context.linkColor(AppColors.certificateIcon),
+            color: context.appColors.iconColor,
           ),
           suffixIcon: _searchText.isNotEmpty
               ? IconButton(
                   icon: Icon(
                     Icons.close_rounded,
-                    color: context.linkColor(AppColors.certificateIcon),
+                    color: context.appColors.iconColor,
                     size: 19,
                   ),
                   onPressed: _searchController.clear,
@@ -306,13 +684,13 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? AppColors.certificatePrimary
-                : context.surfaceColor(AppColors.certificateSurface),
+                ? context.appColors.primary
+                : context.appColors.cardBackground,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
-                  ? AppColors.certificatePrimary
-                  : context.borderColor(AppColors.certificateBorder),
+                  ? context.appColors.primary
+                  : context.appColors.border,
             ),
           ),
           child: Text(
@@ -323,8 +701,8 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
               fontSize: 12,
               fontWeight: selected ? FontWeight.w500 : FontWeight.w500,
               color: selected
-                  ? AppColors.certificateButtonText
-                  : context.foregroundColor(AppColors.certificateTextPrimary),
+                  ? context.appColors.primaryText
+                  : context.appColors.textPrimary,
             ),
           ),
         ),
@@ -361,7 +739,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
           children: [
             Icon(
               Icons.description_outlined,
-              color: context.linkColor(AppColors.certificateIcon),
+              color: context.appColors.iconColor,
               size: 48,
             ),
 
@@ -385,7 +763,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
               subtitle,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: context.mutedColor(AppColors.certificateTextSecondary),
+                color: context.appColors.textSecondary,
                 fontSize: 13,
               ),
             ),
@@ -446,11 +824,9 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: context.surfaceColor(AppColors.certificateSurface),
+              color: context.appColors.cardBackground,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: context.borderColor(AppColors.certificateBorder),
-              ),
+              border: Border.all(color: context.appColors.border),
             ),
             child: Row(
               children: [
@@ -473,7 +849,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                         : Icon(
                             Icons.description_outlined,
                             size: 28,
-                            color: context.linkColor(AppColors.certificateIcon),
+                            color: context.appColors.iconColor,
                           ),
                   ),
                 ),
@@ -530,13 +906,13 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                         ? Icons.check_circle_rounded
                         : Icons.radio_button_unchecked_rounded,
                     color: isSelected
-                        ? context.accentColor(AppColors.certificatePrimary)
-                        : context.linkColor(AppColors.certificateIcon),
+                        ? context.appColors.primary
+                        : context.appColors.iconColor,
                   )
                 else
                   Icon(
                     Icons.chevron_right_rounded,
-                    color: context.linkColor(AppColors.certificateIcon),
+                    color: context.appColors.iconColor,
                   ),
               ],
             ),
@@ -559,14 +935,17 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
             ? (_selectedIds.isEmpty || _sharing ? null : _shareSelected)
             : () async {
                 final result = await context.push('/addCertifiate');
-                if (result != null && mounted) _loadCertificates();
+
+                if (result != null && mounted) {
+                  _loadCertificates();
+                }
               },
 
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.certificatePrimary,
-          foregroundColor: AppColors.certificateButtonText,
-          disabledBackgroundColor: AppColors.certificatePrimary,
-          disabledForegroundColor: AppColors.certificateButtonText,
+          backgroundColor: context.appColors.buttonPrimary,
+          foregroundColor: context.appColors.buttonText,
+          disabledBackgroundColor: context.appColors.disabledButton,
+          disabledForegroundColor: context.appColors.disabledText,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(15),
@@ -578,7 +957,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
         ),
         label: Text(
           _sharing
-              ? 'Preparing documents...'
+              ? 'Sharing certificates...'
               : _selectionMode
               ? 'Share selected (${_selectedIds.length})'
               : 'Add Certificate',
