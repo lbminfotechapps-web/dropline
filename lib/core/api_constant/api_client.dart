@@ -76,4 +76,7 @@ class ApiClient {
 
   static const String getSentReceivedRecord = '/get_shared_files_data';
   static const String getUserProjectAccess = '/get_user_project_access_control';
+
+  static const String submitCertificateInvite =
+      '/submit_certificate_invite_person';
 }

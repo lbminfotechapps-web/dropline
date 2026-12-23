@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../domain/entities/time_slot_record.dart';
 import '../../domain/repositories/time_slot_records_repository.dart';
@@ -13,17 +14,21 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
 
   @override
   Future<List<TimeSlotRecord>> load(TimeSlotRecordsQuery query) async {
+    final fields = {
+      'login_user_id': query.userId,
+      'project_id': query.projectId,
+      'category_id': query.categoryId,
+      'event_id': query.eventId,
+      'date': query.date,
+      'sort_by': query.sortBy,
+      'building_id': query.buildingId,
+    };
+    if (kDebugMode) {
+      debugPrint('POST ${ApiClient.getProjectTimeSlotFiles} fields: $fields');
+    }
     final response = await _dio.post<dynamic>(
       ApiClient.getProjectTimeSlotFiles,
-      data: FormData.fromMap({
-        'login_user_id': query.userId,
-        'project_id': query.projectId,
-        'category_id': query.categoryId,
-        'event_id': query.eventId,
-        'date': query.date,
-        'sort_by': query.sortBy,
-        'building_id': query.buildingId,
-      }),
+      data: FormData.fromMap(fields),
     );
     final body = response.data;
     final data = body is String ? jsonDecode(body) : body;
@@ -37,7 +42,12 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
     }
     return [
       for (final event in result['events'] as List)
-        ..._parseEvent(event, result['date'], result['area_event_det'], result['fld_time']),
+        ..._parseEvent(
+          event,
+          result['date'],
+          result['area_event_det'],
+          result['fld_time'],
+        ),
     ];
   }
 
@@ -108,11 +118,17 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
     }
   }
 
-  DateTime _recordDate(Map item, Map event, DateTime fallback, Object? resultTime) {
+  DateTime _recordDate(
+    Map item,
+    Map event,
+    DateTime fallback,
+    Object? resultTime,
+  ) {
     final date = DateTime.tryParse(_text(item['created_date'])) ?? fallback;
     for (final value in [item['fld_time'], event['fld_time'], resultTime]) {
-      final match = RegExp(r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$')
-          .firstMatch(_text(value).trim());
+      final match = RegExp(
+        r'^(\d{1,2}):(\d{2})(?::(\d{2}))?$',
+      ).firstMatch(_text(value).trim());
       if (match == null) continue;
       final hour = int.parse(match[1]!);
       final minute = int.parse(match[2]!);

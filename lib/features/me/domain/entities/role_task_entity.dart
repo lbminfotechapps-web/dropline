@@ -15,12 +15,14 @@ class RoleTaskEntity {
   final String roleTaskDefineId;
   final String taskFlag;
   final String roleTaskName;
+  final String taskType;
 
   const RoleTaskEntity({
     required this.adminTaskDetId,
     required this.roleTaskDefineId,
     required this.taskFlag,
     required this.roleTaskName,
+    required this.taskType,
   });
 
   bool get isEnabled => taskFlag == '1';
