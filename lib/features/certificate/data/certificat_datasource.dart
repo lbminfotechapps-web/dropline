@@ -105,56 +105,106 @@ class Certificatedatasource {
         .toList();
   }
 
+  Future<SharedProfileResponseModel> getSentReceivedCardList(
+    String userId,
+    String type,
+  ) async {
+    final response = await dioClient.client.post(
+      ApiClient.getSendReceivedCards,
+      data: FormData.fromMap({'login_user_id': userId, 'type': type}),
+    );
 
-Future<SharedProfileResponseModel> getSentReceivedCardList(
-  String userId,
-  String type,
-) async {
-  final response = await dioClient.client.post(
-    ApiClient.getSendReceivedCards,
-    data: FormData.fromMap({
-      'login_user_id': userId,
-      'type': type,
-    }),
-  );
+    debugPrint('Shared Profile STATUS CODE: ${response.statusCode}');
+    debugPrint('Shared Profile API URL: ${response.requestOptions.uri}');
 
-  debugPrint('Shared Profile STATUS CODE: ${response.statusCode}');
-  debugPrint('Shared Profile API URL: ${response.requestOptions.uri}');
+    final dynamic data = response.data is String
+        ? jsonDecode(response.data as String)
+        : response.data;
 
-  final dynamic data = response.data is String
-      ? jsonDecode(response.data as String)
-      : response.data;
+    if (data is! Map) {
+      throw const FormatException('Invalid shared profile response');
+    }
 
-  if (data is! Map) {
-    throw const FormatException('Invalid shared profile response');
-  }
+    final responseJson = Map<String, dynamic>.from(data);
+    final message = responseJson['message']?.toString() ?? '';
 
-  final responseJson = Map<String, dynamic>.from(data);
-  final message = responseJson['message']?.toString() ?? '';
+    if (responseJson['status'] == false) {
+      if (message.trim().toLowerCase() == 'records not found') {
+        // Preserve the API's status and message, with an empty result.
+        return SharedProfileResponseModel(
+          status: false,
+          message: message,
+          result: const [],
+        );
+      }
 
-  if (responseJson['status'] == false) {
-    if (message.trim().toLowerCase() == 'records not found') {
-      // Preserve the API's status and message, with an empty result.
-      return SharedProfileResponseModel(
-        status: false,
-        message: message,
-        result: const [],
+      throw Exception(
+        message.isNotEmpty ? message : 'Failed to load shared profiles',
       );
     }
 
-    throw Exception(
-      message.isNotEmpty ? message : 'Failed to load shared profiles',
-    );
+    if (responseJson['status'] != true) {
+      throw const FormatException('Invalid shared profile status');
+    }
+
+    if (responseJson['result'] is! List) {
+      throw const FormatException('Invalid shared profile list');
+    }
+
+    return SharedProfileResponseModel.fromJson(responseJson);
   }
 
-  if (responseJson['status'] != true) {
-    throw const FormatException('Invalid shared profile status');
-  }
+  // Future<void> shareCertificateInvite(Map<String, dynamic> formData) async {
+  //   try {
+  //     final requestData = FormData.fromMap(formData);
+  //     assert(() {
+  //       for (final field in requestData.fields) {
+  //         debugPrint('Certificate share ${field.key}: ${field.value}');
+  //       }
+  //       for (final file in requestData.files) {
+  //         debugPrint(
+  //           'Certificate share ${file.key}: filename=${file.value.filename}, '
+  //           'size=${file.value.length}, contentType=${file.value.contentType}',
+  //         );
+  //       }
+  //       return true;
+  //     }());
+  //     final response = await dioClient.client.post(
+  //       ApiClient.submitCertificate,
+  //       data: requestData,
+  //     );
 
-  if (responseJson['result'] is! List) {
-    throw const FormatException('Invalid shared profile list');
-  }
+  //     print('Certificate add API URL: ${response.requestOptions.uri}');
+  //     print('Certificate response: ${response.data}');
 
-  return SharedProfileResponseModel.fromJson(responseJson);
-}
+  //     final dynamic data = response.data;
+  //     final dynamic decoded = data is String ? jsonDecode(data) : data;
+
+  //     if (decoded is! Map) {
+  //       throw const FormatException('Invalid certificate response format');
+  //     }
+
+  //     final jsonData = Map<String, dynamic>.from(decoded);
+
+  //     if (jsonData['status'] != true) {
+  //       throw Exception(
+  //         jsonData['message']?.toString() ?? 'Failed to save certificate',
+  //       );
+  //     }
+  //   } on DioException catch (e) {
+  //     print('certificate API error: ${e.message}');
+  //     print('Response: ${e.response?.data}');
+  //     print('HTTP status: ${e.response?.statusCode}');
+
+  //     final responseData = e.response?.data;
+
+  //     final errorMessage = responseData is Map
+  //         ? responseData['message']?.toString()
+  //         : null;
+
+  //     throw Exception(
+  //       errorMessage ?? e.message ?? 'Failed to save certificate',
+  //     );
+  //   }
+  // }
 }

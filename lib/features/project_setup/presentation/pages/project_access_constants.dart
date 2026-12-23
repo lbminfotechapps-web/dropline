@@ -1,19 +1,25 @@
+import 'package:dropline/features/me/domain/entities/role_task_entity.dart';
+
 class ProjectAccessConstants {
   ProjectAccessConstants._();
 
-  static const String manageAreas = '4';
+  static const String manageEventCategories = 'C';
 
-  static const String manageEventCategories = '15';
+  static const String addCompanies = 'P';
 
-  static const String addCompanies = '16';
+  static const String manageOwnTeam = 'IM';
 
-  static const String manageOwnTeam = '17';
+  static const String viewCompanyRecords = 'V';
 
-  static const String viewCompanyRecords = '18';
+  static bool canAddCompany(RoleTaskResponseEntity? access) {
+    if (access == null) return true;
+    if (!access.status) return false;
+    return access.result.any((task) =>
+        task.taskType.trim().toUpperCase() == addCompanies && task.isEnabled);
+  }
 
   static const Set<String> companiesAndPeople = {
     addCompanies,
     manageOwnTeam,
-    viewCompanyRecords,
   };
 }

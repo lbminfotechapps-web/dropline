@@ -1,4 +1,4 @@
-import 'package:dropline/core/theme/app_theme.dart';
+﻿import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/router/bottom_navigation.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
@@ -29,6 +29,8 @@ class CompaniesPeoplePage extends StatefulWidget {
     this.createdById = '',
     this.createdByName = '',
     this.onInvitePeople,
+    this.canAddCompany = true,
+    this.canManageTeam = true,
   });
 
   final String projectId;
@@ -40,6 +42,8 @@ class CompaniesPeoplePage extends StatefulWidget {
   final String createdById;
   final String createdByName;
   final VoidCallback? onInvitePeople;
+  final bool canAddCompany;
+  final bool canManageTeam;
 
   @override
   State<CompaniesPeoplePage> createState() => _CompaniesPeoplePageState();
@@ -63,31 +67,36 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
   String _peopleCompanyId = '';
   String? _peopleSubCompanyId;
   String _peopleContractorType = '';
-  String? _peopleLoadError;
-  bool _peopleRequested = false;
 
   Iterable<SubCompanyEntity> _listedCompanies(FindCompanyState state) =>
       state.companies.where((company) => company.id.trim().isNotEmpty);
 
-  CompanyEntity? _selectedCompany(SubCompanyState state) {
-    if (state is! GetCompanySuccess) return null;
-    for (final company in state.companies) {
-      if (_peopleCompanyId.isNotEmpty && company.companyId == _peopleCompanyId)
-        return company;
+  CompanyEntity? _selectedCompany(FindCompanyState state) {
+    for (final company in _listedCompanies(state)) {
+      if (company.id == _peopleSubCompanyId) {
+        return CompanyEntity(
+          companyId: company.companyId,
+          companyName: company.subCompanyName,
+        );
+      }
+    }
+    if (_peopleCompanyId.isNotEmpty && _peopleCompanyId == widget.companyId) {
+      return CompanyEntity(
+        companyId: widget.companyId,
+        companyName: widget.companyName,
+      );
     }
     return null;
   }
 
   final _searchController = TextEditingController();
   late final FindCompanyBloc _companiesBloc;
-  late final SubCompanyBloc _peopleBloc;
   late final SubCompanyBloc _invitesBloc;
 
   @override
   void initState() {
     super.initState();
     _companiesBloc = sl<FindCompanyBloc>();
-    _peopleBloc = sl<SubCompanyBloc>();
     _invitesBloc = sl<SubCompanyBloc>();
     _loadCompanies();
   }
@@ -99,28 +108,10 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     ),
   );
 
-  Future<void> _loadPeopleCompanies() async {
-    _peopleRequested = true;
-    setState(() => _peopleLoadError = null);
-    try {
-      final userId = (await sl<SecureStorage>().getUserId()).trim();
-      if (!mounted) return;
-      if (userId.isEmpty) {
-        setState(() => _peopleLoadError = 'Sign in to load companies.');
-        return;
-      }
-      _peopleBloc.add(GetCompanyEvent(loginUserId: userId));
-    } catch (_) {
-      if (mounted)
-        setState(() => _peopleLoadError = 'Could not load companies.');
-    }
-  }
-
   @override
   void dispose() {
     _searchController.dispose();
     _companiesBloc.close();
-    _peopleBloc.close();
     _invitesBloc.close();
     super.dispose();
   }
@@ -141,10 +132,10 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
   }
 
   Future<void> _invitePeople() async {
-    final selectedCompany = _selectedCompany(_peopleBloc.state);
-    final matchingCompanies = _listedCompanies(_companiesBloc.state)
-        .where((company) => company.companyId == _peopleCompanyId)
-        .toList();
+    final selectedCompany = _selectedCompany(_companiesBloc.state);
+    final matchingCompanies = _listedCompanies(
+      _companiesBloc.state,
+    ).where((company) => company.companyId == _peopleCompanyId).toList();
     final contractorType = _peopleContractorType.isNotEmpty
         ? _peopleContractorType
         : matchingCompanies.length == 1
@@ -208,11 +199,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
       _closeSearch();
       _showCompanies = false;
     });
-    if (!_peopleRequested) {
-      _loadPeopleCompanies();
-    } else {
-      _loadInvitations();
-    }
+    _loadInvitations();
   }
 
   void _inviteAdmin(SubCompanyEntity company) {
@@ -497,7 +484,9 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                   'Project: ${company.projectName}',
                 if (company.projectType.trim().isNotEmpty) company.projectType,
               ].join(' · '),
-              onInviteAdmin: () => _inviteAdmin(company),
+              onInviteAdmin: widget.canManageTeam
+                  ? () => _inviteAdmin(company)
+                  : null,
               onPeople: () => _showPeople(company),
             ),
         ],
@@ -505,15 +494,20 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     );
   }
 
-  Widget _peopleList(SubCompanyState state, OutlineInputBorder border) {
-    final companies = <String, CompanyEntity>{
-      if (state is GetCompanySuccess)
-        for (final company in state.companies)
-          if (company.companyId.trim().isNotEmpty) company.companyId: company,
+  Widget _peopleList(FindCompanyState state, OutlineInputBorder border) {
+    final companies = <String, SubCompanyEntity>{
+      for (final company in _listedCompanies(state)) company.id: company,
     };
     final company = _selectedCompany(state);
-    final error =
-        _peopleLoadError ?? (state is SubCompanyError ? state.message : null);
+    final error = state.error;
+    final hasMainCompany =
+        widget.companyId.trim().isNotEmpty &&
+        widget.companyName.trim().isNotEmpty;
+    final selectedKey =
+        _peopleSubCompanyId ??
+        (hasMainCompany && _peopleCompanyId == widget.companyId
+            ? '__main__'
+            : '');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -529,14 +523,13 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
         _label('Company', weight: FontWeight.w600),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
-          key: ValueKey(_peopleCompanyId),
-          initialValue: companies.containsKey(_peopleCompanyId)
-              ? _peopleCompanyId
+          key: ValueKey(selectedKey),
+          initialValue:
+              companies.containsKey(selectedKey) || selectedKey == '__main__'
+              ? selectedKey
               : '',
           hint: Text(
-            state is SubCompanyLoading
-                ? 'Loading companies...'
-                : 'Select company',
+            state.loading ? 'Loading companies...' : 'Select company',
             style: TextStyle(fontSize: 13, color: _muted),
           ),
           isExpanded: true,
@@ -544,22 +537,30 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
           style: TextStyle(fontSize: 13, color: _text),
           items: [
             const DropdownMenuItem(value: '', child: Text('All companies')),
+            if (hasMainCompany)
+              DropdownMenuItem(
+                value: '__main__',
+                child: Text(widget.companyName),
+              ),
             for (final entry in companies.entries)
               DropdownMenuItem(
                 value: entry.key,
                 child: Text(
-                  entry.value.companyName,
+                  entry.value.subCompanyName,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
           ],
-          onChanged: companies.isEmpty
+          onChanged: state.loading || (companies.isEmpty && !hasMainCompany)
               ? null
               : (id) {
                   setState(() {
-                    _peopleCompanyId = id ?? '';
-                    _peopleSubCompanyId = null;
-                    _peopleContractorType = '';
+                    final selected = companies[id];
+                    _peopleCompanyId = id == '__main__'
+                        ? widget.companyId
+                        : selected?.companyId ?? '';
+                    _peopleSubCompanyId = selected?.id;
+                    _peopleContractorType = selected?.contractorType ?? '';
                   });
                   _loadInvitations();
                 },
@@ -576,7 +577,10 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
           ),
         ),
         if ((error != null && !_missingRecords.hasMatch(error)) ||
-            (state is GetCompanySuccess && companies.isEmpty))
+            (!state.loading &&
+                error == null &&
+                companies.isEmpty &&
+                !hasMainCompany))
           SizedBox(
             height: 220,
             child: Center(
@@ -592,7 +596,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                     style: TextStyle(color: _muted, fontSize: 16),
                   ),
                   TextButton(
-                    onPressed: _loadPeopleCompanies,
+                    onPressed: _loadCompanies,
                     child: const Text('Retry', style: TextStyle(fontSize: 15)),
                   ),
                 ],
@@ -679,155 +683,134 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     );
   }
 
- Widget _personCard(
-  InvitePeopleEntity person,
-  SubCompanyDetailEntity? detail,
-  CompanyEntity? company,
-) {
-  final initials = person.name
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((word) => word.isNotEmpty)
-      .take(2)
-      .map((word) => word.characters.first.toUpperCase())
-      .join();
+  Widget _personCard(
+    InvitePeopleEntity person,
+    SubCompanyDetailEntity? detail,
+    CompanyEntity? company,
+  ) {
+    final initials = person.name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .take(2)
+        .map((word) => word.characters.first.toUpperCase())
+        .join();
 
-  final roleName = detail == null || detail.roleName.trim().isEmpty
-      ? 'Team member'
-      : detail.roleName.trim();
+    final roleName = detail == null || detail.roleName.trim().isEmpty
+        ? 'Team member'
+        : detail.roleName.trim();
 
-  final subCompanyName =
-      detail == null || detail.subCompanyName.trim().isEmpty
-          ? 'Not available'
-          : detail.subCompanyName.trim();
+    final subCompanyName =
+        detail == null || detail.subCompanyName.trim().isEmpty
+        ? 'Not available'
+        : detail.subCompanyName.trim();
 
-  return Container(
-    margin: const EdgeInsets.only(bottom: 9),
-    padding: const EdgeInsets.symmetric(
-      horizontal: 9,
-      vertical: 7,
-    ),
-    decoration: BoxDecoration(
-      color: _surface,
-      border: Border.all(color: _border),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Row(
-      children: [
-        CircleAvatar(
-          radius: 15,
-          backgroundColor: context.selectedColor(
-            AppColors.inputBackground,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+      decoration: BoxDecoration(
+        color: _surface,
+        border: Border.all(color: _border),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 15,
+            backgroundColor: context.selectedColor(AppColors.inputBackground),
+            child: _label(initials, size: 9, color: _accent),
           ),
-          child: _label(
-            initials,
-            size: 9,
-            color: _accent,
-          ),
-        ),
 
-        const SizedBox(width: 8),
+          const SizedBox(width: 8),
 
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Person name and role on the same line.
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      '${person.name}',
-                  
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                    
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(width: 6),
-
-                  Flexible(
-                    child: Text(
-                      roleName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: _muted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 3),
-
-              // Label followed by the sub-company name.
-              Text.rich(
-                TextSpan(
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Person name and role on the same line.
+                Row(
                   children: [
-                    TextSpan(
-                      text: 'Sub company: ',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: _muted,
+                    Flexible(
+                      child: Text(
+                        '${person.name}',
+
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                    TextSpan(
-                      text: subCompanyName,
-                      style: TextStyle(
-                        color: _muted,
+
+                    const SizedBox(width: 6),
+
+                    Flexible(
+                      child: Text(
+                        roleName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 10, color: _muted),
                       ),
                     ),
                   ],
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 10),
-              ),
-            ],
-          ),
-        ),
 
-        const SizedBox(width: 8),
+                const SizedBox(height: 3),
 
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.circle,
-                  size: 5,
-                  color: context.mutedColor(
-                    AppColors.primary,
+                // Label followed by the sub-company name.
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'Sub company: ',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: _muted,
+                        ),
+                      ),
+                      TextSpan(
+                        text: subCompanyName,
+                        style: TextStyle(color: _muted),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 4),
-                _label(
-                  'Invited',
-                  size: 9,
-                  color: _muted,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 10),
                 ),
               ],
             ),
+          ),
 
-            _cardAction(
-              'View invite',
-              () => _viewInvite(person, detail, company),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
-}
+          const SizedBox(width: 8),
+
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.circle,
+                    size: 5,
+                    color: context.mutedColor(AppColors.primary),
+                  ),
+                  const SizedBox(width: 4),
+                  _label('Invited', size: 9, color: _muted),
+                ],
+              ),
+
+              _cardAction(
+                'View invite',
+                () => _viewInvite(person, detail, company),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -906,38 +889,41 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                             builder: (_, state) => _companyList(state),
                           ),
                         ] else
-                          BlocConsumer<SubCompanyBloc, SubCompanyState>(
-                            bloc: _peopleBloc,
-                            listener: (_, state) {
-                              if (state is GetCompanySuccess)
-                                _loadInvitations();
-                            },
+                          BlocBuilder<FindCompanyBloc, FindCompanyState>(
+                            bloc: _companiesBloc,
                             builder: (_, state) =>
                                 _peopleList(state, searchBorder),
                           ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _accent,
-                        foregroundColor: _onAccent,
-                        minimumSize: const Size(0, 40),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                  if (_showCompanies
+                      ? widget.canAddCompany
+                      : widget.canManageTeam) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 55,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _accent,
+                          foregroundColor: _onAccent,
+                          minimumSize: const Size(0, 40),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: _showCompanies
+                            ? _addCompany
+                            : _peopleCompanyId.trim().isNotEmpty
+                            ? _invitePeople
+                            : null,
+                        child: Text(
+                          _showCompanies ? 'Add company' : 'Invite person',
                         ),
                       ),
-                      onPressed: _showCompanies ? _addCompany : _invitePeople,
-                      child: Text(
-                        _showCompanies ? 'Add company' : 'Invite person',
-                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

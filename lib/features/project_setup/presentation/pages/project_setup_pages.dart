@@ -64,7 +64,7 @@ class ProjectSetupPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = context.accentColor(AppColors.primary);
-    bool hasAccess(Set<String> taskIds) {
+    bool hasAccess(Set<String> taskTypes) {
       // Existing project creator full-access behavior.
       if (projectAccess == null) {
         debugPrint('Project access: Full access');
@@ -76,16 +76,15 @@ class ProjectSetupPage extends StatelessWidget {
       }
 
       final bool allowed = projectAccess!.result.any(
-        (task) =>
-            taskIds.contains(task.roleTaskDefineId.trim()) && task.isEnabled,
+        (task) => task.isEnabled && taskTypes.contains(task.taskType.trim().toUpperCase()),
       );
 
-      debugPrint('Checking task IDs: $taskIds');
+      debugPrint('Checking task types: $taskTypes');
       debugPrint('Access allowed: $allowed');
 
       for (final task in projectAccess!.result) {
         debugPrint(
-          'Task ID: ${task.roleTaskDefineId} '
+          'Task type: ${task.taskType} '
           '| Enabled: ${task.isEnabled}',
         );
       }
@@ -124,6 +123,7 @@ class ProjectSetupPage extends StatelessWidget {
                 double subtitleFontSize = 8,
                 bool enabled = true,
               }) {
+                if (!enabled) return const SizedBox.shrink();
                 return Opacity(
                   opacity: enabled ? 1 : 0.45,
                   child: Padding(
@@ -223,9 +223,8 @@ class ProjectSetupPage extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                              enabled: hasAccess({
-                                ProjectAccessConstants.manageAreas,
-                              }),
+                              // No Areas task type has been provided by the API yet.
+                              enabled: projectAccess == null,
                               // context.push<Map<String, dynamic>>(
                               //   Uri(
                               //     path: AppRouter.areaLabels,
@@ -339,6 +338,11 @@ class ProjectSetupPage extends StatelessWidget {
                                         tradeName: tradeName,
                                         createdById: createdById,
                                         createdByName: createdByName,
+                                        canAddCompany: ProjectAccessConstants
+                                            .canAddCompany(projectAccess),
+                                        canManageTeam: hasAccess({
+                                          ProjectAccessConstants.manageOwnTeam,
+                                        }),
                                       ),
                                     ),
                                   ),
