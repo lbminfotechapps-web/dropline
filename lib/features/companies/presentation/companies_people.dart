@@ -1,4 +1,4 @@
-﻿import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/router/bottom_navigation.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
@@ -46,13 +46,13 @@ class CompaniesPeoplePage extends StatefulWidget {
 }
 
 class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
-  Color get _background => context.backgroundColor(AppColors.background);
-  Color get _surface => context.surfaceColor(AppColors.surface);
-  Color get _field => context.surfaceColor(AppColors.inputBackground);
-  Color get _border => context.borderColor(AppColors.border);
-  Color get _muted => context.mutedColor(AppColors.textSecondary);
-  Color get _text => context.foregroundColor(AppColors.textPrimary);
-  Color get _accent => context.accentColor(AppColors.primary);
+  Color get _background => context.appColors.background;
+  Color get _surface => context.appColors.surface;
+  Color get _field => context.appColors.inputBackground;
+  Color get _border => context.appColors.border;
+  Color get _muted => context.appColors.textSecondary;
+  Color get _text => context.appColors.textPrimary;
+  Color get _accent => context.appColors.primary;
   Color get _onAccent => WhiteAppTheme.isEnabled(context)
       ? Theme.of(context).colorScheme.onPrimary
       : AppColors.primaryText;
@@ -62,6 +62,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
   String _query = '';
   String _peopleCompanyId = '';
   String? _peopleSubCompanyId;
+  String _peopleContractorType = '';
   String? _peopleLoadError;
   bool _peopleRequested = false;
 
@@ -141,6 +142,14 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
 
   Future<void> _invitePeople() async {
     final selectedCompany = _selectedCompany(_peopleBloc.state);
+    final matchingCompanies = _listedCompanies(_companiesBloc.state)
+        .where((company) => company.companyId == _peopleCompanyId)
+        .toList();
+    final contractorType = _peopleContractorType.isNotEmpty
+        ? _peopleContractorType
+        : matchingCompanies.length == 1
+        ? matchingCompanies.single.contractorType
+        : '';
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => InviteCompanyAdminPage(
@@ -153,6 +162,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                   : widget.companyId),
           projectId: widget.projectId,
           subCompanyId: _peopleSubCompanyId ?? '',
+          contractorType: contractorType,
           companyName: selectedCompany?.companyName ?? widget.companyName,
           projectName: widget.projectName,
         ),
@@ -194,6 +204,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     setState(() {
       _peopleCompanyId = company?.companyId ?? '';
       _peopleSubCompanyId = company?.id;
+      _peopleContractorType = company?.contractorType ?? '';
       _closeSearch();
       _showCompanies = false;
     });
@@ -208,6 +219,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => InviteCompanyAdminPage(
+          contractorType: company.contractorType,
           companyId: company.companyId,
           projectId: widget.projectId,
           subCompanyId: company.id,
@@ -547,6 +559,7 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                   setState(() {
                     _peopleCompanyId = id ?? '';
                     _peopleSubCompanyId = null;
+                    _peopleContractorType = '';
                   });
                   _loadInvitations();
                 },

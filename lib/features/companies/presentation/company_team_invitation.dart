@@ -36,12 +36,6 @@ class CompanyTeamInvitationPage extends StatelessWidget {
   final String companyName;
   final List<CompanyTeamMember> members;
 
-  static const _background = Color(0xFF092A3B);
-  static const _surface = Color(0xFF0D3042);
-  static const _border = Color(0xFF31576B);
-  static const _muted = Color(0xFF8EB5C9);
-  static const _text = Color(0xFFF0F4FC);
-  static const _primaryAccent = AppColors.primary;
 
   Future<void> _share(BuildContext context, CompanyTeamMember member) async {
     await Clipboard.setData(
@@ -60,7 +54,7 @@ class CompanyTeamInvitationPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final invited = members.where((member) => !member.joined).toList();
     return Scaffold(
-      backgroundColor: context.backgroundColor(_background),
+      backgroundColor: context.appColors.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -73,7 +67,7 @@ class CompanyTeamInvitationPage extends StatelessWidget {
             }) => Text(
               value,
               style: TextStyle(
-                color: color ?? context.foregroundColor(_text),
+                color: color ?? context.appColors.textPrimary,
                 fontSize: size * s,
                 fontWeight: bold ? FontWeight.w500 : FontWeight.w500,
                 letterSpacing: .15 * s,
@@ -81,8 +75,8 @@ class CompanyTeamInvitationPage extends StatelessWidget {
             );
             ButtonStyle outline() => OutlinedButton.styleFrom(
               padding: EdgeInsets.zero,
-              backgroundColor: context.surfaceColor(_surface),
-              side: BorderSide(color: context.borderColor(_border)),
+              backgroundColor: context.appColors.surface,
+              side: BorderSide(color: context.appColors.border),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(7 * s),
               ),
@@ -110,7 +104,7 @@ class CompanyTeamInvitationPage extends StatelessWidget {
                               style: outline(),
                               child: Icon(
                                 Icons.chevron_left,
-                                color: context.mutedColor(_muted),
+                                color: context.appColors.textSecondary,
                                 size: 13 * s,
                               ),
                             ),
@@ -125,7 +119,7 @@ class CompanyTeamInvitationPage extends StatelessWidget {
                       label(
                         '$projectName · $companyName',
                         size: 6.5,
-                        color: context.mutedColor(_muted),
+                        color: context.appColors.textSecondary,
                       ),
                       SizedBox(height: 11 * s),
                       for (final member in members)
@@ -136,9 +130,9 @@ class CompanyTeamInvitationPage extends StatelessWidget {
                             vertical: 6 * s,
                           ),
                           decoration: BoxDecoration(
-                            color: context.surfaceColor(_surface),
+                            color: context.appColors.surface,
                             border: Border.all(
-                              color: context.borderColor(_border),
+                              color: context.appColors.border,
                             ),
                             borderRadius: BorderRadius.circular(7 * s),
                           ),
@@ -150,7 +144,7 @@ class CompanyTeamInvitationPage extends StatelessWidget {
                               label(
                                 '${member.role} · ${member.joined ? 'Joined' : 'Invited'}',
                                 size: 6,
-                                color: context.mutedColor(_muted),
+                                color: context.appColors.textSecondary,
                               ),
                             ],
                           ),
@@ -207,15 +201,15 @@ class CompanyTeamInvitationPage extends StatelessWidget {
                               ),
                           style: FilledButton.styleFrom(
                             padding: EdgeInsets.zero,
-                            backgroundColor: _primaryAccent,
-                            foregroundColor: _background,
+                            backgroundColor: context.appColors.buttonPrimary,
+                            foregroundColor: context.appColors.buttonText,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(7 * s),
                             ),
                           ),
                           child: label(
                             'Back to project',
-                            color: _background,
+                            color: context.appColors.buttonText,
                             bold: true,
                           ),
                         ),

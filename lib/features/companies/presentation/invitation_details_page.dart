@@ -19,12 +19,12 @@ class InvitationDetailsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = context.backgroundColor(AppColors.background);
-    final surface = context.surfaceColor(AppColors.surface);
-    final border = context.borderColor(AppColors.border);
-    final text = context.foregroundColor(AppColors.textPrimary);
-    final muted = context.mutedColor(AppColors.textSecondary);
-    final accent = context.accentColor(AppColors.primary);
+    final background = context.appColors.background;
+    final surface = context.appColors.surface;
+    final border = context.appColors.border;
+    final text = context.appColors.textPrimary;
+    final muted = context.appColors.textSecondary;
+    final accent = context.appColors.primary;
     final assignedTasks = person.roleTaskDetails.where((task) {
       final flag = task.taskFlag.trim().toLowerCase();
       return flag == '1' || flag == 'true';

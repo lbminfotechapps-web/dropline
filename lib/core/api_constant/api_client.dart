@@ -1,22 +1,22 @@
 class ApiClient {
   ////////////server/////////////////////////
-  static const String baseUrl = "https://lbmsites.in/dropline/MobileApi/App";
-  static const String documentBaseUrl =
-      "https://lbmsites.in/dropline/uploads/certificate_files/";
+  // static const String baseUrl = "https://lbmsites.in/dropline/MobileApi/App";
+  // static const String documentBaseUrl =
+  //     "https://lbmsites.in/dropline/uploads/certificate_files/";
 
-  static const String imageRecord =
-      "https://lbmsites.in/dropline/uploads/time_slot_files/";
+  // static const String imageRecord =
+  //     "https://lbmsites.in/dropline/uploads/time_slot_files/";
 
   /////////////////Local////////////////////////////
 
-  // static const String baseUrl =
-  //     "http://192.168.1.253:85/dropline/MobileApi/App";
+  static const String baseUrl =
+      "http://192.168.1.253:85/dropline/MobileApi/App";
 
-  // static const String documentBaseUrl =
-  //     "http://192.168.1.253:85/dropline/uploads/certificate_files/";
+  static const String documentBaseUrl =
+      "http://192.168.1.253:85/dropline/uploads/certificate_files/";
 
-  // static const String imageRecord =
-  //     "http://192.168.1.253:85/dropline/uploads/time_slot_files/";
+  static const String imageRecord =
+      "http://192.168.1.253:85/dropline/uploads/time_slot_files/";
 
   static const String submitMultipleCompanyAdminOwner =
       '/submit_multiple_company_admin_owner';

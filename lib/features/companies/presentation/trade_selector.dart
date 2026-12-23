@@ -41,11 +41,11 @@ Future<Set<String>?> showTradeSelection(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) => AlertDialog(
-        backgroundColor: context.surfaceColor(AppColors.surface),
+        backgroundColor: context.appColors.surface,
         surfaceTintColor: Colors.transparent,
         title: Text(
           'Select trades',
-          style: TextStyle(color: context.foregroundColor(AppColors.textPrimary)),
+          style: TextStyle(color: context.appColors.textPrimary),
         ),
         content: SizedBox(
           width: 360,
@@ -58,13 +58,13 @@ Future<Set<String>?> showTradeSelection(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
                       trade.value,
-                      style: TextStyle(color: context.foregroundColor(AppColors.textPrimary)),
+                      style: TextStyle(color: context.appColors.textPrimary),
                     ),
-                    activeColor: context.accentColor(AppColors.primary),
+                    activeColor: context.appColors.primary,
                     checkColor: WhiteAppTheme.isEnabled(context)
                         ? Colors.white
                         : AppColors.primaryText,
-                    side: BorderSide(color: context.mutedColor(AppColors.textSecondary)),
+                    side: BorderSide(color: context.appColors.textSecondary),
                     value: selected.contains(trade.key),
                     onChanged: (checked) => setDialogState(() {
                       if (checked == true) {
@@ -81,12 +81,12 @@ Future<Set<String>?> showTradeSelection(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            style: TextButton.styleFrom(foregroundColor: context.mutedColor(AppColors.textSecondary)),
+            style: TextButton.styleFrom(foregroundColor: context.appColors.textSecondary),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, selected),
-            style: TextButton.styleFrom(foregroundColor: context.accentColor(AppColors.primary)),
+            style: TextButton.styleFrom(foregroundColor: context.appColors.primary),
             child: const Text('Done'),
           ),
         ],

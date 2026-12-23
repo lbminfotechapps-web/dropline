@@ -27,17 +27,11 @@ class StartWorkPage extends StatelessWidget {
   final VoidCallback? onDrawings;
   final VoidCallback? onMyReports;
 
-  static const _background = Color(0xFF092A3B);
-  static const _surface = Color(0xFF0D3042);
-  static const _border = Color(0xFF31576B);
-  static const _muted = Color(0xFF8EB5C9);
-  static const _text = Color(0xFFF0F4FC);
-  static const _primaryAccent = AppColors.primary;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.backgroundColor(_background),
+      backgroundColor: context.appColors.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -50,7 +44,7 @@ class StartWorkPage extends StatelessWidget {
             }) => Text(
               value,
               style: TextStyle(
-                color: color ?? context.foregroundColor(_text),
+                color: color ?? context.appColors.textPrimary,
                 fontSize: size * s,
                 fontWeight: bold ? FontWeight.w500 : FontWeight.w500,
                 letterSpacing: .15 * s,
@@ -64,10 +58,10 @@ class StartWorkPage extends StatelessWidget {
             }) => Padding(
               padding: EdgeInsets.only(bottom: 5 * s),
               child: Material(
-                color: context.surfaceColor(_surface),
+                color: context.appColors.surface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(7 * s),
-                  side: BorderSide(color: context.borderColor(_border)),
+                  side: BorderSide(color: context.appColors.border),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -82,7 +76,7 @@ class StartWorkPage extends StatelessWidget {
                         if (icon != null) ...[
                           Icon(
                             icon,
-                            color: context.mutedColor(_muted),
+                            color: context.appColors.textSecondary,
                             size: 13 * s,
                           ),
                           SizedBox(width: 5 * s),
@@ -96,7 +90,7 @@ class StartWorkPage extends StatelessWidget {
                               label(
                                 subtitle,
                                 size: 6,
-                                color: context.mutedColor(_muted),
+                                color: context.appColors.textSecondary,
                               ),
                             ],
                           ),
@@ -104,7 +98,7 @@ class StartWorkPage extends StatelessWidget {
                         SizedBox(width: 5 * s),
                         Icon(
                           Icons.chevron_right,
-                          color: context.mutedColor(_muted),
+                          color: context.appColors.textSecondary,
                           size: 13 * s,
                         ),
                       ],
@@ -135,9 +129,9 @@ class StartWorkPage extends StatelessWidget {
                               onPressed: () => Navigator.of(context).maybePop(),
                               style: OutlinedButton.styleFrom(
                                 padding: EdgeInsets.zero,
-                                backgroundColor: context.surfaceColor(_surface),
+                                backgroundColor: context.appColors.surface,
                                 side: BorderSide(
-                                  color: context.borderColor(_border),
+                                  color: context.appColors.border,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(6 * s),
@@ -145,7 +139,7 @@ class StartWorkPage extends StatelessWidget {
                               ),
                               child: Icon(
                                 Icons.chevron_left,
-                                color: context.mutedColor(_muted),
+                                color: context.appColors.textSecondary,
                                 size: 13 * s,
                               ),
                             ),
@@ -160,7 +154,7 @@ class StartWorkPage extends StatelessWidget {
                       label(
                         'Business · $companyName · Admin',
                         size: 6.5,
-                        color: context.mutedColor(_muted),
+                        color: context.appColors.textSecondary,
                       ),
                       SizedBox(height: 11 * s),
                       menuItem(
@@ -215,11 +209,11 @@ class StartWorkPage extends StatelessWidget {
                           onPressed: onStartWork,
                           style: FilledButton.styleFrom(
                             padding: EdgeInsets.zero,
-                            backgroundColor: _primaryAccent,
-                            foregroundColor: _background,
-                            disabledBackgroundColor: _primaryAccent,
+                            backgroundColor: context.appColors.buttonPrimary,
+                            foregroundColor: context.appColors.buttonText,
+                            disabledBackgroundColor: context.appColors.buttonPrimary,
                             disabledForegroundColor: context.backgroundColor(
-                              _background,
+                              context.appColors.buttonText,
                             ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(7 * s),
@@ -232,7 +226,7 @@ class StartWorkPage extends StatelessWidget {
                               SizedBox(width: 4 * s),
                               label(
                                 'Start work',
-                                color: _background,
+                                color: context.appColors.buttonText,
                                 bold: true,
                               ),
                             ],

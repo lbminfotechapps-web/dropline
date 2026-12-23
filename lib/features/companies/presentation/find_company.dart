@@ -79,7 +79,7 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.backgroundColor(AppColors.background),
+      backgroundColor: context.appColors.background,
       resizeToAvoidBottomInset: true,
       appBar: CustomAppBar(title: 'Find company', subtitle: widget.projectName),
       body: Padding(
@@ -92,7 +92,7 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
               child: Text(
                 'Already on Dropline? Use the existing company ID.',
                 style: TextStyle(
-                  color: context.mutedColor(AppColors.textSecondary),
+                  color: context.appColors.textSecondary,
                   fontSize: 11,
                 ),
               ),
@@ -118,9 +118,7 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
                           Text(
                             state.error!,
                             style: TextStyle(
-                              color: context.mutedColor(
-                                AppColors.textSecondary,
-                              ),
+                              color: context.appColors.textSecondary,
                             ),
                           ),
                           TextButton(
@@ -219,31 +217,31 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
     return Container(
       height: 44,
       decoration: BoxDecoration(
-        color: context.surfaceColor(AppColors.inputBackground),
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: context.borderColor(AppColors.border)),
+        border: Border.all(color: context.appColors.border),
       ),
       child: TextField(
         controller: _searchController,
         keyboardType: TextInputType.text,
         textInputAction: TextInputAction.search,
         style: TextStyle(
-          color: context.foregroundColor(AppColors.textPrimary),
+          color: context.appColors.textPrimary,
           fontSize: 13,
         ),
-        cursorColor: AppColors.primary,
+        cursorColor: context.appColors.primary,
         decoration: InputDecoration(
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
           hintText: 'Search company name',
           hintStyle: TextStyle(
-            color: context.mutedColor(AppColors.hintText),
+            color: context.appColors.textSecondary,
             fontSize: 12,
           ),
           prefixIcon: Icon(
             Icons.search_rounded,
-            color: context.linkColor(AppColors.iconColor),
+            color: context.appColors.link,
             size: 23,
           ),
           suffixIcon: searchQuery.isNotEmpty
@@ -253,7 +251,7 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
                   },
                   icon: Icon(
                     Icons.cancel_rounded,
-                    color: context.mutedColor(AppColors.hintText),
+                    color: context.appColors.textSecondary,
                     size: 17,
                   ),
                 )
@@ -272,9 +270,9 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: context.surfaceColor(AppColors.cardBackground),
+        color: context.appColors.surface,
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: context.borderColor(AppColors.border)),
+        border: Border.all(color: context.appColors.border),
       ),
       child: results.isEmpty
           ? _buildEmptyState()
@@ -302,7 +300,7 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
           children: [
             Icon(
               Icons.search_rounded,
-              color: context.linkColor(AppColors.iconColor),
+              color: context.appColors.link,
               size: 47,
             ),
 
@@ -314,7 +312,7 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
-                color: context.foregroundColor(AppColors.textPrimary),
+                color: context.appColors.textPrimary,
               ),
             ),
 
@@ -325,7 +323,7 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12,
-                color: context.mutedColor(AppColors.textSecondary),
+                color: context.appColors.textSecondary,
                 height: 1.4,
               ),
             ),
@@ -365,9 +363,9 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: context.surfaceColor(AppColors.surface),
+          color: context.appColors.surface,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: context.borderColor(AppColors.border)),
+          border: Border.all(color: context.appColors.border),
         ),
         child: Row(
           children: [
@@ -375,12 +373,12 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
               height: 40,
               width: 40,
               decoration: BoxDecoration(
-                color: context.surfaceColor(AppColors.inputBackground),
+                color: context.appColors.surface,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
                 Icons.business_outlined,
-                color: context.linkColor(AppColors.iconColor),
+                color: context.appColors.link,
                 size: 22,
               ),
             ),
@@ -394,7 +392,7 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
                   Text(
                     company.name,
                     style: TextStyle(
-                      color: context.foregroundColor(AppColors.textPrimary),
+                      color: context.appColors.textPrimary,
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                     ),
@@ -405,7 +403,7 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
                   Text(
                     'Company ID: ${company.id}',
                     style: TextStyle(
-                      color: context.mutedColor(AppColors.textSecondary),
+                      color: context.appColors.textSecondary,
                       fontSize: 11,
                     ),
                   ),
@@ -415,7 +413,7 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
 
             Icon(
               Icons.chevron_right_rounded,
-              color: context.linkColor(AppColors.iconColor),
+              color: context.appColors.link,
             ),
           ],
         ),
@@ -446,8 +444,8 @@ class _FindCompanyScreenState extends State<FindCompanyScreen> {
               );
             },
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.primaryText,
+          backgroundColor: context.appColors.buttonPrimary,
+          foregroundColor: context.appColors.buttonText,
           elevation: 0,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
         ),
