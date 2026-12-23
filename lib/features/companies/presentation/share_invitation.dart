@@ -9,6 +9,7 @@ class ShareInvitationPage extends StatelessWidget {
   const ShareInvitationPage({
     super.key,
     this.subCompany,
+    this.contractorType = '',
     this.companyName = 'PlasterCo',
     this.adminName = 'Rahul Sharma',
     this.projectName = 'Laxmi Gauri',
@@ -19,6 +20,7 @@ class ShareInvitationPage extends StatelessWidget {
   });
 
   final SubCompanyEntity? subCompany;
+  final String contractorType;
   final String companyName;
   final String adminName;
   final String projectName;
@@ -27,12 +29,6 @@ class ShareInvitationPage extends StatelessWidget {
   final String trade;
   final VoidCallback? onShareInvitation;
 
-  static const _background = Color(0xFF03283B);
-  static const _surface = Color(0xFF062D43);
-  static const _border = Color(0xFF16465D);
-  static const _muted = Color(0xFF80B2CD);
-  static const _text = Color(0xFFE9F2F8);
-  static const _primaryAccent = AppColors.primary;
 
   Future<void> _copyCompanyId(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: companyId));
@@ -45,7 +41,7 @@ class ShareInvitationPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.backgroundColor(_background),
+      backgroundColor: context.appColors.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -60,15 +56,15 @@ class ShareInvitationPage extends StatelessWidget {
               value,
               textAlign: align,
               style: TextStyle(
-                color: color ?? context.foregroundColor(_text),
+                color: color ?? context.appColors.textPrimary,
                 fontSize: size * s,
                 fontWeight: bold ? FontWeight.w500 : FontWeight.w500,
                 height: 1.4,
               ),
             );
             BoxDecoration panel() => BoxDecoration(
-              color: context.surfaceColor(_surface),
-              border: Border.all(color: context.borderColor(_border)),
+              color: context.appColors.surface,
+              border: Border.all(color: context.appColors.border),
               borderRadius: BorderRadius.circular(5 * s),
             );
             Widget emptyState(String title, String subtitle, double height) =>
@@ -84,7 +80,7 @@ class ShareInvitationPage extends StatelessWidget {
                     children: [
                       Icon(
                         Icons.people_outline,
-                        color: context.mutedColor(_muted),
+                        color: context.appColors.textSecondary,
                         size: 15 * s,
                       ),
                       SizedBox(height: 3 * s),
@@ -98,7 +94,7 @@ class ShareInvitationPage extends StatelessWidget {
                       label(
                         subtitle,
                         size: 6.5,
-                        color: context.mutedColor(_muted),
+                        color: context.appColors.textSecondary,
                         align: TextAlign.center,
                       ),
                     ],
@@ -120,7 +116,7 @@ class ShareInvitationPage extends StatelessWidget {
                           style: OutlinedButton.styleFrom(
                             padding: EdgeInsets.zero,
                             side: BorderSide(
-                              color: context.borderColor(_border),
+                              color: context.appColors.border,
                             ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(5 * s),
@@ -129,7 +125,7 @@ class ShareInvitationPage extends StatelessWidget {
                           child: Icon(
                             Icons.chevron_left,
                             size: 12 * s,
-                            color: context.mutedColor(_muted),
+                            color: context.appColors.textSecondary,
                           ),
                         ),
                       ),
@@ -142,7 +138,7 @@ class ShareInvitationPage extends StatelessWidget {
                             label(
                               '$projectName · $trade',
                               size: 6.5,
-                              color: context.mutedColor(_muted),
+                              color: context.appColors.textSecondary,
                             ),
                           ],
                         ),
@@ -162,7 +158,7 @@ class ShareInvitationPage extends StatelessWidget {
                               label(
                                 'Dropline Company ID',
                                 size: 7,
-                                color: context.mutedColor(_muted),
+                                color: context.appColors.textSecondary,
                               ),
                               label(companyId, size: 13, bold: true),
                               SizedBox(height: 2 * s),
@@ -180,7 +176,7 @@ class ShareInvitationPage extends StatelessWidget {
                           icon: Icon(
                             Icons.copy_outlined,
                             size: 11 * s,
-                            color: context.mutedColor(_muted),
+                            color: context.appColors.textSecondary,
                           ),
                         ),
                       ],
@@ -206,6 +202,9 @@ class ShareInvitationPage extends StatelessWidget {
                           () => Navigator.of(context).push<void>(
                             MaterialPageRoute<void>(
                               builder: (_) => InviteCompanyAdminPage(
+                                contractorType: contractorType.trim().isNotEmpty
+                                    ? contractorType
+                                    : subCompany?.contractorType ?? '',
                                 companyId: subCompany?.companyId ?? '',
                                 projectId: subCompany?.projectId ?? '',
                                 subCompanyId: subCompany?.id ?? '',
@@ -216,7 +215,7 @@ class ShareInvitationPage extends StatelessWidget {
                           ),
                       style: OutlinedButton.styleFrom(
                         padding: EdgeInsets.zero,
-                        side: BorderSide(color: context.accentColor(AppColors.primaryBorder)),
+                        side: BorderSide(color: context.appColors.primary),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(5 * s),
                         ),
@@ -224,7 +223,7 @@ class ShareInvitationPage extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.add, size: 12 * s, color: context.accentColor(_primaryAccent)),
+                          Icon(Icons.add, size: 12 * s, color: context.appColors.primary),
                           SizedBox(width: 4 * s),
                           label('Invite company admin', size: 7),
                         ],

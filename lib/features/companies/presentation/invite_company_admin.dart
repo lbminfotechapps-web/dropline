@@ -24,6 +24,7 @@ class InviteCompanyAdminPage extends StatefulWidget {
     this.projectName = 'Laxmi Gauri',
     this.title = 'Invite company admin',
     this.requireSubCompany = true,
+    this.contractorType = '',
   });
 
   final String companyId, projectId, subCompanyId, fld_subcom_admin_det_id;
@@ -31,18 +32,13 @@ class InviteCompanyAdminPage extends StatefulWidget {
   final String projectName;
   final String title;
   final bool requireSubCompany;
+  final String contractorType;
 
   @override
   State<InviteCompanyAdminPage> createState() => _InviteCompanyAdminPageState();
 }
 
 class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
-  static const _background = Color(0xFF03283B);
-  static const _surface = Color(0xFF0B2E44);
-  static const _border = Color(0xFF264C63);
-  static const _muted = Color(0xFF80B2CD);
-  static const _text = Color(0xFFE9F2F8);
-  static const _primaryAccent = AppColors.primary;
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController(text: '');
   final _mobile = TextEditingController();
@@ -79,19 +75,38 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
         ApiClient.verifyMobileNo,
         data: FormData.fromMap({'mobile_no': number}),
       );
-      final data = response.data is String ? jsonDecode(response.data as String) : response.data;
-      if (data is! Map || data['status'] is! bool) throw const FormatException('Invalid verification response');
+      final data = response.data is String
+          ? jsonDecode(response.data as String)
+          : response.data;
+      if (data is! Map || data['status'] is! bool)
+        throw const FormatException('Invalid verification response');
       final result = data['result'];
-      if (data['status'] == true && result is! List) throw const FormatException('Invalid verification result');
-      final found = result is List && data['status'] == true && result.whereType<Map>().any((user) =>
-          user['fld_mobile_no']?.toString().replaceAll(RegExp(r'\D'), '') == number &&
-          (user['fld_user_id']?.toString().trim().isNotEmpty ?? false) &&
-          user['fld_isdeleted']?.toString() != '1');
+      if (data['status'] == true && result is! List)
+        throw const FormatException('Invalid verification result');
+      final found =
+          result is List &&
+          data['status'] == true &&
+          result.whereType<Map>().any(
+            (user) =>
+                user['fld_mobile_no']?.toString().replaceAll(
+                      RegExp(r'\D'),
+                      '',
+                    ) ==
+                    number &&
+                (user['fld_user_id']?.toString().trim().isNotEmpty ?? false) &&
+                user['fld_isdeleted']?.toString() != '1',
+          );
       if (!mounted || request != _mobileRequest) return;
-      setState(() { _registeredMobile = found; _checkingMobile = false; });
+      setState(() {
+        _registeredMobile = found;
+        _checkingMobile = false;
+      });
     } catch (_) {
       if (!mounted || request != _mobileRequest) return;
-      setState(() { _checkingMobile = false; _mobileError = 'Unable to verify number. Tap to retry.'; });
+      setState(() {
+        _checkingMobile = false;
+        _mobileError = 'Unable to verify number. Tap to retry.';
+      });
     }
   }
 
@@ -99,16 +114,24 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
     final number = _mobile.text;
     if (_registeredMobile != false || number.length != 10) return;
     final uri = Uri.https('wa.me', '/91$number', {
-      'text': 'Please register on Dropline so I can invite you to ${widget.projectName}.',
+      'text':
+          'Please register on Dropline so I can invite you to ${widget.projectName}.',
     });
     try {
       if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
     } catch (_) {}
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Unable to open WhatsApp.')));
+    if (mounted)
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Unable to open WhatsApp.')));
   }
 
   Future<void> _submitAdmin() async {
-    if (_saving || _registeredMobile != true || _checkingMobile || !_formKey.currentState!.validate()) return;
+    if (_saving ||
+        _registeredMobile != true ||
+        _checkingMobile ||
+        !_formKey.currentState!.validate())
+      return;
     setState(() => _saving = true);
     try {
       final userId = await sl<SecureStorage>().getUserId();
@@ -174,10 +197,16 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
     String idKey,
     String nameKey, {
     String? roleId,
+    String? contractorType,
   }) async {
     final response = await DioClient().client.post(
       endpoint,
-      data: roleId == null ? null : FormData.fromMap({'role_id': roleId}),
+      data: roleId == null
+          ? null
+          : FormData.fromMap({
+              'role_id': roleId,
+              'contractor_type': contractorType,
+            }),
     );
     final dynamic data = response.data is String
         ? jsonDecode(response.data as String)
@@ -235,12 +264,22 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
       _loadingTasks = true;
       _taskError = null;
     });
+    final contractorType = widget.contractorType.trim();
+    debugPrint('Role access request: role_id=$roleId, contractor_type=$contractorType');
+    if (contractorType.isEmpty) {
+      setState(() {
+        _loadingTasks = false;
+        _taskError = 'Contractor type is unavailable for this company';
+      });
+      return;
+    }
     try {
       final tasks = await _fetchOptions(
         ApiClient.get_role_task_define,
         'fld_role_task_define_id',
         'fld_role_task_name',
         roleId: roleId,
+        contractorType: contractorType,
       );
       if (!mounted || request != _taskRequest) return;
       setState(() {
@@ -272,7 +311,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.backgroundColor(_background),
+      backgroundColor: context.appColors.background,
       appBar: CustomAppBar(title: widget.title),
       body: SafeArea(
         child: LayoutBuilder(
@@ -286,14 +325,14 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
             }) => Text(
               value,
               style: TextStyle(
-                color: color ?? context.foregroundColor(_text),
+                color: color ?? context.appColors.textPrimary,
                 fontSize: size * s,
                 fontWeight: bold ? FontWeight.w500 : FontWeight.w500,
               ),
             );
             BoxDecoration panel() => BoxDecoration(
-              color: context.surfaceColor(_surface),
-              border: Border.all(color: context.borderColor(_border)),
+              color: context.appColors.surface,
+              border: Border.all(color: context.appColors.border),
               borderRadius: BorderRadius.circular(5 * s),
             );
             OutlineInputBorder border(Color color) => OutlineInputBorder(
@@ -307,11 +346,16 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
             }) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                label(title, size: 6.5, color: context.mutedColor(_muted)),
+                label(title, size: 6.5, color: context.appColors.textSecondary),
                 SizedBox(height: 3 * s),
                 TextFormField(
                   controller: controller,
-                  inputFormatters: phone ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)] : null,
+                  inputFormatters: phone
+                      ? [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(10),
+                        ]
+                      : null,
                   onChanged: phone ? _mobileChanged : null,
                   keyboardType: phone
                       ? TextInputType.phone
@@ -320,27 +364,31 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                       ? TextCapitalization.none
                       : TextCapitalization.words,
                   style: TextStyle(
-                    color: context.foregroundColor(_text),
+                    color: context.appColors.textPrimary,
                     fontSize: 8 * s,
                   ),
                   validator: (value) => value == null || value.trim().isEmpty
                       ? 'Required'
-                      : phone && value.length != 10 ? 'Enter a 10-digit mobile number' : null,
+                      : phone && value.length != 10
+                      ? 'Enter a 10-digit mobile number'
+                      : null,
                   decoration: InputDecoration(
                     hintText: phone ? '+91 *******88888' : 'Amit Desai',
                     hintStyle: TextStyle(
-                      color: context.mutedColor(_muted).withValues(alpha: 0.55),
+                      color: context.appColors.textSecondary.withValues(
+                        alpha: 0.55,
+                      ),
                       fontSize: 8 * s,
                     ),
                     filled: true,
-                    fillColor: context.surfaceColor(_surface),
+                    fillColor: context.appColors.surface,
                     isDense: true,
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: 8 * s,
                       vertical: 8 * s,
                     ),
-                    enabledBorder: border(context.borderColor(_border)),
-                    focusedBorder: border(context.mutedColor(_muted)),
+                    enabledBorder: border(context.appColors.border),
+                    focusedBorder: border(context.appColors.textSecondary),
                     errorBorder: border(Colors.redAccent),
                     focusedErrorBorder: border(Colors.redAccent),
                   ),
@@ -361,7 +409,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                         children: [
                           Icon(
                             Icons.apartment_outlined,
-                            color: context.mutedColor(_muted),
+                            color: context.appColors.textSecondary,
                             size: 19 * s,
                           ),
                           SizedBox(width: 10 * s),
@@ -374,7 +422,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                                 label(
                                   widget.projectName,
                                   size: 6.5,
-                                  color: context.mutedColor(_muted),
+                                  color: context.appColors.textSecondary,
                                 ),
                               ],
                             ),
@@ -386,50 +434,68 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                     field('Full name', _name),
                     SizedBox(height: 11 * s),
                     field('Mobile number', _mobile, phone: true),
-                    if (_checkingMobile) label('Checking number...', color: context.mutedColor(_muted)),
-                    if (_registeredMobile == true) label('Registered account found', color: context.accentColor(_primaryAccent)),
-                    if (_registeredMobile == false) label('This number is not registered. Share an invitation on WhatsApp.', color: context.mutedColor(_muted)),
-                    if (_mobileError != null) TextButton(onPressed: () => _mobileChanged(_mobile.text), child: Text(_mobileError!)),
+                    if (_checkingMobile)
+                      label(
+                        'Checking number...',
+                        color: context.appColors.textSecondary,
+                      ),
+                    if (_registeredMobile == true)
+                      label(
+                        'Registered account found',
+                        color: context.appColors.primary,
+                      ),
+                    if (_registeredMobile == false)
+                      label(
+                        'This number is not registered. Share an invitation on WhatsApp.',
+                        color: context.appColors.textSecondary,
+                      ),
+                    if (_mobileError != null)
+                      TextButton(
+                        onPressed: () => _mobileChanged(_mobile.text),
+                        child: Text(_mobileError!),
+                      ),
                     SizedBox(height: 11 * s),
-                    label('Role', size: 6.5, color: context.mutedColor(_muted)),
+                    label(
+                      'Role',
+                      size: 6.5,
+                      color: context.appColors.textSecondary,
+                    ),
                     SizedBox(height: 3 * s),
                     DropdownButtonFormField<String>(
                       initialValue: _roleId,
                       isExpanded: true,
                       hint: Text(
                         _loadingRoles ? 'Loading roles…' : 'Select role',
-                        style: TextStyle(
-                          color: context.foregroundColor(Colors.white),
-                        ),
+                        style: TextStyle(color: context.appColors.textPrimary),
                       ),
                       validator: (value) =>
                           value == null ? 'Select a role' : null,
-                      dropdownColor: context.surfaceColor(_surface),
+                      dropdownColor: context.appColors.surface,
                       style: TextStyle(
-                        color: context.foregroundColor(Colors.white),
+                        color: context.appColors.textPrimary,
                         fontSize: 8 * s,
                       ),
                       icon: Icon(
                         Icons.keyboard_arrow_down,
-                        color: context.mutedColor(_muted),
+                        color: context.appColors.textSecondary,
                         size: 13 * s,
                       ),
                       decoration: InputDecoration(
                         prefixIcon: Icon(
                           Icons.person_outline,
-                          color: context.mutedColor(_muted),
+                          color: context.appColors.textSecondary,
                           size: 14 * s,
                         ),
                         prefixIconConstraints: BoxConstraints(minWidth: 29 * s),
                         isDense: true,
                         filled: true,
-                        fillColor: context.surfaceColor(_surface),
+                        fillColor: context.appColors.surface,
                         contentPadding: EdgeInsets.symmetric(
                           horizontal: 7 * s,
                           vertical: 8 * s,
                         ),
-                        enabledBorder: border(context.borderColor(_border)),
-                        focusedBorder: border(context.mutedColor(_muted)),
+                        enabledBorder: border(context.appColors.border),
+                        focusedBorder: border(context.appColors.textSecondary),
                       ),
                       items: _roles
                           .map(
@@ -438,7 +504,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                               child: Text(
                                 role['name']!,
                                 style: TextStyle(
-                                  color: context.foregroundColor(Colors.white),
+                                  color: context.appColors.textPrimary,
                                 ),
                               ),
                             ),
@@ -458,7 +524,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                     if (!_loadingRoles && _roleError == null && _roles.isEmpty)
                       label(
                         'No roles available',
-                        color: context.mutedColor(_muted),
+                        color: context.appColors.textSecondary,
                       ),
                     SizedBox(height: 11 * s),
                     Container(
@@ -476,7 +542,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                           if (_loadingTasks)
                             Center(
                               child: CircularProgressIndicator(
-                                color: context.foregroundColor(Colors.white),
+                                color: context.appColors.textPrimary,
                               ),
                             ),
                           if (_taskError != null)
@@ -491,7 +557,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                               _roleId == null
                                   ? 'Select a role to view tasks'
                                   : 'No tasks defined for this role',
-                              color: context.mutedColor(_muted),
+                              color: context.appColors.textSecondary,
                             ),
                           for (final task in _tasks)
                             Padding(
@@ -502,7 +568,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                                     child: label(
                                       task['name']!,
                                       size: 7,
-                                      color: context.mutedColor(_muted),
+                                      color: context.appColors.textSecondary,
                                     ),
                                   ),
                                   SizedBox(width: 6 * s),
@@ -517,12 +583,12 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                                               _permissions[task['id']!] = value,
                                         ),
                                         activeThumbColor: Colors.white,
-                                        activeTrackColor: _primaryAccent,
-                                        inactiveThumbColor: context
-                                            .foregroundColor(_text),
-                                        inactiveTrackColor: context.borderColor(
-                                          _border,
-                                        ),
+                                        activeTrackColor:
+                                            context.appColors.buttonPrimary,
+                                        inactiveThumbColor:
+                                            context.appColors.textPrimary,
+                                        inactiveTrackColor:
+                                            context.appColors.border,
                                         trackOutlineColor:
                                             const WidgetStatePropertyAll(
                                               Colors.transparent,
@@ -536,25 +602,31 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                               ),
                             ),
                           Divider(
-                            color: context.borderColor(_border),
+                            color: context.appColors.border,
                             height: 17 * s,
                           ),
                           label(
                             'Access is for ${widget.companyName} on this project.',
                             size: 6.5,
-                            color: context.mutedColor(_muted),
+                            color: context.appColors.textSecondary,
                           ),
                         ],
                       ),
                     ),
                     SizedBox(height: 15 * s),
                     if (_registeredMobile == false)
-                      OutlinedButton.icon(onPressed: _shareWhatsApp, icon: const Icon(Icons.share), label: const Text('Share on WhatsApp')),
+                      OutlinedButton.icon(
+                        onPressed: _shareWhatsApp,
+                        icon: const Icon(Icons.share),
+                        label: const Text('Share on WhatsApp'),
+                      ),
                     SizedBox(
                       height: 28 * s,
                       child: FilledButton(
                         onPressed:
-                            _registeredMobile != true || _checkingMobile || _saving ||
+                            _registeredMobile != true ||
+                                _checkingMobile ||
+                                _saving ||
                                 _loadingRoles ||
                                 _loadingTasks ||
                                 _taskError != null ||
@@ -563,8 +635,8 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                             : _submitAdmin,
                         style: FilledButton.styleFrom(
                           padding: EdgeInsets.zero,
-                          backgroundColor: _primaryAccent,
-                          foregroundColor: _background,
+                          backgroundColor: context.appColors.buttonPrimary,
+                          foregroundColor: context.appColors.buttonText,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(5 * s),
                           ),
@@ -572,7 +644,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                         child: label(
                           _saving ? 'Creating…' : 'Create invite',
                           size: 8,
-                          color: _background,
+                          color: context.appColors.buttonText,
                           bold: true,
                         ),
                       ),

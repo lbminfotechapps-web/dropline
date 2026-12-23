@@ -17,7 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
-import 'package:share_plus/share_plus.dart';
+
 
 enum CertificateFilter { All, Expired, Expiring }
 
@@ -35,6 +35,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
 
   CertificateFilter _selectedFilter = CertificateFilter.All;
   bool _selectionMode = false;
+  bool _showSearch = false;
   String _searchText = '';
 
   bool _loading = true;
@@ -434,6 +435,20 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
           title: 'Certificates',
           // Use the CustomAppBar actions parameter.
           actions: [
+            IconButton(
+              tooltip: _showSearch ? 'Close search' : 'Search certificates',
+              icon: Icon(
+                _showSearch ? Icons.close_rounded : Icons.search_rounded,
+                color: context.appColors.iconColor,
+              ),
+              onPressed: () {
+                if (_showSearch) {
+                  _searchController.clear();
+                  FocusScope.of(context).unfocus();
+                }
+                setState(() => _showSearch = !_showSearch);
+              },
+            ),
             TextButton(
               onPressed: _toggleSelectionMode,
               child: Text(
@@ -453,9 +468,10 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
             child: Column(
               children: [
-                _buildSearchField(),
-
-                const SizedBox(height: 16),
+                if (_showSearch) ...[
+                  _buildSearchField(),
+                  const SizedBox(height: 16),
+                ],
 
                 _buildFilters(),
 
@@ -611,6 +627,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
       ),
       child: TextField(
         controller: _searchController,
+        autofocus: true,
         style: TextStyle(fontSize: 14, color: context.appColors.textPrimary),
         cursorColor: context.appColors.primary,
         decoration: InputDecoration(

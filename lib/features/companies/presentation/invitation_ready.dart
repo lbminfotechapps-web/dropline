@@ -86,11 +86,6 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
   bool _updating = false;
   CompanyAdminEntity? _updatedAdmin;
 
-  static const _background = Color(0xFF03283B);
-  static const _surface = Color(0xFF0B2E44);
-  static const _border = Color(0xFF264C63);
-  static const _muted = Color(0xFF80B2CD);
-  static const _text = Color(0xFFE9F2F8);
 
   Future<void> _sendInvitation(VoidCallback? action) async {
     if (_updating) return;
@@ -147,7 +142,7 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
         if (!didPop) _goBack();
       },
       child: Scaffold(
-        backgroundColor: context.backgroundColor(_background),
+        backgroundColor: context.appColors.background,
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -162,7 +157,7 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
                 value,
                 textAlign: align,
                 style: TextStyle(
-                  color: color ?? context.foregroundColor(_text),
+                  color: color ?? context.appColors.textPrimary,
                   fontSize: size * s,
                   fontWeight: bold ? FontWeight.w500 : FontWeight.w500,
                   height: 1.4,
@@ -192,13 +187,13 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
                         Icon(
                           icon,
                           size: 15 * s,
-                          color: context.mutedColor(_muted),
+                          color: context.appColors.textSecondary,
                         ),
                         SizedBox(width: 11 * s),
                         Expanded(child: label(title, size: 8, bold: true)),
                         Icon(
                           Icons.chevron_right,
-                          color: context.mutedColor(_muted),
+                          color: context.appColors.textSecondary,
                           size: 14 * s,
                         ),
                       ],
@@ -229,7 +224,7 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
                                 style: OutlinedButton.styleFrom(
                                   padding: EdgeInsets.zero,
                                   side: BorderSide(
-                                    color: context.borderColor(_border),
+                                    color: context.appColors.border,
                                   ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(5 * s),
@@ -237,7 +232,7 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
                                 ),
                                 child: Icon(
                                   Icons.chevron_left,
-                                  color: context.mutedColor(_muted),
+                                  color: context.appColors.textSecondary,
                                   size: 12 * s,
                                 ),
                               ),
@@ -255,7 +250,7 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
                                   label(
                                     widget.projectName,
                                     size: 6.5,
-                                    color: context.mutedColor(_muted),
+                                    color: context.appColors.textSecondary,
                                   ),
                                 ],
                               ),
@@ -301,7 +296,7 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
                                 children: [
                                   label(
                                     state.error!,
-                                    color: context.mutedColor(_muted),
+                                    color: context.appColors.textSecondary,
                                   ),
                                   TextButton(
                                     onPressed: _loadPending,
@@ -313,7 +308,7 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
                             if (state.invitations.isEmpty)
                               return label(
                                 'No pending invitations',
-                                color: context.mutedColor(_muted),
+                                color: context.appColors.textSecondary,
                               );
                             return Column(
                               children: [
@@ -321,14 +316,14 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
                                   Container(
                                     margin: EdgeInsets.only(bottom: 6 * s),
                                     decoration: BoxDecoration(
-                                      color: context.surfaceColor(_surface),
+                                      color: context.appColors.surface,
                                       border: Border.all(
                                         color:
                                             _selectedAdmin
                                                     ?.fld_subcom_admin_det_id ==
                                                 admin.fld_subcom_admin_det_id
-                                            ? context.mutedColor(_muted)
-                                            : context.borderColor(_border),
+                                            ? context.appColors.textSecondary
+                                            : context.appColors.border,
                                       ),
                                       borderRadius: BorderRadius.circular(
                                         5 * s,
@@ -346,7 +341,7 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
                                                 admin.fld_subcom_admin_det_id
                                             ? Icons.radio_button_checked
                                             : Icons.radio_button_off,
-                                        color: context.mutedColor(_muted),
+                                        color: context.appColors.textSecondary,
                                       ),
                                       title: label(
                                         admin.name,
@@ -356,12 +351,12 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
                                       subtitle: label(
                                         '${admin.mobile} · ${admin.roleName}',
                                         size: 6.5,
-                                        color: context.mutedColor(_muted),
+                                        color: context.appColors.textSecondary,
                                       ),
                                       trailing: label(
                                         admin.status,
                                         size: 6,
-                                        color: context.accentColor(AppColors.primary),
+                                        color: context.appColors.primary,
                                       ),
                                     ),
                                   ),
@@ -396,12 +391,12 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
                         label(
                           'Not on Dropline? The link helps them install and join.',
                           size: 6.5,
-                          color: context.mutedColor(_muted),
+                          color: context.appColors.textSecondary,
                         ),
                         SizedBox(height: 20 * s),
                         const Spacer(),
                         Divider(
-                          color: context.borderColor(_border),
+                          color: context.appColors.border,
                           height: 16 * s,
                         ),
                         label(
@@ -411,7 +406,7 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
                                     ? _updatedAdmin!.status
                                     : 'Pending until accepted'),
                           size: 6.5,
-                          color: context.mutedColor(_muted),
+                          color: context.appColors.textSecondary,
                           align: TextAlign.center,
                         ),
                       ],

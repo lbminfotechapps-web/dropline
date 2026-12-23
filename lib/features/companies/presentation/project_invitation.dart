@@ -27,17 +27,11 @@ class ProjectInvitationPage extends StatelessWidget {
   final VoidCallback? onAccept;
   final VoidCallback? onDecline;
 
-  static const _background = Color(0xFF092A3B);
-  static const _surface = Color(0xFF0D3042);
-  static const _border = Color(0xFF31576B);
-  static const _muted = Color(0xFF8EB5C9);
-  static const _text = Color(0xFFF0F4FC);
-  static const _primaryAccent = AppColors.primary;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.backgroundColor(_background),
+      backgroundColor: context.appColors.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -50,7 +44,7 @@ class ProjectInvitationPage extends StatelessWidget {
             }) => Text(
               value,
               style: TextStyle(
-                color: color ?? context.foregroundColor(_text),
+                color: color ?? context.appColors.textPrimary,
                 fontSize: size * s,
                 fontWeight: bold ? FontWeight.w500 : FontWeight.w500,
                 letterSpacing: .15 * s,
@@ -60,8 +54,8 @@ class ProjectInvitationPage extends StatelessWidget {
               margin: EdgeInsets.only(bottom: 5 * s),
               padding: EdgeInsets.symmetric(horizontal: 7 * s, vertical: 6 * s),
               decoration: BoxDecoration(
-                color: context.surfaceColor(_surface),
-                border: Border.all(color: context.borderColor(_border)),
+                color: context.appColors.surface,
+                border: Border.all(color: context.appColors.border),
                 borderRadius: BorderRadius.circular(7 * s),
               ),
               child: Column(
@@ -69,7 +63,7 @@ class ProjectInvitationPage extends StatelessWidget {
                 children: [
                   label(title, size: 8, bold: true),
                   SizedBox(height: 2 * s),
-                  label(value, size: 6, color: context.mutedColor(_muted)),
+                  label(value, size: 6, color: context.appColors.textSecondary),
                 ],
               ),
             );
@@ -96,9 +90,9 @@ class ProjectInvitationPage extends StatelessWidget {
                               onPressed: () => Navigator.of(context).maybePop(),
                               style: OutlinedButton.styleFrom(
                                 padding: EdgeInsets.zero,
-                                backgroundColor: context.surfaceColor(_surface),
+                                backgroundColor: context.appColors.surface,
                                 side: BorderSide(
-                                  color: context.borderColor(_border),
+                                  color: context.appColors.border,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(6 * s),
@@ -106,7 +100,7 @@ class ProjectInvitationPage extends StatelessWidget {
                               ),
                               child: Icon(
                                 Icons.chevron_left,
-                                color: context.mutedColor(_muted),
+                                color: context.appColors.textSecondary,
                                 size: 13 * s,
                               ),
                             ),
@@ -125,7 +119,7 @@ class ProjectInvitationPage extends StatelessWidget {
                       label(
                         '$projectName · $companyName',
                         size: 6.5,
-                        color: context.mutedColor(_muted),
+                        color: context.appColors.textSecondary,
                       ),
                       SizedBox(height: 11 * s),
                       card('Project', '$projectName · $projectType'),
@@ -138,7 +132,7 @@ class ProjectInvitationPage extends StatelessWidget {
                         child: label(
                           'Invited by $inviterName · $inviterCompany',
                           size: 6,
-                          color: context.mutedColor(_muted),
+                          color: context.appColors.textSecondary,
                         ),
                       ),
                       SizedBox(height: 20 * s),
@@ -154,7 +148,7 @@ class ProjectInvitationPage extends StatelessWidget {
                         child: label(
                           'Decline invitation',
                           size: 6.5,
-                          color: context.mutedColor(_muted),
+                          color: context.appColors.textSecondary,
                         ),
                       ),
                       SizedBox(
@@ -164,8 +158,8 @@ class ProjectInvitationPage extends StatelessWidget {
                               onAccept ?? () => Navigator.of(context).pop(true),
                           style: FilledButton.styleFrom(
                             padding: EdgeInsets.zero,
-                            backgroundColor: _primaryAccent,
-                            foregroundColor: _background,
+                            backgroundColor: context.appColors.buttonPrimary,
+                            foregroundColor: context.appColors.buttonText,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(7 * s),
                             ),
@@ -173,7 +167,7 @@ class ProjectInvitationPage extends StatelessWidget {
                           child: label(
                             'Accept & join',
                             bold: true,
-                            color: _background,
+                            color: context.appColors.buttonText,
                           ),
                         ),
                       ),

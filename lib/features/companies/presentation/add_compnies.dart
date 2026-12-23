@@ -38,13 +38,13 @@ class AddCompaniesPage extends StatefulWidget {
 }
 
 class _AddCompaniesPageState extends State<AddCompaniesPage> {
-  Color get _background => context.backgroundColor(AppColors.background);
-  Color get _surface => context.surfaceColor(AppColors.surface);
-  Color get _field => context.surfaceColor(AppColors.inputBackground);
-  Color get _border => context.borderColor(AppColors.border);
-  Color get _muted => context.mutedColor(AppColors.textSecondary);
-  Color get _text => context.foregroundColor(AppColors.textPrimary);
-  Color get _accent => context.accentColor(AppColors.primary);
+  Color get _background => context.appColors.background;
+  Color get _surface => context.appColors.surface;
+  Color get _field => context.appColors.inputBackground;
+  Color get _border => context.appColors.border;
+  Color get _muted => context.appColors.textSecondary;
+  Color get _text => context.appColors.textPrimary;
+  Color get _accent => context.appColors.primary;
   Color get _onAccent => WhiteAppTheme.isEnabled(context)
       ? Theme.of(context).colorScheme.onPrimary
       : AppColors.primaryText;
@@ -131,6 +131,7 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
         MaterialPageRoute<String>(
           builder: (_) => ShareInvitationPage(
             subCompany: company,
+            contractorType: _contractType ?? company.contractorType,
             companyName: company.subCompanyName,
             projectName: company.projectName,
             ownerCompanyName: company.companyName,

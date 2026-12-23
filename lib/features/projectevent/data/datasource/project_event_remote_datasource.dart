@@ -29,8 +29,7 @@ abstract class ProjectEventRemoteDatasource {
   });
 }
 
-class ProjectEventRemoteDatasourceImpl
-    implements ProjectEventRemoteDatasource {
+class ProjectEventRemoteDatasourceImpl implements ProjectEventRemoteDatasource {
   final Dio dio;
 
   ProjectEventRemoteDatasourceImpl(this.dio);
@@ -66,9 +65,7 @@ class ProjectEventRemoteDatasourceImpl
           : response.data;
 
       if (data is! Map) {
-        throw const FormatException(
-          'Invalid server response',
-        );
+        throw const FormatException('Invalid server response');
       }
 
       return Map<String, dynamic>.from(data);
@@ -84,9 +81,7 @@ class ProjectEventRemoteDatasourceImpl
         throw Exception(data['message'].toString());
       }
 
-      throw Exception(
-        e.message ?? 'Network request failed',
-      );
+      throw Exception(e.message ?? 'Network request failed');
     }
   }
 
@@ -100,14 +95,11 @@ class ProjectEventRemoteDatasourceImpl
     required String projectId,
     required String eventCategoryName,
   }) async {
-    final data = await _post(
-      ApiClient.submit_event_category,
-      {
-        'login_user_id': loginUserId,
-        'project_id': projectId,
-        'event_category_name': eventCategoryName,
-      },
-    );
+    final data = await _post(ApiClient.submit_event_category, {
+      'login_user_id': loginUserId,
+      'project_id': projectId,
+      'event_category_name': eventCategoryName,
+    });
 
     return SubmitEventCategoryModel.fromJson(data);
   }
@@ -121,13 +113,12 @@ class ProjectEventRemoteDatasourceImpl
     required String loginUserId,
     required String projectId,
   }) async {
-    final data = await _post(
-      ApiClient.get_event_category,
-      {
-        'login_user_id': loginUserId,
-        'project_id': projectId,
-      },
-    );
+    final data = await _post(ApiClient.get_event_category, {
+      'login_user_id': loginUserId,
+      'project_id': projectId,
+    });
+    print('user id $loginUserId');
+    print('project id $projectId');
 
     return GetEventCategoryModel.fromJson(data);
   }
@@ -142,9 +133,7 @@ class ProjectEventRemoteDatasourceImpl
     required String projectId,
     required List<EventDataItem> eventData,
   }) async {
-    final eventDataArr = eventData
-        .map(EventDataItemModel.toJson)
-        .toList();
+    final eventDataArr = eventData.map(EventDataItemModel.toJson).toList();
 
     final params = {
       'login_user_id': loginUserId,
@@ -153,15 +142,10 @@ class ProjectEventRemoteDatasourceImpl
     };
 
     if (kDebugMode) {
-      debugPrint(
-        'Submitting ${eventDataArr.length} events',
-      );
+      debugPrint('Submitting ${eventDataArr.length} events');
     }
 
-    final data = await _post(
-      ApiClient.submit_event_data,
-      params,
-    );
+    final data = await _post(ApiClient.submit_event_data, params);
 
     return SubmitEventDataModel.fromJson(data);
   }

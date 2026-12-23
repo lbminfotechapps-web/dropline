@@ -44,12 +44,12 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
       .replaceAll('&', 'and')
       .replaceAll(RegExp(r'[^a-z0-9]'), '');
 
-  Color get _background => context.backgroundColor(AppColors.background);
-  Color get _surface => context.surfaceColor(AppColors.surface);
-  Color get _border => context.borderColor(AppColors.border);
-  Color get _muted => context.mutedColor(AppColors.textSecondary);
-  Color get _text => context.foregroundColor(AppColors.textPrimary);
-  Color get _accent => context.accentColor(AppColors.primary);
+  Color get _background => context.appColors.background;
+  Color get _surface => context.appColors.surface;
+  Color get _border => context.appColors.border;
+  Color get _muted => context.appColors.textSecondary;
+  Color get _text => context.appColors.textPrimary;
+  Color get _accent => context.appColors.primary;
   Color get _onAccent => WhiteAppTheme.isEnabled(context)
       ? Theme.of(context).colorScheme.onPrimary
       : AppColors.primaryText;
