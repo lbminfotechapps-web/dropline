@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'dart:async';
 
 import 'package:dropline/features/event/domain/usecases/share_recording_usecases.dart';
@@ -29,7 +30,7 @@ class ShareRecordingBloc
       emit(
         state.copyWith(
           status: ShareRecordingStatus.failure,
-          errorMessage: e.toString().replaceFirst('Exception: ', ''),
+          errorMessage: displayErrorMessage(e),
         ),
       );
     }
@@ -58,7 +59,7 @@ class ShareRecordingBloc
       emit(
         state.copyWith(
           status: ShareRecordingStatus.failure,
-          errorMessage: e.toString().replaceFirst('Exception: ', ''),
+          errorMessage: displayErrorMessage(e),
         ),
       );
     }

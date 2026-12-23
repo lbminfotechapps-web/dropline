@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/services/country_service.dart';
 import 'package:dropline/core/utility/showcase_once.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/utility/widgets/app_toast.dart';
@@ -15,7 +16,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:showcaseview/showcaseview.dart';
-
 
 // Replace your existing LoginScreen and _LoginScreenState classes.
 // Keep your existing imports and import app_theme_context.dart.
@@ -65,8 +65,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool get _nameInvalid =>
       _validationAttempted && _nameController.text.trim().isEmpty;
+  bool get _mobileStartsWithZero => _mobileController.text.startsWith('0');
   bool get _mobileInvalid =>
-      _validationAttempted && _mobileController.text.length != 10;
+      _mobileStartsWithZero ||
+      (_validationAttempted && _mobileController.text.length != 10);
   bool get _termsInvalid => _validationAttempted && !_agreed;
 
   Future<void> _showTermsAndConditions() async {
@@ -82,9 +84,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ? CupertinoColors.label.resolveFrom(dialogContext)
             : Theme.of(dialogContext).colorScheme.onSurface;
         final content = DefaultTextStyle(
-          style: dialogContext.appText.bodyMedium!.copyWith(
-            color: textColour,
-          ),
+          style: dialogContext.appText.bodyMedium!.copyWith(color: textColour),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -211,8 +211,17 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       },
     );
-    if (accepted == true && mounted) {
+    if (mounted) {
+      setState(() => _agreed = accepted == true);
+    }
+  }
+
+  void _toggleAgreement() {
+    if (_agreed) {
+      setState(() => _agreed = false);
+    } else {
       setState(() => _agreed = true);
+      _showTermsAndConditions();
     }
   }
 
@@ -223,7 +232,8 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() => _otpSent = false);
     if (_nameController.text.trim().isNotEmpty &&
-        _mobileController.text.length == 10) {
+        _mobileController.text.length == 10 &&
+        !_mobileStartsWithZero) {
       _otpDebounce = Timer(const Duration(milliseconds: 600), _requestOtp);
     }
   }
@@ -231,17 +241,21 @@ class _LoginScreenState extends State<LoginScreen> {
   void _requestOtp() {
     _otpDebounce?.cancel();
     if (!mounted || _isNavigating || _otpSent) return;
-    if (_nameController.text.trim().isEmpty || _mobileController.text.length != 10) {
+    if (_nameController.text.trim().isEmpty ||
+        _mobileController.text.length != 10 ||
+        _mobileStartsWithZero) {
       setState(() => _validationAttempted = true);
       return;
     }
     setState(() => _isNavigating = true);
     FocusScope.of(context).unfocus();
-    _loginBloc.add(SubmitLoginEvent(
-      name: _nameController.text.trim(),
-      mobileNumber: _mobileController.text.trim(),
-      mobileInfo: 'Motorola 50 Pro',
-    ));
+    _loginBloc.add(
+      SubmitLoginEvent(
+        name: _nameController.text.trim(),
+        mobileNumber: _mobileController.text.trim(),
+        mobileInfo: 'Motorola 50 Pro',
+      ),
+    );
   }
 
   void _continueLogin() {
@@ -255,10 +269,12 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() => _isNavigating = true);
     FocusScope.of(context).unfocus();
-    _loginBloc.add(LoginVerifyEvent(
-      mobileNumber: _mobileController.text.trim(),
-      otp: _codeControllers.map((controller) => controller.text).join(),
-    ));
+    _loginBloc.add(
+      LoginVerifyEvent(
+        mobileNumber: _mobileController.text.trim(),
+        otp: _codeControllers.map((controller) => controller.text).join(),
+      ),
+    );
   }
 
   @override
@@ -285,7 +301,9 @@ class _LoginScreenState extends State<LoginScreen> {
         if (state.status == LoginStatus.otpSent) {
           final otp = state.response?.otp.trim() ?? '';
           for (var i = 0; i < _codeControllers.length; i++) {
-            _codeControllers[i].text = RegExp(r'^\d{4}$').hasMatch(otp) ? otp[i] : '';
+            _codeControllers[i].text = RegExp(r'^\d{4}$').hasMatch(otp)
+                ? otp[i]
+                : '';
           }
           setState(() {
             _otpSent = true;
@@ -352,16 +370,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
 
-                            const SizedBox(height: 5),
-
-                            Text(
-                              'Enter your details to continue.',
-                              style: context.appText.bodyMedium!.copyWith(
-                                color: context.appColors.textSecondary,
-                              ),
-                            ),
-
-                            const SizedBox(height: 30),
+                            const SizedBox(height: 35),
 
                             _buildLabel('Full name'),
 
@@ -387,6 +396,16 @@ class _LoginScreenState extends State<LoginScreen> {
                               keyboardType: TextInputType.phone,
                               isMobile: true,
                             ),
+
+                            if (_mobileStartsWithZero) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Enter your mobile number without the leading 0.',
+                                style: context.appText.bodySmall!.copyWith(
+                                  color: context.appColors.error,
+                                ),
+                              ),
+                            ],
 
                             if (_otpSent) ...[
                               const SizedBox(height: 22),
@@ -425,9 +444,7 @@ class _LoginScreenState extends State<LoginScreen> {
       children: [
         Text(
           'Dropline',
-          style: context.appText.titleLarge!.copyWith(
-            letterSpacing: -0.6,
-          ),
+          style: context.appText.titleLarge!.copyWith(letterSpacing: -0.6),
         ),
         Text(
           '•',
@@ -437,9 +454,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         Text(
           'Site',
-          style: context.appText.titleLarge!.copyWith(
-            letterSpacing: -0.6,
-          ),
+          style: context.appText.titleLarge!.copyWith(letterSpacing: -0.6),
         ),
       ],
     );
@@ -447,10 +462,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   // LABEL
   Widget _buildLabel(String title) {
-    return Text(
-      title,
-      style: context.appText.labelMedium,
-    );
+    return Text(title, style: context.appText.labelMedium);
   }
 
   // NAME AND MOBILE INPUT
@@ -461,6 +473,9 @@ class _LoginScreenState extends State<LoginScreen> {
     required TextInputType keyboardType,
     bool isMobile = false,
   }) {
+    final dialCode = isMobile
+        ? CountryService.countryForCode(CountryService.countryCode)?.dialCode
+        : null;
     return Container(
       height: 60,
       decoration: BoxDecoration(
@@ -476,19 +491,15 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Row(
         children: [
           SizedBox(
-            width: 49,
-            child: Icon(
-              icon,
-              color: context.appColors.textSecondary,
-              size: 21,
-            ),
+            width: dialCode == null ? 49 : 60,
+            child: dialCode == null
+                ? Icon(icon, color: context.appColors.textSecondary, size: 21)
+                : Center(
+                    child: Text(dialCode, style: context.appText.bodyMedium),
+                  ),
           ),
 
-          Container(
-            height: 25,
-            width: 1,
-            color: context.appColors.border,
-          ),
+          Container(height: 25, width: 1, color: context.appColors.border),
 
           Expanded(
             child: TextField(
@@ -615,17 +626,13 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ],
       disposeOnTap: true,
-      onTargetClick: _showTermsAndConditions,
-      child: Row(
-        children: [
-          InkWell(
-            onTap: () {
-              setState(() {
-                _agreed = !_agreed;
-              });
-            },
-            borderRadius: BorderRadius.circular(6),
-            child: AnimatedContainer(
+      onTargetClick: _toggleAgreement,
+      child: InkWell(
+        onTap: _toggleAgreement,
+        borderRadius: BorderRadius.circular(6),
+        child: Row(
+          children: [
+            AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               height: 23,
               width: 23,
@@ -649,20 +656,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     )
                   : null,
             ),
-          ),
-
-          const SizedBox(width: 10),
-
-          Text(
-            'I agree to the',
-            style: context.appText.bodySmall,
-          ),
-
-          const SizedBox(width: 4),
-
-          Flexible(
-            child: InkWell(
-              onTap: _showTermsAndConditions,
+            const SizedBox(width: 10),
+            Text('I agree to the', style: context.appText.bodySmall),
+            const SizedBox(width: 4),
+            Flexible(
               child: Text(
                 'Terms & Conditions',
                 style: context.appText.labelSmall!.copyWith(
@@ -670,8 +667,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -682,7 +679,9 @@ class _LoginScreenState extends State<LoginScreen> {
       height: 52,
       width: double.infinity,
       child: ElevatedButton(
-        onPressed: _isNavigating ? null : (_otpSent ? _continueLogin : _requestOtp),
+        onPressed: _isNavigating
+            ? null
+            : (_otpSent ? _continueLogin : _requestOtp),
         style: ElevatedButton.styleFrom(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -700,9 +699,7 @@ class _LoginScreenState extends State<LoginScreen> {
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    _otpSent ? 'Verify & sign in' : 'Send OTP',
-                  ),
+                  Text(_otpSent ? 'Verify & sign in' : 'Send OTP'),
                   const SizedBox(width: 10),
                   const Icon(Icons.arrow_forward_rounded, size: 21),
                 ],
@@ -711,7 +708,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 }
-
 
 // class LoginScreen extends StatefulWidget {
 //   const LoginScreen({super.key});

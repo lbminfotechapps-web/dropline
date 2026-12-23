@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'dart:async';
 
 import 'package:dropline/features/myMoney/domain/entity/shift_details_entity.dart';
@@ -46,7 +47,7 @@ class Myworkbloc extends Bloc<Myworkevent, Myworkstate> {
     } catch (e) {
       if (request != _shiftRequest || emit.isDone) return;
       emit(state.copyWith(status: Myworkstatus.failure,
-        errorMessage: e.toString().replaceFirst('Exception: ', '')));
+        errorMessage: displayErrorMessage(e)));
     }
   }
 
@@ -64,7 +65,7 @@ class Myworkbloc extends Bloc<Myworkevent, Myworkstate> {
       emit(
         state.copyWith(
           status: Myworkstatus.failure,
-          errorMessage: e.toString().replaceFirst('Exception: ', ''),
+          errorMessage: displayErrorMessage(e),
         ),
       );
     }
@@ -99,7 +100,7 @@ class Myworkbloc extends Bloc<Myworkevent, Myworkstate> {
       emit(
         state.copyWith(
           status: Myworkstatus.failure,
-          errorMessage: e.toString().replaceFirst('Exception: ', ''),
+          errorMessage: displayErrorMessage(e),
         ),
       );
     }

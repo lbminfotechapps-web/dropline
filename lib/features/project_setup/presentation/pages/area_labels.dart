@@ -72,15 +72,12 @@ class _EditAreaLabelDialogState extends State<_EditAreaLabelDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text('Edit ${widget.title}'),
+    title: Text('Edit ${widget.title}', style: const TextStyle(fontSize: 18)),
     content: TextField(
       controller: _controller,
       autofocus: true,
       textCapitalization: TextCapitalization.words,
-      decoration: InputDecoration(
-        labelText: 'Label',
-        hintText: 'e.g. ${widget.example}',
-      ),
+      decoration: InputDecoration(hintText: 'e.g. ${widget.example}'),
       onSubmitted: (_) => _save(),
     ),
     actions: [
@@ -109,6 +106,7 @@ class _AreaLabelsState extends State<AreaLabels> {
   static const initialValues = ['Building', 'Level', 'Apartment', 'Room'];
   late List<String> labels;
   bool loading = true;
+  bool _helpDialogOpen = false;
   WorkspaceExitScope? _workspaceScope;
   late final Future<bool> Function() _workspaceHandler = _openWorkspace;
 
@@ -136,6 +134,7 @@ class _AreaLabelsState extends State<AreaLabels> {
     _workspaceScope?.controller.unregister(_workspaceHandler);
     super.dispose();
   }
+
   String get keyName =>
       'area_setup_v2_${widget.projectId.isEmpty ? widget.projectName : widget.projectId}';
 
@@ -152,8 +151,13 @@ class _AreaLabelsState extends State<AreaLabels> {
   }
 
   Future<void> _load() async {
+    var showHelp = false;
     try {
-      final raw = (await SharedPreferences.getInstance()).getString(keyName);
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(keyName);
+      showHelp =
+          widget.projectId.trim().isNotEmpty &&
+          !(prefs.getBool('area_help_seen_${widget.projectId}') ?? false);
       if (raw != null && widget.initialLabels == null) {
         final data = jsonDecode(raw) as Map<String, dynamic>;
         final saved = data['labels'] as List?;
@@ -166,7 +170,59 @@ class _AreaLabelsState extends State<AreaLabels> {
     } catch (_) {
       /* Keep defaults if the local draft is unavailable. */
     }
-    if (mounted) setState(() => loading = false);
+    if (mounted) {
+      setState(() => loading = false);
+      if (showHelp) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showAreaHelp();
+        });
+      }
+    }
+  }
+
+  Future<void> _showAreaHelp() async {
+    if (_helpDialogOpen) return;
+    _helpDialogOpen = true;
+    if (widget.projectId.trim().isNotEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('area_help_seen_${widget.projectId}', true);
+      } catch (_) {
+        // The help remains available from the lightbulb.
+      }
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('How areas work'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Add a main area, then add smaller areas inside it. '
+                'Rename any level to suit your project.',
+              ),
+              const SizedBox(height: 16),
+              Image.asset(
+                WhiteAppTheme.isEnabled(dialogContext)
+                    ? 'assets/images/area_light.jpeg'
+                    : 'assets/images/area_dark.jpeg',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
+    _helpDialogOpen = false;
   }
 
   Future<void> _edit(int index) async {
@@ -237,7 +293,18 @@ class _AreaLabelsState extends State<AreaLabels> {
     final accent = context.accentColor(AppColors.primary);
     return Scaffold(
       backgroundColor: context.backgroundColor(const Color(0xFF092A3B)),
-      appBar: CustomAppBar(title: 'Area labels', subtitle: widget.projectName),
+      appBar: CustomAppBar(
+        title: 'Area labels',
+        subtitle: widget.projectName,
+        actions: [
+          IconButton(
+            onPressed: _showAreaHelp,
+            tooltip: 'How areas work',
+            icon: const Icon(Icons.lightbulb_outline),
+            color: foreground,
+          ),
+        ],
+      ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
@@ -259,12 +326,6 @@ class _AreaLabelsState extends State<AreaLabels> {
                         Text(
                           'Large areas contain smaller areas.',
                           style: TextStyle(color: muted, fontSize: 13),
-                        ),
-
-                        Image.asset(
-                          WhiteAppTheme.isEnabled(context)
-                              ? 'assets/images/area_light.jpeg'
-                              : 'assets/images/area_dark.jpeg',
                         ),
 
                         const SizedBox(height: 10),

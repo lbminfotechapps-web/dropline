@@ -6,7 +6,8 @@ import 'dart:io';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/router/app_router.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
-import 'package:dropline/core/theme/appcolors.dart';
+import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/utility/widgets/app_background.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 
@@ -170,12 +171,10 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final whiteTheme = WhiteAppTheme.isEnabled(context);
     return Scaffold(
       body: SizedBox.expand(
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: AppColors.backgroundGradient,
-          ),
+        child: AppBackground(
           child: Center(
             child: AnimatedBuilder(
               animation: _controller,
@@ -191,10 +190,12 @@ class _SplashScreenState extends State<SplashScreen>
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  Image.asset('assets/images/glow.png', fit: BoxFit.contain),
+                  if (!whiteTheme)
+                    Image.asset('assets/images/glow.png', fit: BoxFit.contain),
                   Image.asset(
                     'assets/images/app_logo.png',
                     fit: BoxFit.contain,
+                    color: whiteTheme ? WhiteAppTheme.accent : null,
                   ),
                 ],
               ),

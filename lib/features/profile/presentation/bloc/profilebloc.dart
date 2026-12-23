@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'package:dropline/features/profile/domain/usecases/get_user_profile.dart';
 
 import 'package:dropline/features/profile/presentation/bloc/profileevent.dart';
@@ -25,7 +26,7 @@ class Profilebloc extends Bloc<Profileevent, Profilestate> {
       emit(
         state.copyWith(
           status: Profilestatus.failure,
-          errorMessage: e.toString().replaceFirst('Exception: ', ''),
+          errorMessage: displayErrorMessage(e),
         ),
       );
     }

@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -25,7 +26,7 @@ class ProjectBloc extends Bloc<ProjectEvent, ProjectState> {
 
       emit(ProjectLoaded(projects));
     } catch (e) {
-      emit(ProjectError(e.toString()));
+      emit(ProjectError(displayErrorMessage(e)));
     } finally {
       event.completion?.complete();
     }
@@ -45,7 +46,7 @@ class ProjectBloc extends Bloc<ProjectEvent, ProjectState> {
 
       emit(ProjectAccessLoaded(projectsAccess));
     } catch (e) {
-      emit(ProjectAccesssError(e.toString()));
+      emit(ProjectAccesssError(displayErrorMessage(e)));
     }
   }
 }

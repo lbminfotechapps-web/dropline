@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -46,7 +47,7 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
       emit(
         LoginState(
           status: LoginStatus.failure,
-          message: error.toString().replaceFirst('Exception: ', ''),
+          message: displayErrorMessage(error),
         ),
       );
     }
@@ -82,7 +83,7 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
       emit(
         LoginState(
           status: LoginStatus.failure,
-          message: error.toString().replaceFirst('Exception: ', ''),
+          message: displayErrorMessage(error),
         ),
       );
     }

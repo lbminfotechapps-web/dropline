@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -35,7 +36,7 @@ class SubCompanyBloc extends Bloc<SubCompanyEvent, SubCompanyState> {
 
       emit(SubCompanySuccess(result));
     } catch (e) {
-      emit(SubCompanyError(e.toString().replaceFirst('Exception: ', '')));
+      emit(SubCompanyError(displayErrorMessage(e)));
     }
   }
 
@@ -52,7 +53,7 @@ class SubCompanyBloc extends Bloc<SubCompanyEvent, SubCompanyState> {
 
       emit(GetCompanySuccess(result));
     } catch (e) {
-      emit(SubCompanyError(e.toString().replaceFirst('Exception: ', '')));
+      emit(SubCompanyError(displayErrorMessage(e)));
     }
   }
 
@@ -74,7 +75,7 @@ class SubCompanyBloc extends Bloc<SubCompanyEvent, SubCompanyState> {
       if (request == _invitationRequest) emit(GetInvitePeopleSuccess(result));
     } catch (e) {
       if (request == _invitationRequest) {
-        emit(SubCompanyError(e.toString().replaceFirst('Exception: ', '')));
+        emit(SubCompanyError(displayErrorMessage(e)));
       }
     }
   }

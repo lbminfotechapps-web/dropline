@@ -267,7 +267,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       items.addAll(added);
       _input.clear();
       _error = null;
-      _notice = '${added.length} added.';
+      _notice = null;
     });
     if (refocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -343,7 +343,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
           style: TextStyle(color: context.foregroundColor(_white)),
         ),
         content: Text(
-          'Delete "${node.name}" and all its nested areas?',
+          'Delete "${node.name}" and all its nested areas permanently?',
           style: TextStyle(color: context.mutedColor(_muted)),
         ),
         actions: [
@@ -685,7 +685,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
         child: Scaffold(
           backgroundColor: context.backgroundColor(_bg),
           appBar: CustomAppBar(
-            title: 'Areas',
+            title: 'Areas 2221',
             subtitle: widget.projectName,
             onBackPressed: _requestWorkspace,
             actions: [

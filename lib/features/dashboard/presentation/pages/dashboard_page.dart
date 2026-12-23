@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -89,6 +90,7 @@ class _DashboardPageState extends State<DashboardPage> {
     final initialTime = _displayClockInTime;
     var selectedHour = initialTime.hour;
     var selectedMinute = initialTime.minute;
+    var futureTimeSelected = false;
     final hourController = FixedExtentScrollController(
       initialItem: selectedHour,
     );
@@ -220,6 +222,13 @@ class _DashboardPageState extends State<DashboardPage> {
                         ),
                       ],
                     ),
+                    if (futureTimeSelected) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        'Clock-in time cannot be in the future.',
+                        style: TextStyle(color: context.appColors.error),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -237,10 +246,24 @@ class _DashboardPageState extends State<DashboardPage> {
                   style: TextButton.styleFrom(
                     foregroundColor: context.appColors.primary,
                   ),
-                  onPressed: () => Navigator.pop(
-                    dialogContext,
-                    TimeOfDay(hour: selectedHour, minute: selectedMinute),
-                  ),
+                  onPressed: () {
+                    final now = DateTime.now();
+                    final selected = DateTime(
+                      now.year,
+                      now.month,
+                      now.day,
+                      selectedHour,
+                      selectedMinute,
+                    );
+                    if (selected.isAfter(now)) {
+                      setDialogState(() => futureTimeSelected = true);
+                      return;
+                    }
+                    Navigator.pop(
+                      dialogContext,
+                      TimeOfDay(hour: selectedHour, minute: selectedMinute),
+                    );
+                  },
                   child: const Text('OK'),
                 ),
               ],
@@ -485,39 +508,8 @@ class _DashboardPageState extends State<DashboardPage> {
       },
       child: Scaffold(
         backgroundColor: context.appColors.background,
-        appBar: CustomAppBar(
-          title: '',
-          showBackButton: false,
-          actions: [
-            // IconButton(
-            //   tooltip: 'Log out',
-            //   onPressed: _isLoggingOut ? null : _logout,
-            //   icon: Icon(
-            //     Icons.logout_outlined,
-            //     color: context.mutedColor(const Color(0xFFADC6D9)),
-            //   ),
-            // ),
-            // BlocBuilder<DashboardBloc, DashboardState>(
-            //   builder: (context, state) {
-            //     final isLoading =
-            //         _isPreparingPunchIn ||
-            //         state.punchInStatus == DashboardStatus.loading;
-            //     return IconButton(
-            //       tooltip: 'Scan QR code',
-            //       onPressed: isLoading || _isLoggingOut || _isApprovingQrLogin
-            //           ? null
-            //           : _openQrScanner,
-            //       icon: _isApprovingQrLogin
-            //           ? const SizedBox(
-            //               width: 24,
-            //               height: 24,
-            //               child: CircularProgressIndicator(strokeWidth: 2),
-            //             )
-            //           : const Icon(Icons.qr_code_scanner),
-            //       color: context.mutedColor(const Color(0xFFADC6D9)),
-            //     );
-            //   },
-            // ),
+        appBar: CustomAppBar(title: '', showBackButton: false, actions: [
+         
           ],
         ),
         body: BlocConsumer<DashboardBloc, DashboardState>(
@@ -582,10 +574,21 @@ class _DashboardPageState extends State<DashboardPage> {
                           'Clock in',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w500,
-                    color: context.appColors.textPrimary,
-                  ),
+                            fontSize: 22,
+                            fontWeight: FontWeight.w500,
+                            color: context.appColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          DateFormat('EEEE').format(time),
+                          textAlign: TextAlign.center,
+                          style: context.appText.bodyMedium,
+                        ),
+                        Text(
+                          DateFormat('dd/MM/yyyy').format(time),
+                          textAlign: TextAlign.center,
+                          style: context.appText.bodyMedium,
                         ),
                         const SizedBox(height: 12),
                         Center(

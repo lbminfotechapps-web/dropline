@@ -581,7 +581,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
           ),
 
           if (_showRequiredErrors &&
-              (shift.startTime == null || shift.finishTime == null ||
+              (shift.startTime == null ||
+                  shift.finishTime == null ||
                   shift.startTime == shift.finishTime))
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -822,134 +823,157 @@ class _RateShiftPageState extends State<RateShiftPage> {
     var minute = initialTime.minute;
     final hourController = FixedExtentScrollController(initialItem: hour);
     final minuteController = FixedExtentScrollController(initialItem: minute);
-    final dialogInputColor = inputColor;
-    final dialogTextColor = textColor;
-    final dialogCardColor = cardColor;
-    final dialogMutedColor = mutedColor;
-    final dialogPrimaryColor = primaryColor;
     final navigator = Navigator.of(context, rootNavigator: true);
     TimeOfDay? picked;
     try {
       final route = DialogRoute<TimeOfDay>(
         context: context,
-        builder: (dialogContext) {
-          Widget wheel(
-            FixedExtentScrollController controller,
-            int count,
-            ValueChanged<int> onChanged,
-          ) => Expanded(
-            child: Container(
-              height: 112,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: dialogInputColor,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: ListWheelScrollView.useDelegate(
-                controller: controller,
-                itemExtent: 32,
-                diameterRatio: 2,
-                useMagnifier: true,
-                magnification: 1.1,
-                overAndUnderCenterOpacity: 0.6,
-                physics: const FixedExtentScrollPhysics(),
-                onSelectedItemChanged: onChanged,
-                childDelegate: ListWheelChildLoopingListDelegate(
-                  children: List.generate(
-                    count,
-                    (value) => Center(
-                      child: Text(
-                        value.toString().padLeft(2, '0'),
-                        style: AppTextStyles.headingSmall.copyWith(
-                          color: dialogTextColor,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            Widget wheel(
+              FixedExtentScrollController controller,
+              int count,
+              int selected,
+              ValueChanged<int> onChanged,
+            ) => Expanded(
+              child: Container(
+                height: 176,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: context.appColors.inputBackground,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: ListWheelScrollView.useDelegate(
+                  controller: controller,
+                  itemExtent: 32,
+                  diameterRatio: 2,
+                  useMagnifier: true,
+                  magnification: 1.1,
+                  overAndUnderCenterOpacity: 0.55,
+                  physics: const FixedExtentScrollPhysics(),
+                  onSelectedItemChanged: onChanged,
+                  childDelegate: ListWheelChildLoopingListDelegate(
+                    children: List.generate(
+                      count,
+                      (value) => Center(
+                        child: Text(
+                          value.toString().padLeft(2, '0'),
+                          style: TextStyle(
+                            fontSize: value == selected ? 24 : 20,
+                            fontWeight: value == selected
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: value == selected
+                                ? context.appColors.primary
+                                : context.appColors.textSecondary,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          );
-          return AlertDialog(
-            backgroundColor: dialogCardColor,
-            title: Text(
-              'Select Time',
-              style: AppTextStyles.titleSmall.copyWith(color: dialogTextColor),
-            ),
-            content: SizedBox(
-              width: 264,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      wheel(hourController, 24, (value) => hour = value),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          ':',
-                          style: AppTextStyles.headingMedium.copyWith(
-                            color: dialogTextColor,
-                          ),
+            );
+            return AlertDialog(
+              backgroundColor: context.appColors.surface,
+              title: Text(
+                'Select Time',
+                style: TextStyle(
+                  fontSize: 16,
+                  color: context.appColors.textPrimary,
+                ),
+              ),
+              content: SizedBox(
+                width: 350,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        wheel(
+                          hourController,
+                          24,
+                          hour,
+                          (value) => setDialogState(() => hour = value),
                         ),
-                      ),
-                      wheel(minuteController, 60, (value) => minute = value),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Center(
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           child: Text(
-                            'Hour',
-                            style: AppTextStyles.labelSmall.copyWith(
-                              color: dialogMutedColor,
+                            ':',
+                            style: AppTextStyles.headingMedium.copyWith(
+                              color: context.foregroundColor(
+                                AppColors.textPrimary,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 36),
-                      Expanded(
-                        child: Center(
-                          child: Text(
-                            'Minute',
-                            style: AppTextStyles.labelSmall.copyWith(
-                              color: dialogMutedColor,
+                        wheel(
+                          minuteController,
+                          60,
+                          minute,
+                          (value) => setDialogState(() => minute = value),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              'Hour',
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: context.mutedColor(
+                                  AppColors.textSecondary,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(
-                  'Cancel',
-                  style: AppTextStyles.labelMedium.copyWith(
-                    color: dialogPrimaryColor,
-                  ),
+                        const SizedBox(width: 36),
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              'Minute',
+                              style: AppTextStyles.labelSmall.copyWith(
+                                color: context.mutedColor(
+                                  AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              TextButton(
-                onPressed: () => Navigator.pop(
-                  dialogContext,
-                  TimeOfDay(hour: hour, minute: minute),
-                ),
-                child: Text(
-                  'OK',
-                  style: AppTextStyles.labelMedium.copyWith(
-                    color: dialogPrimaryColor,
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(
+                    'Cancel',
+                    style: AppTextStyles.labelMedium.copyWith(
+                      color: context.mutedColor(AppColors.textSecondary),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
+                TextButton(
+                  onPressed: () => Navigator.pop(
+                    dialogContext,
+                    TimeOfDay(hour: hour, minute: minute),
+                  ),
+                  child: Text(
+                    'OK',
+                    style: AppTextStyles.labelMedium.copyWith(
+                      color: context.appColors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       );
       picked = await navigator.push(route);
       await route.completed;
@@ -1094,7 +1118,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
           _showField(_rateFieldKey, focus: _rateFocus);
         } else {
           for (final shift in _shifts) {
-            if (shift.startTime == null || shift.finishTime == null ||
+            if (shift.startTime == null ||
+                shift.finishTime == null ||
                 shift.startTime == shift.finishTime) {
               _showField(shift.timeKey);
               break;

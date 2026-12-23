@@ -434,13 +434,6 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                           ),
                         ),
                         const SizedBox(height: 5),
-                        Text(
-                          'Personal and Business projects',
-                          style: TextStyle(
-                            color: context.appColors.textSecondary,
-                            fontSize: 14,
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -533,9 +526,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
                     foregroundColor: context.foregroundColor(
                       AppColors.textPrimary,
                     ),
-                    side: BorderSide(
-                      color: context.appColors.border,
-                    ),
+                    side: BorderSide(color: context.appColors.border),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(30),
                     ),
@@ -563,10 +554,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
       child: TextField(
         controller: _searchController,
         autofocus: true,
-        style: TextStyle(
-          color: context.appColors.textPrimary,
-          fontSize: 13,
-        ),
+        style: TextStyle(color: context.appColors.textPrimary, fontSize: 13),
         cursorColor: context.appColors.primary,
         onChanged: (value) {
           setState(() {
@@ -586,15 +574,11 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(13),
-            borderSide: BorderSide(
-              color: context.appColors.border,
-            ),
+            borderSide: BorderSide(color: context.appColors.border),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(13),
-            borderSide: BorderSide(
-              color: context.appColors.primary,
-            ),
+            borderSide: BorderSide(color: context.appColors.primary),
           ),
         ),
       ),
@@ -687,9 +671,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
               cursorColor: context.appColors.primary,
               decoration: InputDecoration(
                 hintText: 'Enter Personal Project name',
-                hintStyle: TextStyle(
-                  color: context.appColors.hintText,
-                ),
+                hintStyle: TextStyle(color: context.appColors.hintText),
                 filled: true,
                 fillColor: context.appColors.inputBackground,
                 contentPadding: const EdgeInsets.symmetric(
@@ -750,9 +732,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
       builder: (context, state) {
         if (state is ProjectLoading) {
           return Center(
-            child: CircularProgressIndicator(
-              color: context.appColors.primary,
-            ),
+            child: CircularProgressIndicator(color: context.appColors.primary),
           );
         }
 
@@ -764,9 +744,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
           return Center(
             child: Text(
               'Loading projects...',
-              style: TextStyle(
-                color: context.appColors.textSecondary,
-              ),
+              style: TextStyle(color: context.appColors.textSecondary),
             ),
           );
         }

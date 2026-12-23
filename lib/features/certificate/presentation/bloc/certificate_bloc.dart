@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -31,7 +32,7 @@ class Areabloc extends Bloc<CertificateEvent, Certificatestate> {
       emit(
         state.copyWith(
           status: CertificateStatus.failure,
-          errorMessage: e.toString().replaceFirst('Exception: ', ''),
+          errorMessage: displayErrorMessage(e),
         ),
       );
     }
@@ -95,7 +96,7 @@ class Areabloc extends Bloc<CertificateEvent, Certificatestate> {
       emit(
         state.copyWith(
           status: CertificateStatus.failure,
-          errorMessage: e.toString().replaceFirst('Exception: ', ''),
+          errorMessage: displayErrorMessage(e),
         ),
       );
     }
