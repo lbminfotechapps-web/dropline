@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/entities/company_admin_entity.dart';
 import '../../domain/usecase/submit_company_admin_usecase.dart';
@@ -95,7 +96,7 @@ class CompanyAdminBloc extends Bloc<CompanyAdminEvent, CompanyAdminState> {
 
       emit(CompanyAdminSuccess(result));
     } catch (e) {
-      emit(CompanyAdminError(e.toString().replaceFirst('Exception: ', '')));
+      emit(CompanyAdminError(displayErrorMessage(e)));
     }
   }
 
@@ -112,7 +113,7 @@ class CompanyAdminBloc extends Bloc<CompanyAdminEvent, CompanyAdminState> {
 
       emit(InvitePeopleSuccess());
     } catch (e) {
-      emit(InvitePeopleError(e.toString().replaceFirst('Exception: ', '')));
+      emit(InvitePeopleError(displayErrorMessage(e)));
     }
   }
 }

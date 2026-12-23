@@ -25,16 +25,16 @@ void openCreatedProjectSetup(
               hideAddEvent: true,
             )
           : ProjectSetupPage(
-        projectId: project.projectId,
-        projectMobile: project.projectMobile,
-        projectName: project.projectName,
-        companyId: project.companyId,
-        companyName: project.companyName,
-        createdById: project.createdById,
-        createdByName: project.createdByName,
-        showCompanyInSubtitle: false,
-        onBackToProject: () => navigator.pop(),
-      ),
+              projectId: project.projectId,
+              projectMobile: project.projectMobile,
+              projectName: project.projectName,
+              companyId: project.companyId,
+              companyName: project.companyName,
+              createdById: project.createdById,
+              createdByName: project.createdByName,
+              showCompanyInSubtitle: false,
+              onBackToProject: () => navigator.pop(),
+            ),
     ),
   );
 }
@@ -226,7 +226,9 @@ class _NewProjectPageState extends State<NewProjectPage> {
           projectId: created.projectId,
           projectName: created.projectName,
           projectType: projectType,
-          companyId: created.companyId.trim().isNotEmpty ? created.companyId : companyId,
+          companyId: created.companyId.trim().isNotEmpty
+              ? created.companyId
+              : companyId,
           companyName: created.companyName.trim().isNotEmpty
               ? created.companyName
               : (_showNewCompany ? companyName : (_companies[companyId] ?? '')),
@@ -254,7 +256,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.appColors.background,
-      appBar: const CustomAppBar(title: 'New project'),
+      appBar: const CustomAppBar(title: 'New Business Project'),
       body: SafeArea(
         top: false,
         child: LayoutBuilder(
@@ -364,7 +366,9 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                             business ? 'Business' : 'Personal',
                                             color: _business == business
                                                 ? context.appColors.primaryText
-                                                : context.appColors.textSecondary,
+                                                : context
+                                                      .appColors
+                                                      .textSecondary,
                                             bold: true,
                                           ),
                                         ),
@@ -411,7 +415,8 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                       child: DropdownButton<String>(
                                         isExpanded: true,
                                         value: _selectedCompanyId,
-                                        dropdownColor: context.appColors.surface,
+                                        dropdownColor:
+                                            context.appColors.surface,
                                         hint: label(
                                           'Select a company',
                                           size: 7,
@@ -426,7 +431,9 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
                                                   fontSize: 7 * s,
-                                                  color: context.appColors.textPrimary,
+                                                  color: context
+                                                      .appColors
+                                                      .textPrimary,
                                                 ),
                                               ),
                                             ),
@@ -598,7 +605,9 @@ class _NewProjectPageState extends State<NewProjectPage> {
                                 vertical: 6 * s,
                               ),
                               decoration: BoxDecoration(
-                                color: context.appColors.surface.withValues(alpha: .6),
+                                color: context.appColors.surface.withValues(
+                                  alpha: .6,
+                                ),
                                 borderRadius: BorderRadius.circular(5 * s),
                               ),
                               child: label(
@@ -624,7 +633,8 @@ class _NewProjectPageState extends State<NewProjectPage> {
                             height: 27 * s,
                             child: FilledButton(
                               style: FilledButton.styleFrom(
-                                backgroundColor: context.appColors.buttonPrimary,
+                                backgroundColor:
+                                    context.appColors.buttonPrimary,
                                 foregroundColor: context.appColors.buttonText,
                                 padding: EdgeInsets.zero,
                                 shape: RoundedRectangleBorder(

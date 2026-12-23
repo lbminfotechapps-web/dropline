@@ -30,7 +30,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
     await tester.enterText(find.byType(TextField).first, 'Test');
-    await tester.enterText(find.byType(TextField).at(1), '0712345678');
+    await tester.enterText(find.byType(TextField).at(1), '7123456789');
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pumpAndSettle();
 
@@ -69,7 +69,7 @@ void main() {
   });
 
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-    testWidgets('Terms dialog uses native controls on $platform', (
+    testWidgets('Terms line toggles agreement on $platform', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(360, 640);
@@ -93,9 +93,12 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('I agree').hitTestable(), findsOneWidget);
       await tester.tap(find.text('I agree'));
       await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      await tester.tap(find.text('I agree to the'));
+      await tester.pump();
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(CupertinoAlertDialog), findsNothing);
       expect(tester.takeException(), isNull);
@@ -128,7 +131,7 @@ void main() {
       await tester.enterText(mobile, '071234567');
       await tester.pump();
       expect(find.byType(TextField), findsNWidgets(2));
-      await tester.enterText(mobile, '0712345678');
+      await tester.enterText(mobile, '7123456789');
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsNWidgets(6));

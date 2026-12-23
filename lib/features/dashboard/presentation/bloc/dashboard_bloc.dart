@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'dart:async';
 
 import 'package:dropline/features/dashboard/domain/usecase/dashboard_usecase.dart';
@@ -58,7 +59,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
   //       state.copyWith(
   //         dashboardStatus: DashboardStatus.failure,
   //         projectList: [],
-  //         errorMessage: e.toString().replaceFirst('Exception: ', ''),
+  //         errorMessage: displayErrorMessage(e),
   //       ),
   //     );
   //   }
@@ -109,7 +110,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       emit(
         state.copyWith(
           punchInStatus: DashboardStatus.failure,
-          errorMessage: e.toString().replaceFirst('Exception: ', ''),
+          errorMessage: displayErrorMessage(e),
         ),
       );
     }

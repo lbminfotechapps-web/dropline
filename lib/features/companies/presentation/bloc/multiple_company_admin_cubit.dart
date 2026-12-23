@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/entities/multiple_company_admin_entity.dart';
 import '../../domain/usecase/submit_multiple_company_admin_usecase.dart';
@@ -27,7 +28,7 @@ class MultipleCompanyAdminCubit extends Cubit<MultipleCompanyAdminState> {
       if (!isClosed) {
         emit(
           MultipleCompanyAdminState(
-            error: error.toString().replaceFirst('Exception: ', ''),
+            error: displayErrorMessage(error),
           ),
         );
       }

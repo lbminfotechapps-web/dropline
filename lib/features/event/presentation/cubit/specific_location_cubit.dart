@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -67,7 +68,7 @@ class SpecificLocationCubit extends Cubit<SpecificLocationState> {
     } catch (e) {
       emit(state.copyWith(
         isLoading: false,
-        error: e.toString(),
+        error: displayErrorMessage(e),
       ));
     }
   }
@@ -106,7 +107,7 @@ class SpecificLocationCubit extends Cubit<SpecificLocationState> {
     } catch (e) {
       emit(state.copyWith(
         isSaving: false,
-        error: e.toString(),
+        error: displayErrorMessage(e),
       ));
 
       return false;

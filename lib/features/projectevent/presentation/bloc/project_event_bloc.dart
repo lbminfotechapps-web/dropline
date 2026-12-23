@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/usecases/get_event_category_usecase.dart';
@@ -81,7 +82,7 @@ class ProjectEventBloc
     } catch (e) {
       emit(
         SubmitEventCategoryError(
-          e.toString().replaceFirst('Exception: ', ''),
+          displayErrorMessage(e),
         ),
       );
     }
@@ -125,7 +126,7 @@ class ProjectEventBloc
       }
       emit(
         GetEventCategoryError(
-          e.toString().replaceFirst('Exception: ', ''),
+          displayErrorMessage(e),
         ),
       );
     }
@@ -180,7 +181,7 @@ class ProjectEventBloc
     } catch (e) {
       emit(
         SubmitEventDataError(
-          e.toString().replaceFirst('Exception: ', ''),
+          displayErrorMessage(e),
         ),
       );
     }

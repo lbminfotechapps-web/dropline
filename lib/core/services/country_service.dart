@@ -41,8 +41,7 @@ class CountryService {
     }
 
     // 2. Detect device region.
-    final deviceCountry =
-        PlatformDispatcher.instance.locale.countryCode;
+    final deviceCountry = PlatformDispatcher.instance.locale.countryCode;
 
     if (_isValid(deviceCountry)) {
       _countryCode = deviceCountry!.toUpperCase();
@@ -62,12 +61,9 @@ class CountryService {
         ),
       );
 
-      final response = await dio.get(
-        'https://ipapi.co/json/',
-      );
+      final response = await dio.get('https://ipapi.co/json/');
 
-      final country =
-          response.data['country_code']?.toString();
+      final country = response.data['country_code']?.toString();
 
       if (_isValid(country)) {
         return country!.toUpperCase();
@@ -80,8 +76,7 @@ class CountryService {
   }
 
   static bool _isValid(String? code) {
-    return code != null &&
-        RegExp(r'^[A-Za-z]{2}$').hasMatch(code);
+    return code != null && RegExp(r'^[A-Za-z]{2}$').hasMatch(code);
   }
 
   static Future<void> updateCountry(String code) async {
@@ -93,9 +88,6 @@ class CountryService {
 
     _countryCode = code.toUpperCase();
 
-    await prefs.setString(
-      _countryKey,
-      _countryCode!,
-    );
+    await prefs.setString(_countryKey, _countryCode!);
   }
 }

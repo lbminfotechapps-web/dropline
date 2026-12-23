@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 
 import 'package:dropline/features/event/domain/entities/event_draft_scope.dart';
 import 'package:dropline/features/event/domain/repositories/location_selection_repository.dart';
@@ -137,7 +138,7 @@ class SelectLocationCubit extends Cubit<SelectLocationState> {
     if (isClosed || request != _requestVersion) return;
 
     emit(SelectLocationState(
-      error: e.toString(),
+      error: displayErrorMessage(e),
     ));
   }
 }
@@ -243,7 +244,7 @@ Future<bool> saveCurrentSelection() async {
 
       emit(state.copyWith(
         isLoadingChildren: false,
-        error: e.toString(),
+        error: displayErrorMessage(e),
       ));
     }
   }
@@ -278,7 +279,7 @@ Future<bool> saveCurrentSelection() async {
 
       emit(state.copyWith(
         isLoadingChildren: false,
-        error: e.toString(),
+        error: displayErrorMessage(e),
       ));
     }
   }
@@ -312,7 +313,7 @@ Future<bool> saveCurrentSelection() async {
 
       emit(state.copyWith(
         isLoadingChildren: false,
-        error: e.toString(),
+        error: displayErrorMessage(e),
       ));
     }
   }

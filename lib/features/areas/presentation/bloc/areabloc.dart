@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'dart:async';
 
 import 'package:dropline/features/areas/domain/usecase/areausecase.dart';
@@ -38,7 +39,7 @@ class Areabloc extends Bloc<Areaevent, Areastate> {
       emit(
         state.copyWith(
           status: Areastatus.failure,
-          errorMessage: e.toString().replaceFirst('Exception: ', ''),
+          errorMessage: displayErrorMessage(e),
         ),
       );
     }

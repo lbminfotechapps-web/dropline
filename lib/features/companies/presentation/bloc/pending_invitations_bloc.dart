@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/entities/company_admin_entity.dart';
 import '../../domain/usecase/get_pending_invitations_usecase.dart';
@@ -36,7 +37,7 @@ class PendingInvitationsBloc
       } catch (error) {
         emit(
           PendingInvitationsState(
-            error: error.toString().replaceFirst('Exception: ', ''),
+            error: displayErrorMessage(error),
           ),
         );
       }

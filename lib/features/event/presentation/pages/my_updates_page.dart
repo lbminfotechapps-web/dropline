@@ -97,7 +97,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
       final userId = (await sl<SecureStorage>().getUserId()).trim();
       if (!mounted || bloc.isClosed) return;
       if (userId.isEmpty) throw StateError('Please sign in again.');
-      bloc.add(GetInvitePeopleEvent(loginUserId: userId,type: 'user-wise'));
+      bloc.add(GetInvitePeopleEvent(loginUserId: userId, type: 'user-wise'));
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1211,59 +1211,63 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                   ),
 
                   Container(
-  width: double.infinity,
-  constraints: BoxConstraints(
-    maxHeight: MediaQuery.sizeOf(context).height * 0.35,
-  ),
-  color: _background,
-  child: SingleChildScrollView(
-    padding: const EdgeInsets.symmetric(horizontal: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _verticalDetail(
-          'Project Name',
-          _recordProjectName(record),
-        ),
+                    width: double.infinity,
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.35,
+                    ),
+                    color: _background,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _verticalDetail(
+                            'Project ',
+                            _recordProjectName(record),
+                          ),
 
-        const SizedBox(height: 10),
+                          const SizedBox(height: 10),
 
-        _verticalDetail(
-          'Area',
-          details['area'] ?? '',
-          maxLines: null,
-        ),
+                          _verticalDetail('Date', details['date'] ?? ''),
 
-        const SizedBox(height: 10),
+                          const SizedBox(height: 10),
 
-        _verticalDetail(
-          'Category',
-          details['category'] ?? '',
-          maxLines: null,
-        ),
+                          _verticalDetail(
+                            'Area',
+                            details['area'] ?? '',
+                            maxLines: null,
+                          ),
 
-        const SizedBox(height: 10),
+                          const SizedBox(height: 10),
 
-        _verticalDetail(
-          'Event',
-          details['event'] ?? '',
-          maxLines: null,
-        ),
+                          _verticalDetail(
+                            'Category',
+                            details['category'] ?? '',
+                            maxLines: null,
+                          ),
 
-        if (details['other']?.isNotEmpty ?? false) ...[
-          const SizedBox(height: 10),
+                          const SizedBox(height: 10),
 
-          _verticalDetail(
-            'Details',
-            details['other'] ?? '',
-            maxLines: null,
-          ),
-        ],
-      ],
-    ),
-  ),
-),
+                          _verticalDetail(
+                            'Event',
+                            details['event'] ?? '',
+                            maxLines: null,
+                          ),
+
+                          if (details['other']?.isNotEmpty ?? false) ...[
+                            const SizedBox(height: 10),
+
+                            _verticalDetail(
+                              'Details',
+                              details['other'] ?? '',
+                              maxLines: null,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             );
@@ -1273,69 +1277,64 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     );
   }
 
-Map<String, String> _recordDetails(EventDraftRecord record) {
-  if (!record.isRemote) {
-    return {
-      'area': record.item.area.trim(),
-      'category': record.item.category.trim(),
-      'event': record.item.event.trim(),
+  Map<String, String> _recordDetails(EventDraftRecord record) {
+    if (!record.isRemote) {
+      return {
+        'area': record.item.area.trim(),
+        'category': record.item.category.trim(),
+        'event': record.item.event.trim(),
+        'other': '',
+      };
+    }
+
+    final details = <String, String>{
+      'area': '',
+      'category': '',
+      'event': '',
       'other': '',
     };
-  }
 
-  final details = <String, String>{
-    'area': '',
-    'category': '',
-    'event': '',
-    'other': '',
-  };
+    final unknown = <String>[];
 
-  final unknown = <String>[];
+    // Split by newline or comma followed by a known field name.
+    final lines = record.areaEventDetails.split(
+      RegExp(
+        r'\r?\n|,\s*(?=(?:area(?: name)?|category(?: name)?|event(?: name)?)\s*:)',
+        caseSensitive: false,
+      ),
+    );
 
-  // Split by newline or comma followed by a known field name.
-  final lines = record.areaEventDetails.split(
-    RegExp(
-      r'\r?\n|,\s*(?=(?:area(?: name)?|category(?: name)?|event(?: name)?)\s*:)',
-      caseSensitive: false,
-    ),
-  );
+    for (final rawLine in lines) {
+      final line = rawLine.trim();
 
-  for (final rawLine in lines) {
-    final line = rawLine.trim();
+      if (line.isEmpty) continue;
 
-    if (line.isEmpty) continue;
+      final separator = line.indexOf(':');
 
-    final separator = line.indexOf(':');
+      if (separator < 0) {
+        unknown.add(line);
+        continue;
+      }
 
-    if (separator < 0) {
-      unknown.add(line);
-      continue;
+      final key = line.substring(0, separator).trim().toLowerCase();
+
+      final value = line.substring(separator + 1).trim();
+
+      if (key == 'area' || key == 'area name') {
+        details['area'] = value;
+      } else if (key == 'category' || key == 'category name') {
+        details['category'] = value;
+      } else if (key == 'event' || key == 'event name') {
+        details['event'] = value;
+      } else {
+        unknown.add(line);
+      }
     }
 
-    final key = line
-        .substring(0, separator)
-        .trim()
-        .toLowerCase();
+    details['other'] = unknown.join('\n').trim();
 
-    final value = line
-        .substring(separator + 1)
-        .trim();
-
-    if (key == 'area' || key == 'area name') {
-      details['area'] = value;
-    } else if (key == 'category' || key == 'category name') {
-      details['category'] = value;
-    } else if (key == 'event' || key == 'event name') {
-      details['event'] = value;
-    } else {
-      unknown.add(line);
-    }
+    return details;
   }
-
-  details['other'] = unknown.join('\n').trim();
-
-  return details;
-}
 
   Widget _verticalDetail(String label, String value, {int? maxLines = 2}) {
     return Row(
@@ -1979,7 +1978,10 @@ Map<String, String> _recordDetails(EventDraftRecord record) {
                               ? Center(
                                   child: TextButton(
                                     onPressed: () => bloc.add(
-                                      GetInvitePeopleEvent(loginUserId: userId,type: 'user-wise'),
+                                      GetInvitePeopleEvent(
+                                        loginUserId: userId,
+                                        type: 'user-wise',
+                                      ),
                                     ),
                                     child: const Text(
                                       'Unable to load people. Tap to retry.',
@@ -2561,157 +2563,190 @@ Map<String, String> _recordDetails(EventDraftRecord record) {
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Stack(children: [
-        Positioned.fill(child: InkWell(
-          onTap: () {
-            if (readOnly || !_selecting) {
-              _open(record);
-              return;
-            }
-            setState(() {
-              if (selected) {
-                _selectedRecords.remove(record);
-              } else {
-                _selectedRecords.add(record);
-              }
-            });
-          },
-          child: photo
-              ? Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (record.file != null)
-                      Image.file(
-                        record.file!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            Icon(Icons.broken_image_outlined, color: _muted),
-                      )
-                    else if (record.remoteUrl case final url?)
-                      Image.network(
-                        url.toString(),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            Icon(Icons.broken_image_outlined, color: _muted),
-                      )
-                    else
-                      Icon(Icons.image_not_supported_outlined, color: _muted),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.center,
-                          end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Colors.black54],
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              : Padding(
-                  padding: EdgeInsets.fromLTRB(9, 9, 9, 25),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: InkWell(
+                onTap: () {
+                  if (readOnly || !_selecting) {
+                    _open(record);
+                    return;
+                  }
+                  setState(() {
+                    if (selected) {
+                      _selectedRecords.remove(record);
+                    } else {
+                      _selectedRecords.add(record);
+                    }
+                  });
+                },
+                child: photo
+                    ? Stack(
+                        fit: StackFit.expand,
                         children: [
-                          Icon(
-                            voice
-                                ? Icons.mic_none_rounded
-                                : record.item.type == EventItemType.pdf
-                                ? Icons.picture_as_pdf_outlined
-                                : Icons.description_outlined,
-                            color: voice
-                                ? context.mutedColor(Color(0xFF9ED4D1))
-                                : _muted,
-                            size: 13,
-                          ),
-                          SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              voice
-                                  ? 'Voice'
-                                  : record.item.type == EventItemType.pdf
-                                  ? 'PDF'
-                                  : 'Note',
-                              maxLines: 1,
-                              style: TextStyle(
+                          if (record.file != null)
+                            Image.file(
+                              record.file!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Icon(
+                                Icons.broken_image_outlined,
                                 color: _muted,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w500,
+                              ),
+                            )
+                          else if (record.remoteUrl case final url?)
+                            Image.network(
+                              url.toString(),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Icon(
+                                Icons.broken_image_outlined,
+                                color: _muted,
+                              ),
+                            )
+                          else
+                            Icon(
+                              Icons.image_not_supported_outlined,
+                              color: _muted,
+                            ),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.center,
+                                end: Alignment.bottomCenter,
+                                colors: [Colors.transparent, Colors.black54],
                               ),
                             ),
                           ),
                         ],
-                      ),
-                      SizedBox(height: 8),
-                      Expanded(
-                        child: voice
-                            ? Center(
-                                child: Icon(
-                                  Icons.graphic_eq_rounded,
-                                  size: 40,
-                                  color: context.mutedColor(Color(0xFF91CECA)),
+                      )
+                    : Padding(
+                        padding: EdgeInsets.fromLTRB(9, 9, 9, 25),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  voice
+                                      ? Icons.mic_none_rounded
+                                      : record.item.type == EventItemType.pdf
+                                      ? Icons.picture_as_pdf_outlined
+                                      : Icons.description_outlined,
+                                  color: voice
+                                      ? context.mutedColor(Color(0xFF9ED4D1))
+                                      : _muted,
+                                  size: 13,
                                 ),
-                              )
-                            : LayoutBuilder(
-                                builder: (context, constraints) => Text(
-                                  record.item.type == EventItemType.note
-                                      ? record.item.text
-                                      : 'Tap to open',
-                                  maxLines: (constraints.maxHeight / 17)
-                                      .floor()
-                                      .clamp(1, 4),
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: context.foregroundColor(
-                                      Colors.white,
+                                SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    voice
+                                        ? 'Voice'
+                                        : record.item.type == EventItemType.pdf
+                                        ? 'PDF'
+                                        : 'Note',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: _muted,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w500,
                                     ),
-                                    fontSize: 12,
-                                    height: 1.35,
-                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                              ),
+                              ],
+                            ),
+                            SizedBox(height: 8),
+                            Expanded(
+                              child: voice
+                                  ? Center(
+                                      child: Icon(
+                                        Icons.graphic_eq_rounded,
+                                        size: 40,
+                                        color: context.mutedColor(
+                                          Color(0xFF91CECA),
+                                        ),
+                                      ),
+                                    )
+                                  : LayoutBuilder(
+                                      builder: (context, constraints) => Text(
+                                        record.item.type == EventItemType.note
+                                            ? record.item.text
+                                            : 'Tap to open',
+                                        maxLines: (constraints.maxHeight / 17)
+                                            .floor()
+                                            .clamp(1, 4),
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: context.foregroundColor(
+                                            Colors.white,
+                                          ),
+                                          fontSize: 12,
+                                          height: 1.35,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                ),
-        )),
-        if (label.isNotEmpty)
-          Positioned(
-            left: 6,
-            bottom: 6,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
-              child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500)),
-            ),
-          ),
-        if (!readOnly && !_selecting && !record.isRemote && record.scope != null && !voice)
-          Positioned(
-            right: 6,
-            bottom: 6,
-            child: Material(
-              color: Colors.black54,
-              shape: const CircleBorder(),
-              child: IconButton(
-                tooltip: 'Edit',
-                icon: const Icon(Icons.edit, color: Colors.white, size: 12),
-                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-                onPressed: () async {
-                  final updated = await _editRecord(record);
-                  if (updated == null || !mounted) return;
-                  setState(() {
-                    final index = _records.indexOf(record);
-                    if (index >= 0) _records[index] = updated;
-                  });
-                },
               ),
             ),
-          ),
-        ]),
+            if (label.isNotEmpty)
+              Positioned(
+                left: 6,
+                bottom: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+            if (!readOnly &&
+                !_selecting &&
+                !record.isRemote &&
+                record.scope != null &&
+                !voice)
+              Positioned(
+                right: 6,
+                bottom: 6,
+                child: Material(
+                  color: Colors.black54,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: 'Edit',
+                    icon: const Icon(Icons.edit, color: Colors.white, size: 12),
+                    constraints: const BoxConstraints(
+                      minWidth: 20,
+                      minHeight: 20,
+                    ),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () async {
+                      final updated = await _editRecord(record);
+                      if (updated == null || !mounted) return;
+                      setState(() {
+                        final index = _records.indexOf(record);
+                        if (index >= 0) _records[index] = updated;
+                      });
+                    },
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

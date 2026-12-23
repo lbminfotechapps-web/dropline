@@ -1,3 +1,4 @@
+import 'package:dropline/core/utility/error_message.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../domain/entities/sub_company_entity.dart';
 import '../../domain/usecase/get_sub_companies_usecase.dart';
@@ -51,7 +52,7 @@ class FindCompanyBloc extends Bloc<SearchSubCompanies, FindCompanyState> {
         if (request == _request && !emit.isDone)
           emit(
             FindCompanyState(
-              error: error.toString().replaceFirst('Exception: ', ''),
+              error: displayErrorMessage(error),
             ),
           );
       }
