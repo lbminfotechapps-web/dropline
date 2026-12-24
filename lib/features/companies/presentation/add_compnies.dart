@@ -1,6 +1,7 @@
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
+import 'package:dropline/core/router/bottom_navigation.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -400,7 +401,7 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
     final canAddTrade = !busy && _tradeError == null;
     final canSelectTrade = canAddTrade && _trades.isNotEmpty;
 
-    return Scaffold(
+    return WorkspaceDirectExit(child: Scaffold(
       backgroundColor: _background,
       appBar: CustomAppBar(
         title: 'Add company',
@@ -684,6 +685,6 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
           ),
         ),
       ),
-    );
+    ));
   }
 }

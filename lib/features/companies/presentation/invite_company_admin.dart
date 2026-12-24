@@ -1,9 +1,12 @@
-import 'package:dropline/core/theme/appcolors.dart';
+
 import 'package:dropline/core/theme/app_theme.dart';
 import 'dart:async';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
+import 'package:dropline/core/router/app_router.dart';
+import 'package:dropline/core/router/bottom_navigation.dart';
+import 'package:go_router/go_router.dart';
 import 'bloc/company_admin_bloc.dart';
 import 'dart:convert';
 import 'package:dio/dio.dart';
@@ -180,7 +183,13 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Invitation created successfully.')),
       );
-      Navigator.of(context).pop();
+      final workspace = WorkspaceExitScope.maybeOf(context);
+      if (workspace == null) {
+        context.go(AppRouter.me);
+      } else {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        workspace.goToWorkspace();
+      }
     }
   }
 
@@ -310,7 +319,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return WorkspaceDirectExit(child: Scaffold(
       backgroundColor: context.appColors.background,
       appBar: CustomAppBar(title: widget.title),
       body: SafeArea(
@@ -656,6 +665,6 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
           },
         ),
       ),
-    );
+    ));
   }
 }
