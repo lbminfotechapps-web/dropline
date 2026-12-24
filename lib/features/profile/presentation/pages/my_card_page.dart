@@ -168,13 +168,13 @@ class _MyCardPageState extends State<MyCardPage> {
           : response.data;
       final success = data is Map && data['status'] == true;
       final message = data is Map ? data['message']?.toString().trim() : null;
-      _message(
-        message != null && message.isNotEmpty
-            ? message
-            : success
-            ? 'Profile shared successfully.'
-            : 'Unable to share profile.',
-      );
+      if (!success) {
+        _message(
+          message != null && message.isNotEmpty
+              ? message
+              : 'Unable to share profile.',
+        );
+      }
     } catch (_) {
       if (mounted) _message('Unable to share the selected details. Try again.');
     } finally {

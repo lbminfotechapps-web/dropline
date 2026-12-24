@@ -233,11 +233,7 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
           ),
           child: Row(
             children: [
-              Icon(
-                icon,
-                size: 26,
-                color: context.appColors.iconColor,
-              ),
+              Icon(icon, size: 26, color: context.appColors.iconColor),
 
               const SizedBox(width: 14),
 
@@ -522,16 +518,11 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
     return TextFormField(
       controller: controller,
       autofocus: autofocus,
-      style: TextStyle(
-        color: context.appColors.textPrimary,
-        fontSize: 14,
-      ),
+      style: TextStyle(color: context.appColors.textPrimary, fontSize: 14),
       cursorColor: context.appColors.primary,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(
-          color: context.appColors.textSecondary,
-        ),
+        hintStyle: TextStyle(color: context.appColors.textSecondary),
         filled: true,
         fillColor: context.appColors.surface,
         contentPadding: const EdgeInsets.symmetric(
@@ -540,7 +531,9 @@ class _AddCertificateScreenState extends State<AddCertificateScreen> {
         ),
         border: _inputBorder(),
         enabledBorder: _inputBorder(),
-        focusedBorder: _inputBorder(color: context.appColors.inputFocusedBorder),
+        focusedBorder: _inputBorder(
+          color: context.appColors.inputFocusedBorder,
+        ),
         errorBorder: _inputBorder(color: AppColors.error),
       ),
       validator: requiredField

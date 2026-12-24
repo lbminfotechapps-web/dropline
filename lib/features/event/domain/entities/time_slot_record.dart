@@ -16,6 +16,7 @@ class TimeSlotRecord {
     this.name = '',
     this.note = '',
     this.areaEventDetails = '',
+    this.createdBy = '',
     this.fileUrl,
   });
 
@@ -35,6 +36,7 @@ class TimeSlotRecord {
   final String name;
   final String note;
   final String areaEventDetails;
+  final String createdBy;
   final Uri? fileUrl;
 
   String get uniqueId => '$eventId-${type.name}-$id';

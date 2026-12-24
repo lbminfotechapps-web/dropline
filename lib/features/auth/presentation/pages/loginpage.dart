@@ -213,6 +213,10 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     if (mounted) {
       setState(() => _agreed = accepted == true);
+      FocusManager.instance.primaryFocus?.unfocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) FocusManager.instance.primaryFocus?.unfocus();
+      });
     }
   }
 
@@ -473,9 +477,10 @@ class _LoginScreenState extends State<LoginScreen> {
     required TextInputType keyboardType,
     bool isMobile = false,
   }) {
-    final dialCode = isMobile
-        ? CountryService.countryForCode(CountryService.countryCode)?.dialCode
+    final country = isMobile
+        ? CountryService.countryForCode(CountryService.countryCode)
         : null;
+    final dialCode = country?.dialCode;
     return Container(
       height: 60,
       decoration: BoxDecoration(
@@ -491,11 +496,26 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Row(
         children: [
           SizedBox(
-            width: dialCode == null ? 49 : 60,
+            width: dialCode == null ? 49 : 92,
             child: dialCode == null
                 ? Icon(icon, color: context.appColors.textSecondary, size: 21)
                 : Center(
-                    child: Text(dialCode, style: context.appText.bodyMedium),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (country?.flagUri case final flagUri?) ...[
+                          Image.asset(
+                            flagUri,
+                            package: 'country_code_picker',
+                            width: 24,
+                            height: 16,
+                            fit: BoxFit.cover,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(dialCode, style: context.appText.bodyMedium),
+                      ],
+                    ),
                   ),
           ),
 

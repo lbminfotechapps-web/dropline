@@ -154,57 +154,57 @@ class Certificatedatasource {
     return SharedProfileResponseModel.fromJson(responseJson);
   }
 
-  // Future<void> shareCertificateInvite(Map<String, dynamic> formData) async {
-  //   try {
-  //     final requestData = FormData.fromMap(formData);
-  //     assert(() {
-  //       for (final field in requestData.fields) {
-  //         debugPrint('Certificate share ${field.key}: ${field.value}');
-  //       }
-  //       for (final file in requestData.files) {
-  //         debugPrint(
-  //           'Certificate share ${file.key}: filename=${file.value.filename}, '
-  //           'size=${file.value.length}, contentType=${file.value.contentType}',
-  //         );
-  //       }
-  //       return true;
-  //     }());
-  //     final response = await dioClient.client.post(
-  //       ApiClient.submitCertificate,
-  //       data: requestData,
-  //     );
+  Future<void> shareCertificateInvite(Map<String, dynamic> formData) async {
+    try {
+      final requestData = FormData.fromMap(formData);
+      assert(() {
+        for (final field in requestData.fields) {
+          debugPrint('Certificate share ${field.key}: ${field.value}');
+        }
+        for (final file in requestData.files) {
+          debugPrint(
+            'Certificate share ${file.key}: filename=${file.value.filename}, '
+            'size=${file.value.length}, contentType=${file.value.contentType}',
+          );
+        }
+        return true;
+      }());
+      final response = await dioClient.client.post(
+        ApiClient.submitCertificateInvite,
+        data: requestData,
+      );
 
-  //     print('Certificate add API URL: ${response.requestOptions.uri}');
-  //     print('Certificate response: ${response.data}');
+      print('Certificate add API URL: ${response.requestOptions.uri}');
+      print('Certificate response: ${response.data}');
 
-  //     final dynamic data = response.data;
-  //     final dynamic decoded = data is String ? jsonDecode(data) : data;
+      final dynamic data = response.data;
+      final dynamic decoded = data is String ? jsonDecode(data) : data;
 
-  //     if (decoded is! Map) {
-  //       throw const FormatException('Invalid certificate response format');
-  //     }
+      if (decoded is! Map) {
+        throw const FormatException('Invalid certificate response format');
+      }
 
-  //     final jsonData = Map<String, dynamic>.from(decoded);
+      final jsonData = Map<String, dynamic>.from(decoded);
 
-  //     if (jsonData['status'] != true) {
-  //       throw Exception(
-  //         jsonData['message']?.toString() ?? 'Failed to save certificate',
-  //       );
-  //     }
-  //   } on DioException catch (e) {
-  //     print('certificate API error: ${e.message}');
-  //     print('Response: ${e.response?.data}');
-  //     print('HTTP status: ${e.response?.statusCode}');
+      if (jsonData['status'] != true) {
+        throw Exception(
+          jsonData['message']?.toString() ?? 'Failed to save certificate',
+        );
+      }
+    } on DioException catch (e) {
+      print('certificate API error: ${e.message}');
+      print('Response: ${e.response?.data}');
+      print('HTTP status: ${e.response?.statusCode}');
 
-  //     final responseData = e.response?.data;
+      final responseData = e.response?.data;
 
-  //     final errorMessage = responseData is Map
-  //         ? responseData['message']?.toString()
-  //         : null;
+      final errorMessage = responseData is Map
+          ? responseData['message']?.toString()
+          : null;
 
-  //     throw Exception(
-  //       errorMessage ?? e.message ?? 'Failed to save certificate',
-  //     );
-  //   }
-  // }
+      throw Exception(
+        errorMessage ?? e.message ?? 'Failed to save certificate',
+      );
+    }
+  }
 }

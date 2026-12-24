@@ -661,10 +661,6 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
             _submitting = false;
           });
 
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Area saved successfully.')),
-          );
-
           _returnToWorkspace();
         } else if (state.status == Areastatus.failure) {
           setState(() {
@@ -685,7 +681,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
         child: Scaffold(
           backgroundColor: context.backgroundColor(_bg),
           appBar: CustomAppBar(
-            title: 'Areas 2221',
+            title: 'Areas',
             subtitle: widget.projectName,
             onBackPressed: _requestWorkspace,
             actions: [

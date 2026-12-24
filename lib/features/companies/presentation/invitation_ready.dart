@@ -105,15 +105,6 @@ class _InvitationReadyPageState extends State<InvitationReadyPage> {
       );
       if (!mounted) return;
       setState(() => _updatedAdmin = updated);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Color(0xFF2E7D32),
-          content: Text(
-            'Invitation updated successfully.',
-            style: TextStyle(color: Colors.white),
-          ),
-        ),
-      );
       action?.call();
       if (mounted) context.go(AppRouter.me);
     } catch (error) {

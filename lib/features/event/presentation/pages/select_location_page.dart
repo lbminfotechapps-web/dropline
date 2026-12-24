@@ -227,9 +227,6 @@ class _SelectLocationPageState extends State<SelectLocationPage> {
       //     ),
       //   ),
       // );
-      AppToast.success(
-        'Time slot ${currentScope.timeSlotId} printed and cleared successfully',
-      );
 
       // Navigate to fresh screen.
       context.go('/dashboard');

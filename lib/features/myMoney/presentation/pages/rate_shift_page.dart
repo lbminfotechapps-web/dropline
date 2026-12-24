@@ -123,7 +123,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
     );
     if (!mounted) return;
     if (choice == 'save') {
-      await _saveRateAndShift(leaveAfterSave: true);
+      await _saveRateAndShift();
     } else if (choice == 'cancel') {
       _popPage();
     }
@@ -1090,7 +1090,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
   // VALIDATION AND SAVE
   // ==========================================
 
-  Future<void> _saveRateAndShift({bool leaveAfterSave = false}) async {
+  Future<void> _saveRateAndShift() async {
     if (_saving) return;
     FocusScope.of(context).unfocus();
 
@@ -1228,68 +1228,11 @@ class _RateShiftPageState extends State<RateShiftPage> {
 
       if (!mounted) return;
 
-      if (leaveAfterSave) {
-        if (cacheFailed) {
-          _showMessage(
-            'Rate and shift saved, but the local earnings cache could not be updated.',
-          );
-        }
-        _popPage(true);
-        return;
+      if (cacheFailed) {
+        _showMessage(
+          'Rate and shift saved, but the local earnings cache could not be updated.',
+        );
       }
-
-      final dialogCardColor = cardColor;
-      final dialogPrimaryColor = primaryColor;
-      final dialogTextColor = textColor;
-      final dialogSelectedTextColor = selectedTextColor;
-      final navigator = Navigator.of(context, rootNavigator: true);
-      final successRoute = DialogRoute<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) {
-          return AlertDialog(
-            backgroundColor: dialogCardColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
-            title: Icon(
-              Icons.check_circle_rounded,
-              color: dialogPrimaryColor,
-              size: 60,
-            ),
-            content: Text(
-              cacheFailed
-                  ? 'Rate and shift saved, but the local earnings cache could not be updated.'
-                  : 'Rate and shift saved successfully.',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.bodyMedium.copyWith(color: dialogTextColor),
-            ),
-            actionsAlignment: MainAxisAlignment.center,
-            actions: [
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: dialogPrimaryColor,
-                  foregroundColor: dialogSelectedTextColor,
-                ),
-                onPressed: () {
-                  Navigator.pop(dialogContext);
-                },
-                child: Text(
-                  'OK',
-                  style: AppTextStyles.buttonSmall.copyWith(
-                    color: dialogSelectedTextColor,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      );
-      await navigator.push(successRoute);
-      await successRoute.completed;
-
-      if (!mounted) return;
-
       _popPage(true);
     } catch (e) {
       if (!mounted) return;

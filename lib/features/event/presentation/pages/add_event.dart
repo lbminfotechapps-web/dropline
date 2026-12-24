@@ -622,7 +622,6 @@ class _AddEventPageState extends State<AddEventPage> {
       await FileImage(file).evict();
       if (!mounted) return;
       setState(() => _previewVersion++);
-      _message('Photo changes saved on this device.');
     }
   }
 
@@ -645,7 +644,6 @@ class _AddEventPageState extends State<AddEventPage> {
       );
       if (saved == true && mounted) {
         setState(() => _previewVersion++);
-        _message('PDF changes saved on this device.');
       }
     } catch (_) {
       _message('Unable to open PDF. Please try again.');
@@ -729,7 +727,6 @@ class _AddEventPageState extends State<AddEventPage> {
         _selectedItemIds.removeAll(scope.selectedItemIds!);
         _attachmentValidationAttempted = false;
       });
-      _message('Event added successfully.');
     } catch (e, stackTrace) {
       debugPrint('ADD EVENT ERROR: $e');
       debugPrintStack(stackTrace: stackTrace);

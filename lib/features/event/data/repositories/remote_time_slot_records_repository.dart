@@ -84,6 +84,8 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
       yield TimeSlotRecord(
         id: '$projectId:$eventId:file:${_text(file['file_id'])}',
         projectId: projectId,
+        projectName: _text(event['project_name']),
+        createdBy: _text(file['created_by']),
         type: type,
         date: _recordDate(file, event, date, resultTime),
         categoryId: categoryId,
@@ -105,6 +107,8 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
       yield TimeSlotRecord(
         id: '$projectId:$eventId:note:${_text(note['note_id'])}',
         projectId: projectId,
+        projectName: _text(event['project_name']),
+        createdBy: _text(note['created_by']),
         type: TimeSlotRecordType.note,
         date: _recordDate(note, event, date, resultTime),
         categoryId: categoryId,

@@ -45,7 +45,7 @@ void main() {
                         'fld_time': '15:45:00',
                         'area_event_det': 'Level 3 · Safety check',
                         'files': [
-                          {'file_id': '1', 'type': 'IMAGE', 'created_date': '2026-12-10 09:42:00'},
+                          {'file_id': '1', 'type': 'IMAGE', 'created_date': '2026-12-10 09:42:00', 'created_by': 'Suraj'},
                           {
                             'file_id': '2',
                             'type': 'PDF',
@@ -94,6 +94,8 @@ void main() {
       await tester.ensureVisible(tile);
       await tester.tap(tile);
       await tester.pumpAndSettle();
+      expect(find.text('10 Dec 2026'), findsOneWidget);
+      if (preview == 'Photo') expect(find.text('Suraj'), findsOneWidget);
       expect(
         find.descendant(of: find.byType(AppBar), matching: find.text(preview)),
         findsOneWidget,

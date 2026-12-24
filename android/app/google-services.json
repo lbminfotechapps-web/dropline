@@ -1,0 +1,238 @@
+{
+  "project_info": {
+    "project_number": "821762050167",
+    "project_id": "kotlin-2024-b04d4",
+    "storage_bucket": "kotlin-2024-b04d4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821762050167:android:3235fe5180103851391e72",
+        "android_client_info": {
+          "package_name": "com.daftariseeds.agro"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1HsZsQvFv-l5hF18PiVVCHBSi--p1Rfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821762050167:android:076750784da58197391e72",
+        "android_client_info": {
+          "package_name": "com.deaconscropscience.kotlin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1HsZsQvFv-l5hF18PiVVCHBSi--p1Rfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821762050167:android:2187a4d0e1bfb8b2391e72",
+        "android_client_info": {
+          "package_name": "com.hanvikaorganicinnovations.kotlin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1HsZsQvFv-l5hF18PiVVCHBSi--p1Rfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821762050167:android:01caca0e40490f90391e72",
+        "android_client_info": {
+          "package_name": "com.jainoswal.jainoswalkotlin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1HsZsQvFv-l5hF18PiVVCHBSi--p1Rfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821762050167:android:3024e809f0cfb608391e72",
+        "android_client_info": {
+          "package_name": "com.jetpackhanvikaorganic.kotlin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1HsZsQvFv-l5hF18PiVVCHBSi--p1Rfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821762050167:android:5408fa65d03c232a391e72",
+        "android_client_info": {
+          "package_name": "com.lbm.dropline"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1HsZsQvFv-l5hF18PiVVCHBSi--p1Rfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821762050167:android:c1cf7a78daca4180391e72",
+        "android_client_info": {
+          "package_name": "com.paras.dealer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1HsZsQvFv-l5hF18PiVVCHBSi--p1Rfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821762050167:android:777351c9a6a03ad3391e72",
+        "android_client_info": {
+          "package_name": "com.paras.plumber"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1HsZsQvFv-l5hF18PiVVCHBSi--p1Rfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821762050167:android:2fa4489613f8d361391e72",
+        "android_client_info": {
+          "package_name": "com.pawanagro.kotlin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1HsZsQvFv-l5hF18PiVVCHBSi--p1Rfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821762050167:android:6b05ba75741a6196391e72",
+        "android_client_info": {
+          "package_name": "com.renaissance.ferto"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1HsZsQvFv-l5hF18PiVVCHBSi--p1Rfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821762050167:android:a9f1fd03d33a3c1d391e72",
+        "android_client_info": {
+          "package_name": "com.sandhyachem.kotlin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1HsZsQvFv-l5hF18PiVVCHBSi--p1Rfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:821762050167:android:39d4ed7f2a92a9fc391e72",
+        "android_client_info": {
+          "package_name": "com.syndicateagri.kotlin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1HsZsQvFv-l5hF18PiVVCHBSi--p1Rfc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

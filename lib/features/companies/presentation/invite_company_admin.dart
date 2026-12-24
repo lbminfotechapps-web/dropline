@@ -62,6 +62,11 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
   String? _mobileError;
   int _mobileRequest = 0;
 
+  bool get _isTeamMember => _roles.any(
+    (role) => role['id'] == _roleId &&
+        role['name']?.trim().toLowerCase() == 'team member',
+  );
+
   void _mobileChanged(String number) {
     final request = ++_mobileRequest;
     setState(() {
@@ -180,9 +185,6 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
       ).showSnackBar(SnackBar(content: Text(state.message)));
     } else if (state is InvitePeopleSuccess) {
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Invitation created successfully.')),
-      );
       final workspace = WorkspaceExitScope.maybeOf(context);
       if (workspace == null) {
         context.go(AppRouter.me);
@@ -294,7 +296,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
       setState(() {
         _tasks = tasks;
         for (final task in tasks) {
-          _permissions[task['id']!] = true;
+          _permissions[task['id']!] = !_isTeamMember;
         }
         _loadingTasks = false;
       });
@@ -587,10 +589,11 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                                     child: FittedBox(
                                       child: Switch(
                                         value: _permissions[task['id']]!,
-                                        onChanged: (value) => setState(
-                                          () =>
-                                              _permissions[task['id']!] = value,
-                                        ),
+                                        onChanged: _isTeamMember
+                                            ? null
+                                            : (value) => setState(
+                                                () => _permissions[task['id']!] = value,
+                                              ),
                                         activeThumbColor: Colors.white,
                                         activeTrackColor:
                                             context.appColors.buttonPrimary,

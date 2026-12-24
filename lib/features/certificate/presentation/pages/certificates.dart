@@ -18,7 +18,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
-
 enum CertificateFilter { All, Expired, Expiring }
 
 class CertificatesScreen extends StatefulWidget {
@@ -32,7 +31,7 @@ class CertificatesScreen extends StatefulWidget {
 
 class _CertificatesScreenState extends State<CertificatesScreen> {
   final TextEditingController _searchController = TextEditingController();
-
+  bool _isShareRequest = false;
   CertificateFilter _selectedFilter = CertificateFilter.All;
   bool _selectionMode = false;
   bool _showSearch = false;
@@ -97,6 +96,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   }
 
   void _toggleSelectionMode() {
+    if (_sharing || _loading) return;
     setState(() {
       _selectionMode = !_selectionMode;
 
@@ -111,39 +111,66 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     required List<CertificateEntity> certificates,
     required String userId,
   }) async {
+    if (!mounted || certificates.isEmpty) return;
+
     final certificateIds = certificates
         .map((item) => item.certificateId)
-        .toList();
+        .join(',');
+    if (certificates.any(_isCertificateExpired)) {
+      throw Exception('Expired certificates cannot be shared.');
+    }
+    final Map<String, dynamic> jsonData = {
+      'login_user_id': userId,
+      'certifictae_id': certificateIds,
+      'invite_to_id': person.userId,
+      'admin_owner_name': person.name,
+      'mobile_no': person.mobileNo,
+    };
 
-    debugPrint('Login User ID: $userId');
-    debugPrint('Receiver User ID: ${person.userId}');
-    debugPrint('Certificate IDs: $certificateIds');
+    setState(() {
+      _isShareRequest = true;
+      _sharing = true;
+    });
 
-    // TODO:
-    // Call your certificate sharing API here.
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Certificate sharing API is not connected.'),
-      ),
-    );
+    // Call Certificate Share Event
+    context.read<Areabloc>().add(ShareCertificateInvite(jsonData: jsonData));
   }
 
   Future<void> _shareSelected() async {
+    if (_sharing || _loading) {
+      return;
+    }
+
     final selected = _certificates
-        .where((item) => _selectedIds.contains(item.certificateId))
+        .where(
+          (item) =>
+              _selectedIds.contains(item.certificateId) &&
+              !_isCertificateExpired(item),
+        )
         .toList();
 
-    if (selected.isEmpty || _sharing) return;
+    if (selected.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a valid certificate to share.'),
+        ),
+      );
 
-    setState(() => _sharing = true);
+      return;
+    }
+
+    setState(() {
+      _sharing = true;
+    });
 
     try {
       final userId = await sl<SecureStorage>().getUserId();
 
       if (!mounted) return;
+
+      if (userId.trim().isEmpty) {
+        throw Exception('Login user not available');
+      }
 
       final person = await _showInvitePeopleBottomSheet(
         userId: userId,
@@ -160,12 +187,19 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     } catch (e) {
       if (!mounted) return;
 
+      setState(() {
+        _isShareRequest = false;
+        _sharing = false;
+      });
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Unable to share certificates: $e')),
       );
     } finally {
-      if (mounted) {
-        setState(() => _sharing = false);
+      if (mounted && !_isShareRequest) {
+        setState(() {
+          _sharing = false;
+        });
       }
     }
   }
@@ -309,7 +343,10 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                                   child: TextButton(
                                     onPressed: () {
                                       bloc.add(
-                                          GetInvitePeopleEvent(loginUserId: userId,type: 'user-wise'),
+                                        GetInvitePeopleEvent(
+                                          loginUserId: userId,
+                                          type: 'user-wise',
+                                        ),
                                       );
                                     },
                                     child: const Text(
@@ -415,6 +452,52 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
   Widget build(BuildContext context) {
     return BlocListener<Areabloc, Certificatestate>(
       listener: (context, state) {
+        // ============================================
+        // SHARE CERTIFICATE RESPONSE
+        // ============================================
+
+        if (_isShareRequest) {
+          if (state.status == CertificateStatus.loading) {
+            return;
+          }
+
+          if (state.status == CertificateStatus.success) {
+            setState(() {
+              _sharing = false;
+              _isShareRequest = false;
+              _selectionMode = false;
+              _selectedIds.clear();
+            });
+
+            return;
+          }
+
+          if (state.status == CertificateStatus.failure) {
+            setState(() {
+              _sharing = false;
+              _isShareRequest = false;
+            });
+
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  state.errorMessage ?? 'Unable to share certificates.',
+                ),
+                backgroundColor: Colors.red,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+
+            return;
+          }
+
+          return;
+        }
+
+        // ============================================
+        // GET CERTIFICATE LIST RESPONSE
+        // ============================================
+
         if (state.status == CertificateStatus.success) {
           setState(() {
             _loading = false;
@@ -450,7 +533,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
               },
             ),
             TextButton(
-              onPressed: _toggleSelectionMode,
+              onPressed: _sharing || _loading ? null : _toggleSelectionMode,
               child: Text(
                 _selectionMode ? 'Cancel' : 'Select',
                 style: TextStyle(
@@ -521,17 +604,15 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
-  List<InvitePeopleEntity> _getInvitePeople(
-  SubCompanyState state,
-) {
-  debugPrint('Invite People State: ${state.runtimeType}');
+  List<InvitePeopleEntity> _getInvitePeople(SubCompanyState state) {
+    debugPrint('Invite People State: ${state.runtimeType}');
 
-  if (state is GetInvitePeopleSuccess) {
-    return state.response.result;
+    if (state is GetInvitePeopleSuccess) {
+      return state.response.result;
+    }
+
+    return [];
   }
-
-  return [];
-}
 
   Widget _buildInvitePersonTile({
     required InvitePeopleEntity person,
@@ -687,11 +768,17 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     return Expanded(
       child: InkWell(
         onTap: () {
-          if (_loading || filter == _selectedFilter) return;
+          if (_loading || _sharing || filter == _selectedFilter) {
+            return;
+          }
+
           setState(() {
             _selectedFilter = filter;
+
+            // Clear previous selections
             _selectedIds.clear();
           });
+
           _loadCertificates();
         },
         borderRadius: BorderRadius.circular(14),
@@ -790,6 +877,10 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
     );
   }
 
+  bool _isCertificateExpired(CertificateEntity certificate) {
+    return certificate.isExpired();
+  }
+
   // ----------------------------------------------------
   // CERTIFICATE LIST
   // ----------------------------------------------------
@@ -803,6 +894,7 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
       itemBuilder: (context, index) {
         final item = items[index];
         final isSelected = _selectedIds.contains(item.certificateId);
+        final isExpired = _isCertificateExpired(item);
         final documentUrl = certificateDocumentUrl(item.certificateFile);
         final imagePath = (Uri.tryParse(documentUrl)?.path ?? '').toLowerCase();
         final isImage = RegExp(
@@ -812,7 +904,21 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
         return InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () {
+            if (_sharing) return;
+
             if (_selectionMode) {
+              // Prevent expired certificate selection
+              if (isExpired) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Expired certificates cannot be shared.'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+
+                return;
+              }
+
               setState(() {
                 if (isSelected) {
                   _selectedIds.remove(item.certificateId);
@@ -825,8 +931,10 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('No document is available.')),
                 );
+
                 return;
               }
+
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => _CertificateDocumentPage(
@@ -903,13 +1011,19 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                       ),
                       if (item.expiryDate.isNotEmpty) ...[
                         const SizedBox(height: 4),
+
                         Text(
-                          'Expiry: ${item.expiryDate}',
+                          isExpired
+                              ? 'Expired: ${item.expiryDate}'
+                              : 'Expiry: ${item.expiryDate}',
                           style: TextStyle(
-                            color: context.mutedColor(
-                              AppColors.certificateTextSecondary,
-                            ),
                             fontSize: 11,
+                            fontWeight: isExpired
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                            color: isExpired
+                                ? Colors.red
+                                : context.appColors.textSecondary,
                           ),
                         ),
                       ],
@@ -918,14 +1032,24 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                 ),
 
                 if (_selectionMode)
-                  Icon(
-                    isSelected
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    color: isSelected
-                        ? context.appColors.primary
-                        : context.appColors.iconColor,
-                  )
+                  if (isExpired)
+                    Tooltip(
+                      message: 'Expired certificates cannot be shared',
+                      child: Icon(
+                        Icons.lock_outline_rounded,
+                        size: 22,
+                        color: context.appColors.disabledText,
+                      ),
+                    )
+                  else
+                    Icon(
+                      isSelected
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      color: isSelected
+                          ? context.appColors.primary
+                          : context.appColors.iconColor,
+                    )
                 else
                   Icon(
                     Icons.chevron_right_rounded,
@@ -948,8 +1072,10 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
       width: double.infinity,
       height: 52,
       child: ElevatedButton.icon(
-        onPressed: _selectionMode
-            ? (_selectedIds.isEmpty || _sharing ? null : _shareSelected)
+        onPressed: _sharing || _loading
+            ? null
+            : _selectionMode
+            ? (_selectedIds.isEmpty ? null : _shareSelected)
             : () async {
                 final result = await context.push('/addCertifiate');
 
@@ -968,10 +1094,21 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
             borderRadius: BorderRadius.circular(15),
           ),
         ),
-        icon: Icon(
-          _selectionMode ? Icons.share_outlined : Icons.add_rounded,
-          size: 22,
-        ),
+
+        icon: _sharing
+            ? SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: context.appColors.disabledText,
+                ),
+              )
+            : Icon(
+                _selectionMode ? Icons.share_outlined : Icons.add_rounded,
+                size: 22,
+              ),
+
         label: Text(
           _sharing
               ? 'Sharing certificates...'
