@@ -11,12 +11,21 @@ class CertificateUsecase {
     return await certificateRepository.storeCertificateData(jsonData);
   }
 
-  Future<List<CertificateModel>> getCertificateList(String userId,String type) {
-    return certificateRepository.getCertificateList(userId,type);
+  Future<List<CertificateModel>> getCertificateList(
+    String userId,
+    String type,
+  ) {
+    return certificateRepository.getCertificateList(userId, type);
   }
 
+  Future<SharedProfileResponseModel> getSentReceivedCardList(
+    String userId,
+    String type,
+  ) {
+    return certificateRepository.getSentReceivedCardList(userId, type);
+  }
 
-    Future<SharedProfileResponseModel> getSentReceivedCardList(String userId,String type) {
-    return certificateRepository.getSentReceivedCardList(userId,type);
+  Future<void> shareCertificateInvite(Map<String, dynamic> jsonData) {
+    return certificateRepository.shareCertificateInvite(jsonData);
   }
 }

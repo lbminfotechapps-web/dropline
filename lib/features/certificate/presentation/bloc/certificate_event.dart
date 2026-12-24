@@ -26,7 +26,6 @@ class GetCertificateEvent extends CertificateEvent {
   List<Object?> get props => [userId, type];
 }
 
-
 class GetSentReceivedCardEvent extends CertificateEvent {
   final String userId;
   final String type;
@@ -35,4 +34,13 @@ class GetSentReceivedCardEvent extends CertificateEvent {
 
   @override
   List<Object?> get props => [userId, type];
+}
+
+class ShareCertificateInvite extends CertificateEvent {
+  final Map<String, dynamic> jsonData;
+
+  const ShareCertificateInvite({required this.jsonData});
+
+  @override
+  List<Object?> get props => [jsonData];
 }

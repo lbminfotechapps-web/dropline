@@ -1,4 +1,4 @@
-import 'package:dropline/core/theme/app_theme.dart';
+﻿import 'package:dropline/core/theme/app_theme.dart';
 import 'package:country_code_picker/country_code_picker.dart';
 import 'package:dropline/core/services/country_service.dart';
 import 'package:dropline/core/router/app_router.dart';
@@ -29,8 +29,10 @@ class MyProfilePage extends StatefulWidget {
   State<MyProfilePage> createState() => _MyProfilePageState();
 }
 
+
 class _MyProfilePageState extends State<MyProfilePage> {
   ProfileOption? _country;
+  bool _workCountryIsDefault = true;
   ProfileOption? _jobTitle;
   String _kinPhoneCountryCode = 'GB';
   String _kinDialCode = '+44';
@@ -89,6 +91,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
         setState(() {
           _details = update.details;
           _country = _savedOption(update.countryId, cached!.countryName);
+          _workCountryIsDefault = _country == null;
           _jobTitle = _savedOption(update.jobTradeId, cached.jobTradeName);
           _savedAddressCountry = _savedOption(
             update.details.addressCountryId,
@@ -155,7 +158,9 @@ class _MyProfilePageState extends State<MyProfilePage> {
       );
       if (profile.countryId != null) {
         _country = _savedOption(profile.countryId!, profile.country);
+        _workCountryIsDefault = _country == null;
       }
+      _applyDefaultWorkCountry();
       if (profile.jobTradeId != null) {
         _jobTitle = _savedOption(profile.jobTradeId!, profile.jobTrade);
       }
@@ -184,13 +189,33 @@ class _MyProfilePageState extends State<MyProfilePage> {
   ProfileOption? _savedOption(String id, String name) =>
       id.isEmpty ? null : ProfileOption(id: id, name: name.isEmpty ? id : name);
 
+  CountryCode get _defaultWorkCountry {
+    final savedCode = _details?.countrycode.trim() ?? '';
+    final savedCountry = savedCode.startsWith('+')
+        ? CountryCode.tryFromDialCode(savedCode)
+        : CountryService.countryForCode(savedCode);
+    return savedCountry ??
+        CountryService.countryForCode(CountryService.countryCode) ??
+        CountryCode.fromCountryCode('GB');
+  }
+
   String? get _workCountryCode =>
       CountryService.codeForCountryName(_country?.name ?? '') ??
-      CountryService.countryCode;
+      _defaultWorkCountry.code;
 
   void _applyDefaultWorkCountry() {
-    if (_country != null) return;
-    final code = CountryService.countryCode?.toUpperCase();
+    if (_workCountryIsDefault) _country = null;
+    final selected = _country;
+    if (selected != null) {
+      for (final country in _countries) {
+        if (country.id == selected.id) {
+          _country = country;
+          return;
+        }
+      }
+      return;
+    }
+    final code = _defaultWorkCountry.code?.toUpperCase();
     if (code == null) return;
     for (final country in _countries) {
       if (CountryService.codeForCountryName(country.name) == code) {
@@ -586,6 +611,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
       if (!mounted || result == null) return;
       setState(() {
         _details = result;
+        _applyDefaultWorkCountry();
         _hasChanges = true;
       });
     } catch (_) {
@@ -879,11 +905,9 @@ class _MyProfilePageState extends State<MyProfilePage> {
         _hasChanges = false;
         _savedAddressCountry = addressCountry;
       });
-      _showMessage(
-        result.cached
-            ? result.message
-            : '${result.message} Could not save the local copy.',
-      );
+      if (!result.cached) {
+        _showMessage('Could not save the local copy.');
+      }
     } on StateError catch (error) {
       if (mounted) _showMessage(error.message.toString());
     } catch (error) {
@@ -945,9 +969,17 @@ class _MyProfilePageState extends State<MyProfilePage> {
                                 ),
                               _profileCard(
                                 title: 'Country of Work',
-                                subtitle:
-                                    _country?.name ??
-                                    'Choose where you will be working.',
+                                subtitle: _country != null
+                                    ? (CountryService.codeForCountryName(
+                                                _country!.name,
+                                              ) ==
+                                              'IN'
+                                          ? 'India'
+                                          : _country!.name)
+                                    : (_defaultWorkCountry.code == 'IN'
+                                          ? 'India'
+                                          : _defaultWorkCountry.name ??
+                                                'Choose where you will be working.'),
                                 icon: Icons.keyboard_arrow_down_rounded,
                                 onTap: () => _showSelectionSheet(
                                   title: 'Country of Work',
@@ -957,6 +989,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                                   onSelected: (value) {
                                     setState(() {
                                       _country = value;
+                                      _workCountryIsDefault = false;
                                       if (_kinPhoneController.text.trim().isEmpty) {
                                         _setKinCountry(CountryService.codeForCountryName(value.name));
                                       }

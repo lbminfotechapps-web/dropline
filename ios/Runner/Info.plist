@@ -39,6 +39,9 @@
 			</dict>
 		</dict>
 	</dict>
+
+	<key>NSLocationWhenInUseUsageDescription</key>
+<string>We use your location to determine your current country.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Dropline uses your camera to scan QR codes and attach photos to event notes.</string>
 	<key>NSLocalNetworkUsageDescription</key>

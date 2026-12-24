@@ -1,6 +1,5 @@
 import 'package:dropline/core/utility/error_message.dart';
 import 'dart:async';
-import 'dart:math';
 
 import 'package:dropline/features/certificate/domain/usecases/certificate_usecase.dart';
 import 'package:dropline/features/certificate/presentation/bloc/certificate_event.dart';
@@ -16,6 +15,7 @@ class Areabloc extends Bloc<CertificateEvent, Certificatestate> {
     on<StoreCertificateEvent>(_onStoreCertificate);
     on<GetCertificateEvent>(_onGetCertificates);
     on<GetSentReceivedCardEvent>(_onGetSentReceivedCard);
+    on<ShareCertificateInvite>(_onShareCertificate);
   }
 
   Future<void> _onStoreCertificate(
@@ -92,6 +92,26 @@ class Areabloc extends Bloc<CertificateEvent, Certificatestate> {
           sharedProfileResponseEntity: profile,
         ),
       );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          status: CertificateStatus.failure,
+          errorMessage: displayErrorMessage(e),
+        ),
+      );
+    }
+  }
+
+  FutureOr<void> _onShareCertificate(
+    ShareCertificateInvite event,
+    Emitter<Certificatestate> emit,
+  ) async {
+    emit(state.copyWith(status: CertificateStatus.loading));
+
+    try {
+      await areausecase.shareCertificateInvite(event.jsonData);
+
+      emit(state.copyWith(status: CertificateStatus.success));
     } catch (e) {
       emit(
         state.copyWith(

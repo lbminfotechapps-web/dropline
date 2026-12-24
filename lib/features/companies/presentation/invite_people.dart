@@ -70,7 +70,6 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
           ? widget.projectId
           : await storage.getPunchProjectId();
       if (!mounted) return;
-      final String message;
       if (_people.length == 1) {
         final person = _people.single;
         await sl<SubmitCompanyAdminUsecase>()(
@@ -86,7 +85,6 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
             tasks: person.permissions,
           ),
         );
-        message = 'Invitation sent.';
       } else {
         await _submitCubit.submit(
           MultipleCompanyAdminRequest(
@@ -110,12 +108,8 @@ class _InvitePeoplePageState extends State<InvitePeoplePage> {
         final state = _submitCubit.state;
         if (state.error != null) throw Exception(state.error);
         if (state.result == null) return;
-        message = state.result!.message;
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
       final members = _people
           .map(
             (person) => CompanyTeamMember(

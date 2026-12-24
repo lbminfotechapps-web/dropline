@@ -60,7 +60,6 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
   String? _selectedProject;
   Map<String, String> _apiProjects = const {};
   bool _loadingProjects = false;
-  bool _projectsFailed = false;
   int _selectedType = 0;
   int _dateFilter = 0;
   String? _selectedArea;
@@ -138,7 +137,6 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     if (!_useApiProjects || _loadingProjects) return;
     setState(() {
       _loadingProjects = true;
-      _projectsFailed = false;
     });
     try {
       final userId = await _filterUserId();
@@ -156,7 +154,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
         if (!_apiProjects.containsKey(_selectedProject)) _selectProject(null);
       });
     } catch (_) {
-      if (mounted) setState(() => _projectsFailed = true);
+      // Keep the existing project list if it cannot be refreshed.
     } finally {
       if (mounted) setState(() => _loadingProjects = false);
     }
@@ -263,6 +261,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
           EventDraftRecord(
             date: record.date,
             projectId: record.projectId,
+            projectName: record.projectName,
+            createdBy: record.createdBy,
             remoteUrl: record.fileUrl,
             areaEventDetails: record.areaEventDetails,
             item: EventDraftItem(
@@ -284,7 +284,10 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
 
   String _recordProjectName(EventDraftRecord record) => record.projectId == null
       ? record.projectName
-      : _projects[record.projectId] ?? 'Project ${record.projectId}';
+      : _projects[record.projectId] ??
+          (record.projectName.trim().isNotEmpty
+              ? record.projectName
+              : 'Project ${record.projectId}');
 
   DateTime _day(DateTime date) => DateTime(date.year, date.month, date.day);
 
@@ -1277,21 +1280,28 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                     ),
                     color: _background,
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          _verticalDetail('Created by', record.createdBy),
+
+                          const SizedBox(height: 6),
+
                           _verticalDetail(
                             'Project ',
                             _recordProjectName(record),
                           ),
 
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 6),
 
-                          _verticalDetail('Date', details['date'] ?? ''),
+                          _verticalDetail(
+                            'Date',
+                            DateFormat('d MMM yyyy').format(record.date),
+                          ),
 
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 6),
 
                           _verticalDetail(
                             'Area',
@@ -1299,7 +1309,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             maxLines: null,
                           ),
 
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 6),
 
                           _verticalDetail(
                             'Category',
@@ -1307,7 +1317,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             maxLines: null,
                           ),
 
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 6),
 
                           _verticalDetail(
                             'Event',
@@ -1316,7 +1326,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                           ),
 
                           if (details['other']?.isNotEmpty ?? false) ...[
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 6),
 
                             _verticalDetail(
                               'Details',
@@ -1583,11 +1593,6 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             ),
                           ),
                         if (_tab == 0) ...[
-                          if (_projectsFailed)
-                            TextButton(
-                              onPressed: _loadProjects,
-                              child: const Text('Retry loading projects'),
-                            ),
                           Align(
                             alignment: Alignment.centerLeft,
                             child: DropdownButtonHideUnderline(
@@ -1632,9 +1637,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                                 ),
                                                 child: Text(
                                                   name.isEmpty
-                                                      ? (_loadingProjects
-                                                            ? 'Loading'
-                                                            : 'All projects')
+                                                      ? 'All projects'
                                                       : name,
                                                   overflow:
                                                       TextOverflow.ellipsis,
@@ -2166,15 +2169,6 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                         _peopleSearch = '';
                                       });
                                       Navigator.pop(pageContext);
-                                      ScaffoldMessenger.of(
-                                        this.context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            'Records shared successfully.',
-                                          ),
-                                        ),
-                                      );
                                     } catch (error) {
                                       if (pageContext.mounted)
                                         ScaffoldMessenger.of(

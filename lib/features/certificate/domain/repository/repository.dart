@@ -10,4 +10,7 @@ abstract class CertificateRepository {
     String userId,
     String type,
   );
+
+
+    Future<void> shareCertificateInvite(Map<String, dynamic> jsonData);
 }

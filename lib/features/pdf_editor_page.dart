@@ -101,7 +101,6 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
         selectedFileName = pickedFile.name;
       });
 
-      showMessage('PDF opened successfully');
     } catch (e) {
       showMessage('Unable to open PDF: $e');
     } finally {
@@ -138,7 +137,6 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
     controller.addAnnotation(annotation);
     controller.clearSelection();
 
-    showMessage('Text highlighted successfully');
   }
 
   // =========================================
@@ -205,7 +203,6 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
         currentPdfBytes = modifiedBytes;
       });
 
-      showMessage('Visible note added successfully');
     } catch (e) {
       showMessage('Failed to add note: $e');
     } finally {
@@ -257,7 +254,6 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
         pendingPageNumber = pageNumber;
         currentPdfBytes = bytes;
       });
-      showMessage('Drawings applied. Use Save As to export the PDF.');
     } catch (e) {
       showMessage('Unable to draw on PDF: $e');
     } finally {
@@ -414,7 +410,6 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
 
       debugPrint('PDF saved: $savedUri');
 
-      showMessage('PDF saved successfully. Check your selected folder.');
     } catch (e) {
       debugPrint('PDF SAVE ERROR: $e');
       showMessage('Unable to save PDF: $e');
@@ -734,7 +729,7 @@ class _AddPdfNoteDialogState extends State<_AddPdfNoteDialog> {
       // ScaffoldMessenger.of(
       //   context,
       // ).showSnackBar(const SnackBar(content: Text('Please enter a note')));
-      AppToast.success('Please enter a note.');
+      AppToast.error('Please enter a note.');
       return;
     }
 

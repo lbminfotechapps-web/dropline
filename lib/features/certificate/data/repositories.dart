@@ -28,4 +28,10 @@ class CertificateRepositoryImp implements CertificateRepository {
   ) {
     return certificatedatasource.getSentReceivedCardList(userId, type);
   }
+
+  @override
+  Future<void> shareCertificateInvite(Map<String, dynamic> jsonData) {
+    return certificatedatasource.shareCertificateInvite(jsonData);
+  }
+  
 }

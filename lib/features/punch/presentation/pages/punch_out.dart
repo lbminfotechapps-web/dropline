@@ -316,7 +316,6 @@ class _PunchOutPageState extends State<PunchOutPage>
             } else {
               context.go(AppRouter.dashboard);
             }
-            AppToast.success('Clocked out successfully.');
           } else if (state.punchInStatus == DashboardStatus.failure) {
             setState(() => _isClockingOut = false);
             AppToast.error(state.errorMessage);

@@ -56,9 +56,11 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
   void initState() {
     super.initState();
     final details = widget.details;
-    final fallbackCountry = CountryService.countryForCode(
-      widget.workCountryCode ?? CountryService.countryCode,
-    ) ?? CountryCode.fromCountryCode('GB');
+    final fallbackCountry =
+        CountryService.countryForCode(
+          widget.workCountryCode ?? CountryService.countryCode,
+        ) ??
+        CountryCode.fromCountryCode('GB');
     final savedCode = details.countrycode.trim();
     final savedCountry = savedCode.startsWith('+')
         ? CountryCode.tryFromDialCode(savedCode)
@@ -69,8 +71,8 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
     _nameController.text = details.fullName;
     final savedPhone = details.contactNumber.trim();
     final savedDialCode = savedCountry?.dialCode ?? '';
-    _phoneController.text = savedDialCode.isNotEmpty &&
-            savedPhone.startsWith(savedDialCode)
+    _phoneController.text =
+        savedDialCode.isNotEmpty && savedPhone.startsWith(savedDialCode)
         ? savedPhone.substring(savedDialCode.length).trimLeft()
         : savedPhone;
     _emailController.text = details.email;
@@ -171,6 +173,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
       ),
     );
   }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -208,6 +211,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                         hint: 'Your contact number',
                         controller: _phoneController,
                         keyboardType: TextInputType.phone,
+                        validateLeadingZero: true,
                         prefixIcon: CountryCodePicker(
                           initialSelection: _phoneCountryCode,
                           favorite: const ['GB', 'IN', 'US'],
@@ -284,7 +288,6 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
                       // ),
 
                       // const SizedBox(height: 18),
-
                       _buildAddressSection(),
                     ],
                   ),
@@ -316,10 +319,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: context.appColors.surface,
-              border: Border.all(
-                color: context.appColors.border,
-                width: 1.5,
-              ),
+              border: Border.all(color: context.appColors.border, width: 1.5),
             ),
             child: _photoPath.isNotEmpty
                 ? Image.file(
@@ -364,6 +364,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
     TextInputType keyboardType = TextInputType.text,
     bool requiredField = false,
     bool validateEmail = false,
+    bool validateLeadingZero = false,
     bool capitalized = false,
     Widget? prefixIcon,
   }) {
@@ -384,6 +385,9 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
           TextFormField(
             controller: controller,
             keyboardType: keyboardType,
+            autovalidateMode: validateLeadingZero
+                ? AutovalidateMode.onUserInteraction
+                : AutovalidateMode.disabled,
             textCapitalization: capitalized
                 ? TextCapitalization.words
                 : TextCapitalization.none,
@@ -398,6 +402,10 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
 
               if (requiredField && text.isEmpty) {
                 return 'Please enter $label';
+              }
+
+              if (validateLeadingZero && text.startsWith('0')) {
+                return 'Enter your mobile number without the leading 0.';
               }
 
               if (validateEmail && text.isNotEmpty) {
@@ -428,9 +436,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(13),
-                borderSide: BorderSide(
-                  color: context.appColors.border,
-                ),
+                borderSide: BorderSide(color: context.appColors.border),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(13),
@@ -495,10 +501,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
             ),
             hint: Text(
               hint,
-              style: TextStyle(
-                color: context.appColors.hintText,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: context.appColors.hintText, fontSize: 13),
             ),
             items: options.map((option) {
               return DropdownMenuItem<String>(
@@ -518,15 +521,11 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(13),
-                borderSide: BorderSide(
-                  color: context.appColors.border,
-                ),
+                borderSide: BorderSide(color: context.appColors.border),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(13),
-                borderSide: BorderSide(
-                  color: context.appColors.primary,
-                ),
+                borderSide: BorderSide(color: context.appColors.primary),
               ),
             ),
           ),
@@ -656,9 +655,7 @@ class _PersonalDetailsPageState extends State<PersonalDetailsPage> {
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
       decoration: BoxDecoration(
         color: context.appColors.background,
-        border: Border(
-          top: BorderSide(color: context.appColors.border),
-        ),
+        border: Border(top: BorderSide(color: context.appColors.border)),
       ),
       child: SizedBox(
         height: 51,

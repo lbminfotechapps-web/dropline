@@ -33,10 +33,6 @@ class ShareInvitationPage extends StatelessWidget {
 
   Future<void> _copyCompanyId(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: companyId));
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Company ID copied')));
   }
 
   @override

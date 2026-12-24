@@ -293,14 +293,7 @@ class _EarningsPageState extends State<EarningsPage> {
 
       if (!mounted) return;
 
-      if (openResult.type == ResultType.done) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Excel report generated successfully.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      } else {
+      if (openResult.type != ResultType.done) {
         // File is saved even if opening fails
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
