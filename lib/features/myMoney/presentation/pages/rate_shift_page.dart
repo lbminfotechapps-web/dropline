@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:dropline/features/myMoney/presentation/pages/rate_shift_storage.dart';
 import 'package:dropline/features/myMoney/presentation/bloc/myworkbloc.dart';
@@ -12,6 +12,7 @@ import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
+import 'package:dropline/core/services/country_service.dart';
 import 'package:dropline/features/me/presentation/bloc/project_bloc.dart';
 import 'package:dropline/features/me/presentation/bloc/project_event.dart';
 import 'package:dropline/features/me/presentation/bloc/project_state.dart';
@@ -411,7 +412,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
                     prefixIcon: Center(
                       widthFactor: 1,
                       child: Text(
-                        '₹',
+                        CountryService.currencySymbol,
                         style: AppTextStyles.titleSmall.copyWith(
                           color: textColor,
                         ),

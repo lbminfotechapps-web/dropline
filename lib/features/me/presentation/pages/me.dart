@@ -241,7 +241,7 @@ class _MePageState extends State<MePage> {
       _projectBloc.add(FetchProjectsEvent(userId));
       if (project.projectType.trim().toLowerCase() != 'personal') {
         openCreatedProjectSetup(
-          Navigator.of(context, rootNavigator: true),
+          Navigator.of(context),
           project,
         );
       }

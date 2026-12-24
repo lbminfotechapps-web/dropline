@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:dio/dio.dart';
 import 'package:country_code_picker/country_code_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:intl/intl.dart';
+import 'package:intl/number_symbols_data.dart' show numberFormatSymbols;
 
 class CountryService {
   static const String _countryKey = 'app_country_code';
@@ -10,6 +12,21 @@ class CountryService {
   static String? _countryCode;
 
   static String? get countryCode => _countryCode;
+
+  static String get currencySymbol {
+    final code = _countryCode?.trim().toUpperCase() ?? '';
+    if (code.isEmpty) return '¤';
+    final englishLocale = 'en_$code';
+    final locales = numberFormatSymbols.keys.where(
+      (locale) => locale.split('_').last.toUpperCase() == code &&
+          locale.contains('_'),
+    );
+    final locale = numberFormatSymbols.containsKey(englishLocale)
+        ? englishLocale
+        : locales.firstOrNull;
+    if (locale == null) return '¤';
+    return NumberFormat.simpleCurrency(locale: locale).currencySymbol;
+  }
 
   static CountryCode? countryForCode(String? code) {
     final value = code?.trim().toUpperCase() ?? '';

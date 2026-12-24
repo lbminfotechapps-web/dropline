@@ -47,6 +47,11 @@ class _EventCameraPageState extends State<EventCameraPage>
   String? _error;
   int _selected = -1;
   Size? _viewfinderSize;
+  double _minZoom = 1;
+  double _maxZoom = 1;
+  double _zoom = 1;
+  double _zoomAtGestureStart = 1;
+  bool _settingZoom = false;
 
   @override
   void initState() {
@@ -77,6 +82,14 @@ class _EventCameraPageState extends State<EventCameraPage>
           enableAudio: false,
         );
         await next.initialize();
+        var minZoom = 1.0;
+        var maxZoom = 1.0;
+        try {
+          minZoom = await next.getMinZoomLevel();
+          maxZoom = await next.getMaxZoomLevel();
+        } catch (_) {
+          // Some cameras do not expose zoom controls.
+        }
         if (!mounted || !_active || _editing) {
           await next.dispose();
           return;
@@ -84,6 +97,9 @@ class _EventCameraPageState extends State<EventCameraPage>
         setState(() {
           _camera = next;
           _error = null;
+          _minZoom = minZoom;
+          _maxZoom = maxZoom < minZoom ? minZoom : maxZoom;
+          _zoom = 1.0.clamp(_minZoom, _maxZoom).toDouble();
         });
       } catch (_) {
         await next?.dispose();
@@ -95,6 +111,22 @@ class _EventCameraPageState extends State<EventCameraPage>
         }
       }
     });
+  }
+
+  Future<void> _applyZoom(CameraController camera) async {
+    if (_settingZoom) return;
+    _settingZoom = true;
+    try {
+      while (mounted && identical(_camera, camera)) {
+        final requested = _zoom;
+        await camera.setZoomLevel(requested);
+        if (requested == _zoom) break;
+      }
+    } catch (_) {
+      // Zoom can become unavailable when the camera is interrupted.
+    } finally {
+      _settingZoom = false;
+    }
   }
 
   @override
@@ -440,7 +472,18 @@ class _EventCameraPageState extends State<EventCameraPage>
                     final aspectRatio = camera.value.aspectRatio;
                     final portrait = MediaQuery.orientationOf(context) ==
                         Orientation.portrait;
-                    return ClipRect(
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onScaleStart: (_) => _zoomAtGestureStart = _zoom,
+                      onScaleUpdate: (details) {
+                        if (_maxZoom <= _minZoom) return;
+                        setState(() {
+                          _zoom = (_zoomAtGestureStart * details.scale)
+                              .clamp(_minZoom, _maxZoom).toDouble();
+                        });
+                        unawaited(_applyZoom(camera));
+                      },
+                      child: ClipRect(
                       child: FittedBox(
                         fit: BoxFit.cover,
                         child: SizedBox(
@@ -449,8 +492,25 @@ class _EventCameraPageState extends State<EventCameraPage>
                           child: CameraPreview(camera),
                         ),
                       ),
+                      ),
                     );
                   },
+                ),
+              if (camera != null && _error == null && _maxZoom > _minZoom)
+                Positioned(
+                  right: 12,
+                  top: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      '${_zoom.toStringAsFixed(1)}x · Pinch to zoom',
+                      style: const TextStyle(color: Colors.white, fontSize: 11),
+                    ),
+                  ),
                 ),
               if (!widget.inline && camera != null && _error == null)
                 Positioned(

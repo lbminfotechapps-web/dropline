@@ -1,5 +1,6 @@
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/router/bottom_navigation.dart';
 import '../domain/entities/sub_company_entity.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -40,7 +41,7 @@ class ShareInvitationPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return WorkspaceDirectExit(child: Scaffold(
       backgroundColor: context.appColors.background,
       body: SafeArea(
         child: LayoutBuilder(
@@ -247,6 +248,6 @@ class ShareInvitationPage extends StatelessWidget {
           },
         ),
       ),
-    );
+    ));
   }
 }

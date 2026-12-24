@@ -32,6 +32,10 @@ import 'package:dropline/features/event/domain/usecases/load_event_options.dart'
 import 'package:dropline/features/event/domain/entities/time_slot_record.dart';
 import 'package:dropline/features/event/domain/usecases/load_time_slot_records.dart';
 import 'package:dropline/features/me/domain/usecases/get_projects_usecase.dart';
+import 'package:dropline/features/me/presentation/bloc/project_bloc.dart';
+import 'package:dropline/features/me/presentation/bloc/project_event.dart';
+import 'package:dropline/features/me/presentation/bloc/project_state.dart';
+import 'package:dropline/features/project_setup/presentation/pages/project_access_constants.dart';
 import '../widgets/event_attachment_preview.dart';
 
 class MyUpdatesPage extends StatefulWidget {
@@ -66,6 +70,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
   String? _selectedEvent;
   String? _selectedEventId;
   bool _oldestFirst = false;
+  bool _showAllRecords = false;
   int _tab = 0;
   bool _selecting = false;
   final Set<EventDraftRecord> _selectedRecords = {};
@@ -83,6 +88,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     _selectedEvent != null,
     _dateFilter != 0,
     _oldestFirst,
+    _showAllRecords,
   ].where((active) => active).length;
 
   @override
@@ -142,7 +148,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
       setState(() {
         _apiProjects = {
           for (final project in projects)
-            if (project.projectId.trim().isNotEmpty &&
+            if (project.projectType.trim().toLowerCase() == 'business' &&
+                project.projectId.trim().isNotEmpty &&
                 project.projectName.trim().isNotEmpty)
               project.projectId.trim(): project.projectName.trim(),
         };
@@ -157,6 +164,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
 
   void _selectProject(String? projectId) {
     _selectedProject = projectId;
+    _showAllRecords = false;
     _selectedArea = null;
     _selectedBuildingId = null;
     _selectedCategory = null;
@@ -245,6 +253,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
             date: date,
             sortBy: sortBy,
             buildingId: buildingId,
+            recordType: _showAllRecords ? 'All' : 'Self',
           ),
         ),
     ]);
@@ -402,6 +411,32 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     var eventId = _selectedEventId;
     var date = _dateFilter;
     var oldest = _oldestFirst;
+    var showAllRecords = _showAllRecords;
+    Future<bool> checkAccess(String? projectId) async {
+      if (!_useRemoteRecords || projectId == null ||
+          !sl.isRegistered<ProjectBloc>()) return false;
+      ProjectBloc? bloc;
+      try {
+        final userId = await _filterUserId();
+        bloc = sl<ProjectBloc>();
+        final response = bloc.stream.firstWhere(
+          (state) => state is ProjectAccessLoaded || state is ProjectAccesssError,
+        );
+        bloc.add(FetchProjectAccess(userId, projectId));
+        final state = await response;
+        if (state is! ProjectAccessLoaded) return false;
+        final access = state.projectAccess;
+        return access != null && access.status && access.result.any(
+          (task) => task.taskType.trim().toUpperCase() ==
+              ProjectAccessConstants.viewCompanyRecords && task.isEnabled,
+        );
+      } catch (_) {
+        return false;
+      } finally {
+        await bloc?.close();
+      }
+    }
+    var accessFuture = checkAccess(project);
     final useApiOptions =
         _useApiProjects && sl.isRegistered<LoadEventOptions>();
     Future<Map<String, String>>? areaRequest() =>
@@ -651,6 +686,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             {'': 'All projects', ...projects},
                             (v) => update(() {
                               project = v.isEmpty ? null : v;
+                              showAllRecords = false;
+                              accessFuture = checkAccess(project);
                               area = null;
                               buildingId = null;
                               category = null;
@@ -714,6 +751,24 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             },
                           ),
                           SizedBox(height: 10),
+                          if (_useRemoteRecords)
+                            FutureBuilder<bool>(
+                              future: accessFuture,
+                              builder: (context, snapshot) {
+                                if (snapshot.connectionState != ConnectionState.done ||
+                                    snapshot.data != true) {
+                                  return const SizedBox.shrink();
+                                }
+                                return SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text('All records'),
+                                  subtitle: Text('Include records from everyone'),
+                                  value: showAllRecords,
+                                  onChanged: (value) =>
+                                      update(() => showAllRecords = value),
+                                );
+                              },
+                            ),
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -760,6 +815,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                         OutlinedButton(
                           onPressed: () => update(() {
                             project = null;
+                            accessFuture = checkAccess(null);
                             area = null;
                             buildingId = null;
                             category = null;
@@ -771,6 +827,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             eventFuture = null;
                             date = 0;
                             oldest = false;
+                            showAllRecords = false;
                           }),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: _muted,
@@ -814,6 +871,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
       ),
     );
     if (!mounted || applied != true) return;
+    final canViewAllRecords = await accessFuture;
+    if (!mounted) return;
     setState(() {
       _selectedProject = project;
       _selectedArea = area;
@@ -824,6 +883,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
       _selectedEventId = eventId;
       _dateFilter = date;
       _oldestFirst = oldest;
+      _showAllRecords = canViewAllRecords && showAllRecords;
     });
     if (_useRemoteRecords) await _load();
   }
@@ -2534,6 +2594,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                 _selectedType = 0;
                 _dateFilter = 0;
                 _oldestFirst = false;
+                _showAllRecords = false;
                 _selectProject(null);
               });
               if (_useRemoteRecords) _load();

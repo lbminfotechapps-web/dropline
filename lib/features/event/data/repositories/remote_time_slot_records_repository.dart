@@ -22,6 +22,7 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
       'date': query.date,
       'sort_by': query.sortBy,
       'building_id': query.buildingId,
+      'record_type': query.recordType,
     };
     if (kDebugMode) {
       debugPrint('POST ${ApiClient.getProjectTimeSlotFiles} fields: $fields');

@@ -49,6 +49,7 @@ class TimeSlotRecordsQuery {
     this.date = '',
     this.sortBy = '',
     this.buildingId = '',
+    this.recordType = '',
   });
 
   final String userId;
@@ -58,4 +59,5 @@ class TimeSlotRecordsQuery {
   final String date;
   final String sortBy;
   final String buildingId;
+  final String recordType;
 }
