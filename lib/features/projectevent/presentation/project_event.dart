@@ -66,13 +66,15 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   String? _existingEventsError;
   List<String> _existingEvents = [];
   final Map<String, Set<String>> _serverEventNames = {};
+  final Map<String, Map<String, String>> _serverEventDefaults = {};
   final Set<String> _newCategoryNames = {};
   int _eventsRequest = 0;
   String? _selectAfterRefresh;
   List<_EventCategory> _cachedCategories = [];
   Future<void> pendingSave = Future.value();
   WorkspaceExitScope? _workspaceScope;
-  late final Future<bool> Function() _workspaceHandler = _requestWorkspace;
+  late final Future<bool> Function(int) _workspaceHandler = _requestWorkspace;
+  int _exitDestination = 1;
   String? _originalDraft;
   String? _initialSnapshot;
   bool _categoryAdded = false;
@@ -143,6 +145,10 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       if (!mounted || request != _eventsRequest) return;
       setState(() {
         _existingEvents = events.map((event) => event.name).toList();
+        _serverEventDefaults[category.id] = {
+          for (final event in events)
+            event.name.trim().toLowerCase(): event.catDefault,
+        };
         final names = _existingEvents.map((name) => name.trim().toLowerCase()).toSet();
         _serverEventNames[category.id] = names;
         category.events = [
@@ -427,8 +433,14 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     }
   }
 
+  bool _canModifyEvent(_EventCategory category, String event) {
+    final flag = _serverEventDefaults[category.id]?[event.trim().toLowerCase()];
+    return flag == null || flag == '0';
+  }
+
   void startEdit(int index) {
     if (closing || isCategorySubmitting) return;
+    if (current == null || !_canModifyEvent(current!, current!.events[index])) return;
     if (editing == index || !saveEdit()) return;
     setState(() {
       editing = index;
@@ -444,7 +456,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   }
 
   Future<void> _showEventActions(_EventCategory category, String event) async {
-    if (closing || isCategorySubmitting) return;
+    if (closing || isCategorySubmitting || !_canModifyEvent(category, event)) return;
     FocusScope.of(context).unfocus();
     final route = ModalBottomSheetRoute<String>(
       isScrollControlled: false,
@@ -491,6 +503,10 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       error('Event already exists');
       return false;
     }
+    final oldName = current!.events[editing!].trim().toLowerCase();
+    final flags = _serverEventDefaults[current!.id];
+    final flag = flags?.remove(oldName);
+    if (flag != null) flags![value.toLowerCase()] = flag;
     setState(() {
       current!.events[editing!] = value;
       editing = null;
@@ -601,9 +617,10 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     }
   }
 
-  Future<bool> _requestWorkspace() async {
+  Future<bool> _requestWorkspace([int destination = 1]) async {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return true;
     if (loading || closing || isCategorySubmitting || _promptingExit) return false;
+    _exitDestination = destination;
     final changed = _categoryAdded || _localSnapshot() != _initialSnapshot ||
         addText.text.trim().isNotEmpty || categoryText.text.trim().isNotEmpty ||
         (editing != null && current != null &&
@@ -666,7 +683,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       return;
     }
     Navigator.of(context).popUntil((route) => route.isFirst);
-    workspace.goToWorkspace();
+    workspace.goToDestination(_exitDestination);
   }
 
   InputDecoration field(String hint) => InputDecoration(
@@ -745,7 +762,10 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                         creating ||
                         isCategorySubmitting)
                     ? null
-                    : done,
+                    : () {
+                        _exitDestination = 1;
+                        done();
+                      },
                 child: Text(
                   closing ? 'Saving...' : 'Save & exit',
                   style: TextStyle(
@@ -953,7 +973,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                               ],
                             ],
                           ),
-                          footer: !creating && c!.events.isNotEmpty
+                          footer: !creating && c!.events.any((event) => _canModifyEvent(c, event))
                               ? Padding(
                                   padding: const EdgeInsets.only(top: 12),
                                   child: Text(
@@ -970,6 +990,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                           itemBuilder: (context, index) {
                             final event = c!.events[index];
                             final isEditing = editing == index;
+                            final canModify = _canModifyEvent(c, event);
                             return Container(
                               key: ValueKey('${c.id}_$event'),
                               constraints: const BoxConstraints(minHeight: 60),
@@ -980,7 +1001,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                               ),
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
-                                onLongPress: isEditing
+                                onLongPress: isEditing || !canModify
                                     ? null
                                     : () => _showEventActions(c, event),
                                 child: Row(
@@ -1029,7 +1050,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                                       }),
                                       icon: const Icon(Icons.close),
                                     ),
-                                  TextButton(
+                                  if (canModify) TextButton(
                                     onPressed: isCategorySubmitting || closing
                                         ? null
                                         : isEditing

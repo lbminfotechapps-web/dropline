@@ -79,6 +79,8 @@ class _AddEventPageState extends State<AddEventPage> {
 
   final _noteController = TextEditingController();
   final _noteFocus = FocusNode();
+  final _timelineScroll = ScrollController();
+  bool _timelinePositioned = false;
   late final EventDraftStore _store;
   EventHierarchyRepository? _projectHierarchy;
   EventHierarchyRepository get _hierarchyRepository =>
@@ -273,6 +275,7 @@ class _AddEventPageState extends State<AddEventPage> {
         _timeSlots = slots;
         _selectedTime = selected;
         _loadingTimeSlots = false;
+        _timelinePositioned = false;
       });
       if (slots.isNotEmpty) {
         await _loadDraft();
@@ -787,6 +790,7 @@ class _AddEventPageState extends State<AddEventPage> {
 
   @override
   void dispose() {
+    _timelineScroll.dispose();
     _noteController.dispose();
     _noteFocus.dispose();
     super.dispose();
@@ -1050,6 +1054,7 @@ class _AddEventPageState extends State<AddEventPage> {
         else ...[
           if (_items.isNotEmpty) _buildEventItems(),
           _buildTimeline(),
+          const SizedBox(height: 8),
           if (_attachmentInvalid)
             const Padding(
               padding: EdgeInsets.only(bottom: 6),
@@ -1119,14 +1124,29 @@ class _AddEventPageState extends State<AddEventPage> {
 
   Widget _buildTimeline() {
     if (_timeSlots.isEmpty) return const SizedBox.shrink();
-    final count = _timeSlots.length.clamp(1, 5);
-    final start = (_selectedTime - 2).clamp(0, _timeSlots.length - count);
     final enabled = _canEdit && !_saveFailed && _pendingSaves == 0;
-    return Row(
-      children: [
-        for (var index = start; index < start + count; index++)
-          Expanded(
-            child: Semantics(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final itemWidth = (constraints.maxWidth / 5).clamp(64.0, double.infinity);
+        if (!_timelinePositioned) {
+          _timelinePositioned = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || !_timelineScroll.hasClients) {
+              _timelinePositioned = false;
+              return;
+            }
+            final offset = (_selectedTime - 2).clamp(0, _timeSlots.length) * itemWidth;
+            _timelineScroll.jumpTo(offset.clamp(0.0, _timelineScroll.position.maxScrollExtent));
+          });
+        }
+        return SizedBox(
+          height: 40,
+          child: ListView.builder(
+            controller: _timelineScroll,
+            scrollDirection: Axis.horizontal,
+            itemCount: _timeSlots.length,
+            itemExtent: itemWidth,
+            itemBuilder: (context, index) => Semantics(
               selected: index == _selectedTime,
               child: TextButton(
                 onPressed: enabled && index != _selectedTime
@@ -1160,7 +1180,8 @@ class _AddEventPageState extends State<AddEventPage> {
               ),
             ),
           ),
-      ],
+        );
+      },
     );
   }
 

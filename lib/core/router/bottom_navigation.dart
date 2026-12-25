@@ -79,10 +79,9 @@ class _HomeShellState extends State<HomeShell> {
   ];
 
   Future<void> _onTabTapped(int index) async {
-    if (index == 1 &&
-        widget.navigationShell.currentIndex == 1 &&
+    if (widget.navigationShell.currentIndex == 1 &&
         _workspaceExit.onWorkspaceRequested != null) {
-      if (!await _workspaceExit.onWorkspaceRequested!()) return;
+      if (!await _workspaceExit.onWorkspaceRequested!(index)) return;
       if (!mounted) return;
     }
     _navigateToTab(index);
@@ -112,6 +111,7 @@ class _HomeShellState extends State<HomeShell> {
         body: WorkspaceExitScope(
           controller: _workspaceExit,
           goToWorkspace: () => _navigateToTab(1),
+          goToDestination: _navigateToTab,
           child: DashboardRefreshScope(
             notifier: _dashboardRefresh,
             child: widget.navigationShell,
@@ -227,17 +227,17 @@ class _AnimatedClockIconState extends State<AnimatedClockIcon>
 }
 
 class WorkspaceExitController {
-  final List<Future<bool> Function()> _handlers = [];
+  final List<Future<bool> Function(int)> _handlers = [];
 
-  Future<bool> Function()? get onWorkspaceRequested =>
+  Future<bool> Function(int)? get onWorkspaceRequested =>
       _handlers.isEmpty ? null : _handlers.last;
 
-  void register(Future<bool> Function() handler) {
+  void register(Future<bool> Function(int) handler) {
     _handlers.remove(handler);
     _handlers.add(handler);
   }
 
-  void unregister(Future<bool> Function() handler) => _handlers.remove(handler);
+  void unregister(Future<bool> Function(int) handler) => _handlers.remove(handler);
 }
 
 class WorkspaceExitScope extends InheritedWidget {
@@ -245,11 +245,13 @@ class WorkspaceExitScope extends InheritedWidget {
     super.key,
     required this.controller,
     required this.goToWorkspace,
+    required this.goToDestination,
     required super.child,
   });
 
   final WorkspaceExitController controller;
   final VoidCallback goToWorkspace;
+  final void Function(int) goToDestination;
 
   static WorkspaceExitScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<WorkspaceExitScope>();
@@ -269,7 +271,7 @@ class WorkspaceDirectExit extends StatefulWidget {
 
 class _WorkspaceDirectExitState extends State<WorkspaceDirectExit> {
   WorkspaceExitScope? _scope;
-  late final Future<bool> Function() _handler = _openWorkspace;
+  late final Future<bool> Function(int) _handler = _openWorkspace;
 
   @override
   void didChangeDependencies() {
@@ -282,7 +284,8 @@ class _WorkspaceDirectExitState extends State<WorkspaceDirectExit> {
     }
   }
 
-  Future<bool> _openWorkspace() async {
+  Future<bool> _openWorkspace(int destination) async {
+    if (destination != 1) return true;
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return true;
     final scope = _scope;
     Navigator.of(context).popUntil((route) => route.isFirst);

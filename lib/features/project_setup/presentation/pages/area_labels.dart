@@ -108,7 +108,7 @@ class _AreaLabelsState extends State<AreaLabels> {
   bool loading = true;
   bool _helpDialogOpen = false;
   WorkspaceExitScope? _workspaceScope;
-  late final Future<bool> Function() _workspaceHandler = _openWorkspace;
+  late final Future<bool> Function(int) _workspaceHandler = _openWorkspace;
 
   @override
   void didChangeDependencies() {
@@ -121,7 +121,8 @@ class _AreaLabelsState extends State<AreaLabels> {
     }
   }
 
-  Future<bool> _openWorkspace() async {
+  Future<bool> _openWorkspace(int destination) async {
+    if (destination != 1) return true;
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return true;
     final workspace = _workspaceScope;
     Navigator.of(context).popUntil((route) => route.isFirst);

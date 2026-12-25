@@ -79,4 +79,21 @@ class ApiClient {
 
   static const String submitCertificateInvite =
       '/submit_certificate_invite_person';
+
+  static const String updateMainArea = '/update_building_name';
+  static const String updateSubArea = '/update_level_name';
+
+  static const String updateSmallerArea = '/update_apprtment_name';
+
+  static const String updateSmallestArea = '/update_room_name';
+
+  static const String deleteMainArea = '/delete_building_name';
+  static const String deleteSubArea = '/delete_level_name';
+
+  static const String deleteSmallerArea = '/delete_apprtment_name';
+
+  static const String deleteSmallestArea = '/delete_room_name';
+
+  static const String updateProjectevent = '/update_project_event_name';
+  static const String deleteProjectevent = '/delete_project_event_name';
 }
