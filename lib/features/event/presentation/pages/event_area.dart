@@ -83,7 +83,10 @@ class EventHierarchyRepository {
     if (_categories.any((c) => _normal(c.name) == _normal(name))) {
       throw StateError('Category already exists. Select it from the list.');
     }
-    final category = EventCategory(_id(), name.trim(), [EventChoice(_id(), firstEvent.trim())]);
+    final categoryId = _id();
+    final category = EventCategory(categoryId, name.trim(), [
+      EventChoice(_id(), firstEvent.trim(), categoryId, projectId, '0'),
+    ]);
     _categories.add(category);
     return category;
   }
@@ -110,7 +113,7 @@ class EventHierarchyRepository {
     return EventHierarchyRepository(
       projectId: projectId,
       areas: areas,
-      categories: _sampleCategories(),
+      categories: _sampleCategories(projectId),
     );
   }
 
@@ -122,13 +125,13 @@ class EventHierarchyRepository {
   }) => EventHierarchyRepository(
     projectId: projectId,
     areaLabels: const ['Building', 'Level', 'Apartment', 'Room'],
-    categories: loadCategories == null ? _sampleCategories() : const [],
+    categories: loadCategories == null ? _sampleCategories(projectId) : const [],
     loadAreas: loadAreas,
     loadEvents: loadEvents,
     loadCategories: loadCategories,
   );
 
-  static List<EventCategory> _sampleCategories() {
+  static List<EventCategory> _sampleCategories(String projectId) {
     final samples = <String, List<String>>{
       'Quality': ['Workmanship issue', 'Damaged work', 'Inspection needed', 'Work accepted'],
       'Safety': ['Unsafe condition', 'Safety inspection'],
@@ -141,7 +144,7 @@ class EventHierarchyRepository {
       final id = 'c${i++}';
       return EventCategory(id, entry.key, [
         for (var j = 0; j < entry.value.length; j++)
-          EventChoice('${id}_$j', entry.value[j]),
+          EventChoice('${id}_$j', entry.value[j], id, projectId, '0'),
       ]);
     }).toList();
 

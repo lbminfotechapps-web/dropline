@@ -75,18 +75,29 @@ class CategoryEventsRemoteDataSource {
         'POST $endpoint HTTP ${response.statusCode} response: ${response.data}',
       );
     }
-    final data = response.data is String ? jsonDecode(response.data as String) : response.data;
-    if (data is Map && data['status'] == false &&
-        RegExp(r'^(records? not found|no (records?|events?)( found)?|events? not found)[.!]?$' , caseSensitive: false).hasMatch((data['message']?.toString() ?? '').trim())) {
+    final data = response.data is String
+        ? jsonDecode(response.data as String)
+        : response.data;
+    if (data is Map &&
+        data['status'] == false &&
+        RegExp(
+          r'^(records? not found|no (records?|events?)( found)?|events? not found)[.!]?$',
+          caseSensitive: false,
+        ).hasMatch((data['message']?.toString() ?? '').trim())) {
       return [];
     }
     return _result(data, 'events').map((item) {
       final id = item['fld_pro_event_det_id']?.toString().trim() ?? '';
       final name = item['fld_event_name']?.toString().trim() ?? '';
+
+      final eventCatId = item['fld_event_category_id']?.toString().trim() ?? '';
+      final projectId = item['fld_project_id']?.toString().trim() ?? '';
+      final catDefault = item['fld_is_default']?.toString().trim() ?? '';
+
       if (id.isEmpty || name.isEmpty) {
         throw const FormatException('Missing event ID or name.');
       }
-      return EventChoice(id, name);
+      return EventChoice(id, name, eventCatId, projectId, catDefault);
     }).toList();
   }
 

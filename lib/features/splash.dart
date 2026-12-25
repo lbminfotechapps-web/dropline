@@ -193,9 +193,10 @@ class _SplashScreenState extends State<SplashScreen>
                   if (!whiteTheme)
                     Image.asset('assets/images/glow.png', fit: BoxFit.contain),
                   Image.asset(
-                    'assets/images/app_logo.png',
+                    whiteTheme
+                        ? 'assets/images/app_logo-light.jpeg'
+                        : 'assets/images/app_logo-dark.png',
                     fit: BoxFit.contain,
-                    color: whiteTheme ? WhiteAppTheme.accent : null,
                   ),
                 ],
               ),

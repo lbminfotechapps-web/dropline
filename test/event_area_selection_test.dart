@@ -27,7 +27,7 @@ void main() {
   testWidgets('selecting an event returns directly to the summary', (tester) async {
     final repository = EventHierarchyRepository(
       projectId: '1',
-      categories: [EventCategory('c', 'Safety', [const EventChoice('e', 'Inspection')])],
+      categories: [EventCategory('c', 'Safety', [const EventChoice('e', 'Inspection', 'c', 'p', '0')])],
     );
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: EventHierarchySheet(
       projectName: 'Project', repository: repository,
