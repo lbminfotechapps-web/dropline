@@ -1,12 +1,9 @@
-
 import 'package:dropline/core/theme/app_theme.dart';
 import 'dart:async';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
-import 'package:dropline/core/router/app_router.dart';
 import 'package:dropline/core/router/bottom_navigation.dart';
-import 'package:go_router/go_router.dart';
 import 'bloc/company_admin_bloc.dart';
 import 'dart:convert';
 import 'package:dio/dio.dart';
@@ -63,7 +60,8 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
   int _mobileRequest = 0;
 
   bool get _isTeamMember => _roles.any(
-    (role) => role['id'] == _roleId &&
+    (role) =>
+        role['id'] == _roleId &&
         role['name']?.trim().toLowerCase() == 'team member',
   );
 
@@ -185,13 +183,7 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
       ).showSnackBar(SnackBar(content: Text(state.message)));
     } else if (state is InvitePeopleSuccess) {
       setState(() => _saving = false);
-      final workspace = WorkspaceExitScope.maybeOf(context);
-      if (workspace == null) {
-        context.go(AppRouter.me);
-      } else {
-        Navigator.of(context).popUntil((route) => route.isFirst);
-        workspace.goToWorkspace();
-      }
+      Navigator.of(context).pop();
     }
   }
 
@@ -276,7 +268,9 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
       _taskError = null;
     });
     final contractorType = widget.contractorType.trim();
-    debugPrint('Role access request: role_id=$roleId, contractor_type=$contractorType');
+    debugPrint(
+      'Role access request: role_id=$roleId, contractor_type=$contractorType',
+    );
     if (contractorType.isEmpty) {
       setState(() {
         _loadingTasks = false;
@@ -321,353 +315,373 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
 
   @override
   Widget build(BuildContext context) {
-    return WorkspaceDirectExit(child: Scaffold(
-      backgroundColor: context.appColors.background,
-      appBar: CustomAppBar(title: widget.title),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final s = constraints.maxWidth / 210;
-            Text label(
-              String value, {
-              double size = 7,
-              Color? color,
-              bool bold = false,
-            }) => Text(
-              value,
-              style: TextStyle(
-                color: color ?? context.appColors.textPrimary,
-                fontSize: size * s,
-                fontWeight: bold ? FontWeight.w500 : FontWeight.w500,
-              ),
-            );
-            BoxDecoration panel() => BoxDecoration(
-              color: context.appColors.surface,
-              border: Border.all(color: context.appColors.border),
-              borderRadius: BorderRadius.circular(5 * s),
-            );
-            OutlineInputBorder border(Color color) => OutlineInputBorder(
-              borderRadius: BorderRadius.circular(5 * s),
-              borderSide: BorderSide(color: color),
-            );
-            Widget field(
-              String title,
-              TextEditingController controller, {
-              bool phone = false,
-            }) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                label(title, size: 6.5, color: context.appColors.textSecondary),
-                SizedBox(height: 3 * s),
-                TextFormField(
-                  controller: controller,
-                  inputFormatters: phone
-                      ? [
-                          FilteringTextInputFormatter.digitsOnly,
-                          LengthLimitingTextInputFormatter(10),
-                        ]
-                      : null,
-                  onChanged: phone ? _mobileChanged : null,
-                  keyboardType: phone
-                      ? TextInputType.phone
-                      : TextInputType.name,
-                  textCapitalization: phone
-                      ? TextCapitalization.none
-                      : TextCapitalization.words,
-                  style: TextStyle(
-                    color: context.appColors.textPrimary,
-                    fontSize: 8 * s,
+    return WorkspaceDirectExit(
+      child: Scaffold(
+        backgroundColor: context.appColors.background,
+        appBar: CustomAppBar(title: widget.title),
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final s = constraints.maxWidth / 210;
+              Text label(
+                String value, {
+                double size = 7,
+                Color? color,
+                bool bold = false,
+              }) => Text(
+                value,
+                style: TextStyle(
+                  color: color ?? context.appColors.textPrimary,
+                  fontSize: size * s,
+                  fontWeight: bold ? FontWeight.w500 : FontWeight.w500,
+                ),
+              );
+              BoxDecoration panel() => BoxDecoration(
+                color: context.appColors.surface,
+                border: Border.all(color: context.appColors.border),
+                borderRadius: BorderRadius.circular(5 * s),
+              );
+              OutlineInputBorder border(Color color) => OutlineInputBorder(
+                borderRadius: BorderRadius.circular(5 * s),
+                borderSide: BorderSide(color: color),
+              );
+              Widget field(
+                String title,
+                TextEditingController controller, {
+                bool phone = false,
+              }) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  label(
+                    title,
+                    size: 6.5,
+                    color: context.appColors.textSecondary,
                   ),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Required'
-                      : phone && value.length != 10
-                      ? 'Enter a 10-digit mobile number'
-                      : null,
-                  decoration: InputDecoration(
-                    hintText: phone ? '+91 *******88888' : 'Amit Desai',
-                    hintStyle: TextStyle(
-                      color: context.appColors.textSecondary.withValues(
-                        alpha: 0.55,
-                      ),
+                  SizedBox(height: 3 * s),
+                  TextFormField(
+                    controller: controller,
+                    inputFormatters: phone
+                        ? [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(10),
+                          ]
+                        : null,
+                    onChanged: phone ? _mobileChanged : null,
+                    keyboardType: phone
+                        ? TextInputType.phone
+                        : TextInputType.name,
+                    textCapitalization: phone
+                        ? TextCapitalization.none
+                        : TextCapitalization.words,
+                    style: TextStyle(
+                      color: context.appColors.textPrimary,
                       fontSize: 8 * s,
                     ),
-                    filled: true,
-                    fillColor: context.appColors.surface,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 8 * s,
-                      vertical: 8 * s,
-                    ),
-                    enabledBorder: border(context.appColors.border),
-                    focusedBorder: border(context.appColors.textSecondary),
-                    errorBorder: border(Colors.redAccent),
-                    focusedErrorBorder: border(Colors.redAccent),
-                  ),
-                ),
-              ],
-            );
-            return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(10 * s, 8 * s, 10 * s, 18 * s),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      padding: EdgeInsets.all(8 * s),
-                      decoration: panel(),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.apartment_outlined,
-                            color: context.appColors.textSecondary,
-                            size: 19 * s,
-                          ),
-                          SizedBox(width: 10 * s),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                label(widget.companyName, size: 8, bold: true),
-                                SizedBox(height: 2 * s),
-                                label(
-                                  widget.projectName,
-                                  size: 6.5,
-                                  color: context.appColors.textSecondary,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: 11 * s),
-                    field('Full name', _name),
-                    SizedBox(height: 11 * s),
-                    field('Mobile number', _mobile, phone: true),
-                    if (_checkingMobile)
-                      label(
-                        'Checking number...',
-                        color: context.appColors.textSecondary,
-                      ),
-                    if (_registeredMobile == true)
-                      label(
-                        'Registered account found',
-                        color: context.appColors.primary,
-                      ),
-                    if (_registeredMobile == false)
-                      label(
-                        'This number is not registered. Share an invitation on WhatsApp.',
-                        color: context.appColors.textSecondary,
-                      ),
-                    if (_mobileError != null)
-                      TextButton(
-                        onPressed: () => _mobileChanged(_mobile.text),
-                        child: Text(_mobileError!),
-                      ),
-                    SizedBox(height: 11 * s),
-                    label(
-                      'Role',
-                      size: 6.5,
-                      color: context.appColors.textSecondary,
-                    ),
-                    SizedBox(height: 3 * s),
-                    DropdownButtonFormField<String>(
-                      initialValue: _roleId,
-                      isExpanded: true,
-                      hint: Text(
-                        _loadingRoles ? 'Loading roles…' : 'Select role',
-                        style: TextStyle(color: context.appColors.textPrimary),
-                      ),
-                      validator: (value) =>
-                          value == null ? 'Select a role' : null,
-                      dropdownColor: context.appColors.surface,
-                      style: TextStyle(
-                        color: context.appColors.textPrimary,
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Required'
+                        : phone && value.length != 10
+                        ? 'Enter a 10-digit mobile number'
+                        : null,
+                    decoration: InputDecoration(
+                      hintText: phone ? '+91 *******88888' : 'Amit Desai',
+                      hintStyle: TextStyle(
+                        color: context.appColors.textSecondary.withValues(
+                          alpha: 0.55,
+                        ),
                         fontSize: 8 * s,
                       ),
-                      icon: Icon(
-                        Icons.keyboard_arrow_down,
-                        color: context.appColors.textSecondary,
-                        size: 13 * s,
+                      filled: true,
+                      fillColor: context.appColors.surface,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 8 * s,
+                        vertical: 8 * s,
                       ),
-                      decoration: InputDecoration(
-                        prefixIcon: Icon(
-                          Icons.person_outline,
-                          color: context.appColors.textSecondary,
-                          size: 14 * s,
-                        ),
-                        prefixIconConstraints: BoxConstraints(minWidth: 29 * s),
-                        isDense: true,
-                        filled: true,
-                        fillColor: context.appColors.surface,
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 7 * s,
-                          vertical: 8 * s,
-                        ),
-                        enabledBorder: border(context.appColors.border),
-                        focusedBorder: border(context.appColors.textSecondary),
-                      ),
-                      items: _roles
-                          .map(
-                            (role) => DropdownMenuItem(
-                              value: role['id'],
-                              child: Text(
-                                role['name']!,
-                                style: TextStyle(
-                                  color: context.appColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: _loadingRoles || _roles.isEmpty
-                          ? null
-                          : (value) {
-                              if (value != null) _loadTasks(value);
-                            },
+                      enabledBorder: border(context.appColors.border),
+                      focusedBorder: border(context.appColors.textSecondary),
+                      errorBorder: border(Colors.redAccent),
+                      focusedErrorBorder: border(Colors.redAccent),
                     ),
-                    if (_roleError != null)
-                      TextButton(
-                        onPressed: _loadRoles,
-                        child: Text('$_roleError · Retry'),
-                      ),
-                    if (!_loadingRoles && _roleError == null && _roles.isEmpty)
-                      label(
-                        'No roles available',
-                        color: context.appColors.textSecondary,
-                      ),
-                    SizedBox(height: 11 * s),
-                    Container(
-                      padding: EdgeInsets.all(11 * s),
-                      decoration: panel(),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          label(
-                            'Can manage ${widget.companyName}',
-                            size: 10,
-                            bold: true,
-                          ),
-                          SizedBox(height: 4 * s),
-                          if (_loadingTasks)
-                            Center(
-                              child: CircularProgressIndicator(
-                                color: context.appColors.textPrimary,
-                              ),
-                            ),
-                          if (_taskError != null)
-                            TextButton(
-                              onPressed: () => _loadTasks(_roleId!),
-                              child: Text('$_taskError · Retry'),
-                            ),
-                          if (!_loadingTasks &&
-                              _taskError == null &&
-                              _tasks.isEmpty)
-                            label(
-                              _roleId == null
-                                  ? 'Select a role to view tasks'
-                                  : 'No tasks defined for this role',
+                  ),
+                ],
+              );
+              return SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(10 * s, 8 * s, 10 * s, 18 * s),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: EdgeInsets.all(8 * s),
+                        decoration: panel(),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.apartment_outlined,
                               color: context.appColors.textSecondary,
+                              size: 19 * s,
                             ),
-                          for (final task in _tasks)
-                            Padding(
-                              padding: EdgeInsets.symmetric(vertical: 4 * s),
-                              child: Row(
+                            SizedBox(width: 10 * s),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(
-                                    child: label(
-                                      task['name']!,
-                                      size: 7,
-                                      color: context.appColors.textSecondary,
-                                    ),
+                                  label(
+                                    widget.companyName,
+                                    size: 8,
+                                    bold: true,
                                   ),
-                                  SizedBox(width: 6 * s),
-                                  SizedBox(
-                                    width: 25 * s,
-                                    height: 16 * s,
-                                    child: FittedBox(
-                                      child: Switch(
-                                        value: _permissions[task['id']]!,
-                                        onChanged: _isTeamMember
-                                            ? null
-                                            : (value) => setState(
-                                                () => _permissions[task['id']!] = value,
-                                              ),
-                                        activeThumbColor: Colors.white,
-                                        activeTrackColor:
-                                            context.appColors.buttonPrimary,
-                                        inactiveThumbColor:
-                                            context.appColors.textPrimary,
-                                        inactiveTrackColor:
-                                            context.appColors.border,
-                                        trackOutlineColor:
-                                            const WidgetStatePropertyAll(
-                                              Colors.transparent,
-                                            ),
-                                        materialTapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                    ),
+                                  SizedBox(height: 2 * s),
+                                  label(
+                                    widget.projectName,
+                                    size: 6.5,
+                                    color: context.appColors.textSecondary,
                                   ),
                                 ],
                               ),
                             ),
-                          Divider(
-                            color: context.appColors.border,
-                            height: 17 * s,
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: 11 * s),
+                      field('Full name', _name),
+                      SizedBox(height: 11 * s),
+                      field('Mobile number', _mobile, phone: true),
+                      if (_checkingMobile)
+                        label(
+                          'Checking number...',
+                          color: context.appColors.textSecondary,
+                        ),
+                      if (_registeredMobile == true)
+                        label(
+                          'Registered account found',
+                          color: context.appColors.primary,
+                        ),
+                      if (_registeredMobile == false)
+                        label(
+                          'This number is not registered. Share an invitation on WhatsApp.',
+                          color: context.appColors.textSecondary,
+                        ),
+                      if (_mobileError != null)
+                        TextButton(
+                          onPressed: () => _mobileChanged(_mobile.text),
+                          child: Text(_mobileError!),
+                        ),
+                      SizedBox(height: 11 * s),
+                      label(
+                        'Role',
+                        size: 6.5,
+                        color: context.appColors.textSecondary,
+                      ),
+                      SizedBox(height: 3 * s),
+                      DropdownButtonFormField<String>(
+                        initialValue: _roleId,
+                        isExpanded: true,
+                        hint: Text(
+                          _loadingRoles ? 'Loading roles…' : 'Select role',
+                          style: TextStyle(
+                            color: context.appColors.textPrimary,
                           ),
-                          label(
-                            'Access is for ${widget.companyName} on this project.',
-                            size: 6.5,
+                        ),
+                        validator: (value) =>
+                            value == null ? 'Select a role' : null,
+                        dropdownColor: context.appColors.surface,
+                        style: TextStyle(
+                          color: context.appColors.textPrimary,
+                          fontSize: 8 * s,
+                        ),
+                        icon: Icon(
+                          Icons.keyboard_arrow_down,
+                          color: context.appColors.textSecondary,
+                          size: 13 * s,
+                        ),
+                        decoration: InputDecoration(
+                          prefixIcon: Icon(
+                            Icons.person_outline,
                             color: context.appColors.textSecondary,
+                            size: 14 * s,
                           ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: 15 * s),
-                    if (_registeredMobile == false)
-                      OutlinedButton.icon(
-                        onPressed: _shareWhatsApp,
-                        icon: const Icon(Icons.share),
-                        label: const Text('Share on WhatsApp'),
-                      ),
-                    SizedBox(
-                      height: 28 * s,
-                      child: FilledButton(
-                        onPressed:
-                            _registeredMobile != true ||
-                                _checkingMobile ||
-                                _saving ||
-                                _loadingRoles ||
-                                _loadingTasks ||
-                                _taskError != null ||
-                                _roleError != null
+                          prefixIconConstraints: BoxConstraints(
+                            minWidth: 29 * s,
+                          ),
+                          isDense: true,
+                          filled: true,
+                          fillColor: context.appColors.surface,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 7 * s,
+                            vertical: 8 * s,
+                          ),
+                          enabledBorder: border(context.appColors.border),
+                          focusedBorder: border(
+                            context.appColors.textSecondary,
+                          ),
+                        ),
+                        items: _roles
+                            .map(
+                              (role) => DropdownMenuItem(
+                                value: role['id'],
+                                child: Text(
+                                  role['name']!,
+                                  style: TextStyle(
+                                    color: context.appColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: _loadingRoles || _roles.isEmpty
                             ? null
-                            : _submitAdmin,
-                        style: FilledButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          backgroundColor: context.appColors.buttonPrimary,
-                          foregroundColor: context.appColors.buttonText,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(5 * s),
-                          ),
+                            : (value) {
+                                if (value != null) _loadTasks(value);
+                              },
+                      ),
+                      if (_roleError != null)
+                        TextButton(
+                          onPressed: _loadRoles,
+                          child: Text('$_roleError · Retry'),
                         ),
-                        child: label(
-                          _saving ? 'Creating…' : 'Create invite',
-                          size: 8,
-                          color: context.appColors.buttonText,
-                          bold: true,
+                      if (!_loadingRoles &&
+                          _roleError == null &&
+                          _roles.isEmpty)
+                        label(
+                          'No roles available',
+                          color: context.appColors.textSecondary,
+                        ),
+                      SizedBox(height: 11 * s),
+                      Container(
+                        padding: EdgeInsets.all(11 * s),
+                        decoration: panel(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            label(
+                              'Can manage ${widget.companyName}',
+                              size: 10,
+                              bold: true,
+                            ),
+                            SizedBox(height: 4 * s),
+                            if (_loadingTasks)
+                              Center(
+                                child: CircularProgressIndicator(
+                                  color: context.appColors.textPrimary,
+                                ),
+                              ),
+                            if (_taskError != null)
+                              TextButton(
+                                onPressed: () => _loadTasks(_roleId!),
+                                child: Text('$_taskError · Retry'),
+                              ),
+                            if (!_loadingTasks &&
+                                _taskError == null &&
+                                _tasks.isEmpty)
+                              label(
+                                _roleId == null
+                                    ? 'Select a role to view tasks'
+                                    : 'No tasks defined for this role',
+                                color: context.appColors.textSecondary,
+                              ),
+                            for (final task in _tasks)
+                              Padding(
+                                padding: EdgeInsets.symmetric(vertical: 4 * s),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: label(
+                                        task['name']!,
+                                        size: 7,
+                                        color: context.appColors.textSecondary,
+                                      ),
+                                    ),
+                                    SizedBox(width: 6 * s),
+                                    SizedBox(
+                                      width: 25 * s,
+                                      height: 16 * s,
+                                      child: FittedBox(
+                                        child: Switch(
+                                          value: _permissions[task['id']]!,
+                                          onChanged: _isTeamMember
+                                              ? null
+                                              : (value) => setState(
+                                                  () =>
+                                                      _permissions[task['id']!] =
+                                                          value,
+                                                ),
+                                          activeThumbColor: Colors.white,
+                                          activeTrackColor:
+                                              context.appColors.buttonPrimary,
+                                          inactiveThumbColor:
+                                              context.appColors.textPrimary,
+                                          inactiveTrackColor:
+                                              context.appColors.border,
+                                          trackOutlineColor:
+                                              const WidgetStatePropertyAll(
+                                                Colors.transparent,
+                                              ),
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            Divider(
+                              color: context.appColors.border,
+                              height: 17 * s,
+                            ),
+                            label(
+                              'Access is for ${widget.companyName} on this project.',
+                              size: 6.5,
+                              color: context.appColors.textSecondary,
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                      SizedBox(height: 15 * s),
+                      if (_registeredMobile == false)
+                        OutlinedButton.icon(
+                          onPressed: _shareWhatsApp,
+                          icon: const Icon(Icons.share),
+                          label: const Text('Share on WhatsApp'),
+                        ),
+                      SizedBox(
+                        height: 28 * s,
+                        child: FilledButton(
+                          onPressed:
+                              _registeredMobile != true ||
+                                  _checkingMobile ||
+                                  _saving ||
+                                  _loadingRoles ||
+                                  _loadingTasks ||
+                                  _taskError != null ||
+                                  _roleError != null
+                              ? null
+                              : _submitAdmin,
+                          style: FilledButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            backgroundColor: context.appColors.buttonPrimary,
+                            foregroundColor: context.appColors.buttonText,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(5 * s),
+                            ),
+                          ),
+                          child: label(
+                            _saving ? 'Creating…' : 'Create invite',
+                            size: 8,
+                            color: context.appColors.buttonText,
+                            bold: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
-    ));
+    );
   }
 }

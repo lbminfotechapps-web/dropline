@@ -1127,7 +1127,10 @@ class _AddEventPageState extends State<AddEventPage> {
     final enabled = _canEdit && !_saveFailed && _pendingSaves == 0;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final itemWidth = (constraints.maxWidth / 5).clamp(64.0, double.infinity);
+        final itemWidth = (constraints.maxWidth / 5).clamp(
+          64.0,
+          double.infinity,
+        );
         if (!_timelinePositioned) {
           _timelinePositioned = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1135,8 +1138,11 @@ class _AddEventPageState extends State<AddEventPage> {
               _timelinePositioned = false;
               return;
             }
-            final offset = (_selectedTime - 2).clamp(0, _timeSlots.length) * itemWidth;
-            _timelineScroll.jumpTo(offset.clamp(0.0, _timelineScroll.position.maxScrollExtent));
+            final offset =
+                (_selectedTime - 2).clamp(0, _timeSlots.length) * itemWidth;
+            _timelineScroll.jumpTo(
+              offset.clamp(0.0, _timelineScroll.position.maxScrollExtent),
+            );
           });
         }
         return SizedBox(
@@ -1430,9 +1436,6 @@ class _AddEventPageState extends State<AddEventPage> {
                               ? AppColors.error
                               : context.mutedColor(AppColors.textSecondary),
                           size: 23,
-                          shadows: const [
-                            Shadow(color: Colors.black54, blurRadius: 3),
-                          ],
                         ),
                       ),
                     ),
