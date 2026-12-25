@@ -162,28 +162,50 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     if (mounted) _loadInvitations();
   }
 
-  Future<void> _loadInvitations() async {
-    final companyId = _peopleCompanyId;
-    try {
-      final userId = (await sl<SecureStorage>().getUserId()).trim();
-      if (mounted && userId.isNotEmpty && _peopleCompanyId == companyId) {
-        _invitesBloc.add(
-          GetInvitePeopleEvent(
-            loginUserId: userId,
-            companyId: companyId,
-            projectId: widget.projectId,
-            type: "project_wise",
-          ),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not refresh invitations.')),
-        );
-      }
+Future<void> _loadInvitations() async {
+  // Use selected dropdown company ID.
+  final companyId = _peopleSubCompanyId ?? _peopleCompanyId;
+
+  try {
+    final userId =
+        (await sl<SecureStorage>().getUserId()).trim();
+
+    final currentCompanyId =
+        _peopleSubCompanyId ?? _peopleCompanyId;
+
+    if (mounted &&
+        userId.isNotEmpty &&
+        currentCompanyId == companyId) {
+
+      debugPrint('========== GET INVITE PEOPLE ==========');
+      debugPrint('Login User ID: $userId');
+      debugPrint('Project ID: ${widget.projectId}');
+      debugPrint('Selected Company ID: $companyId');
+      debugPrint('Parent Company ID: $_peopleCompanyId');
+      debugPrint('Sub Company ID: $_peopleSubCompanyId');
+      debugPrint('=======================================');
+
+      _invitesBloc.add(
+        GetInvitePeopleEvent(
+          loginUserId: userId,
+          companyId: companyId,
+          projectId: widget.projectId,
+          type: "project_wise",
+        ),
+      );
+    }
+  } catch (e) {
+    debugPrint('Get Invite People Error: $e');
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not refresh invitations.'),
+        ),
+      );
     }
   }
+}
 
   void _closeSearch() {
     _searchOpen = false;
@@ -333,28 +355,39 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                 children: [
                   _label(name, size: 13, weight: FontWeight.w600),
                   const SizedBox(height: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isMainCompany
-                          ? _accent.withValues(alpha: 0.15)
-                          : _field,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: _label(
-                      isMainCompany ? mainLabel : 'Sub-company',
-                      size: 9,
-                      color: isMainCompany ? _accent : _muted,
-                      weight: FontWeight.w600,
-                    ),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isMainCompany
+                              ? _accent.withValues(alpha: 0.15)
+                              : _field,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: _label(
+                          isMainCompany ? mainLabel : 'Sub-company',
+                          size: 9,
+                          color: isMainCompany ? _accent : _muted,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                      if (id.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            id,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 9, color: _muted),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  if (id.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    _label(id, size: 9, color: _muted),
-                  ],
                 ],
               ),
             ),
@@ -372,8 +405,13 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
           const SizedBox(height: 7),
           Divider(height: 1, color: _border),
           const SizedBox(height: 3),
-          if (onInviteAdmin != null) _cardAction('Invite admin', onInviteAdmin),
-          _cardAction('People', onPeople),
+          Row(
+            children: [
+              if (onInviteAdmin != null)
+                _cardAction('Invite admin', onInviteAdmin),
+              _cardAction('People', onPeople),
+            ],
+          ),
         ],
       ],
     ),
@@ -418,19 +456,6 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            // _label('Project companies', weight: FontWeight.w600),
-            if (!loading && error == null)
-              _label(
-                '${companies.length + (showMainCompany ? 1 : 0)}',
-                size: 10,
-                color: _muted,
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
         if (loading)
           const Center(child: CircularProgressIndicator())
         else if (error != null || (companies.isEmpty && !showMainCompany))
@@ -551,19 +576,34 @@ class _CompaniesPeoplePageState extends State<CompaniesPeoplePage> {
                 ),
               ),
           ],
-          onChanged: state.loading || (companies.isEmpty && !hasMainCompany)
-              ? null
-              : (id) {
-                  setState(() {
-                    final selected = companies[id];
-                    _peopleCompanyId = id == '__main__'
-                        ? widget.companyId
-                        : selected?.companyId ?? '';
-                    _peopleSubCompanyId = selected?.id;
-                    _peopleContractorType = selected?.contractorType ?? '';
-                  });
-                  _loadInvitations();
-                },
+        onChanged: state.loading ||
+        (companies.isEmpty && !hasMainCompany)
+    ? null
+    : (id) {
+        setState(() {
+          final selected = companies[id];
+
+          _peopleCompanyId = id == '__main__'
+              ? widget.companyId
+              : selected?.companyId ?? '';
+
+          _peopleSubCompanyId = selected?.id;
+
+          _peopleContractorType =
+              selected?.contractorType ?? '';
+
+          debugPrint('========== COMPANY SELECTED ==========');
+          debugPrint('Dropdown ID: $id');
+          debugPrint('Company Name: ${selected?.subCompanyName}');
+          debugPrint('Parent Company ID: $_peopleCompanyId');
+          debugPrint('Selected Sub Company ID: $_peopleSubCompanyId');
+          debugPrint('API Company ID: '
+              '${_peopleSubCompanyId ?? _peopleCompanyId}');
+          debugPrint('======================================');
+        });
+
+        _loadInvitations();
+      },
           decoration: InputDecoration(
             filled: true,
             fillColor: _surface,

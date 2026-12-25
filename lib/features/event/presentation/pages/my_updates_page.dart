@@ -1305,7 +1305,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
 
                           _verticalDetail(
                             'Area',
-                            details['area'] ?? '',
+                             details['other'] ?? '',
+                            //details['area'] ?? '',
                             maxLines: null,
                           ),
 
@@ -1325,15 +1326,15 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             maxLines: null,
                           ),
 
-                          if (details['other']?.isNotEmpty ?? false) ...[
-                            const SizedBox(height: 6),
+                          // if (details['other']?.isNotEmpty ?? false) ...[
+                          //   const SizedBox(height: 6),
 
-                            _verticalDetail(
-                              'Details',
-                              details['other'] ?? '',
-                              maxLines: null,
-                            ),
-                          ],
+                          //   _verticalDetail(
+                          //     'Details',
+                          //     details['other'] ?? '',
+                          //     maxLines: null,
+                          //   ),
+                          // ],
                         ],
                       ),
                     ),

@@ -98,7 +98,16 @@ class ProjectAreaRemoteDataSource {
       final id = child[idField]?.toString().trim() ?? '';
       final name = child[nameField]?.toString().trim() ?? '';
       final isRoom = depth == _levels.length - 1;
-      final areaDetailId = child['area_detail_id']?.toString().trim();
+      // The API may return placeholder entries, including a building with an
+      // ID but no name, before the actual areas.
+      if (name.isEmpty) continue;
+      final directDetailId = child['area_detail_id']?.toString().trim();
+      final placeholderDetails = _placeholderDetailIds(child, depth + 1);
+      final areaDetailId = directDetailId != null && directDetailId.isNotEmpty
+          ? directDetailId
+          : placeholderDetails.length == 1
+          ? placeholderDetails.single
+          : null;
       if (id.isEmpty ||
           name.isEmpty ||
           (isRoom && (areaDetailId ?? '').isEmpty)) {
@@ -112,12 +121,29 @@ class ProjectAreaRemoteDataSource {
           name: name,
           parentId: parentKey,
           hierarchyKey: key,
-          areaDetailId: isRoom ? areaDetailId : null,
+          areaDetailId: areaDetailId,
         ),
       );
       if (!isRoom) {
         _readAreas(child, depth: depth + 1, areas: areas, parentKey: key);
       }
     }
+  }
+
+  Set<String> _placeholderDetailIds(Map parent, int depth) {
+    if (depth >= _levels.length) return {};
+    final (collection, _, nameField) = _levels[depth];
+    final children = parent[collection];
+    if (children is! List) return {};
+    final ids = <String>{};
+    for (final child in children) {
+      if (child is! Map) continue;
+      final name = child[nameField]?.toString().trim() ?? '';
+      if (name.isNotEmpty) continue;
+      final detailId = child['area_detail_id']?.toString().trim() ?? '';
+      if (detailId.isNotEmpty) ids.add(detailId);
+      ids.addAll(_placeholderDetailIds(child, depth + 1));
+    }
+    return ids;
   }
 }
