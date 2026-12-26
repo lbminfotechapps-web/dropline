@@ -27,6 +27,17 @@ abstract class ProjectEventRemoteDatasource {
     required String projectId,
     required List<EventDataItem> eventData,
   });
+
+  Future<void> updateProjectEvent({
+    required String loginUserId,
+    required String eventId,
+    required String eventName,
+  });
+
+  Future<void> deleteProjectEvent({
+    required String loginUserId,
+    required String eventId,
+  });
 }
 
 class ProjectEventRemoteDatasourceImpl implements ProjectEventRemoteDatasource {
@@ -149,4 +160,86 @@ class ProjectEventRemoteDatasourceImpl implements ProjectEventRemoteDatasource {
 
     return SubmitEventDataModel.fromJson(data);
   }
+
+
+
+@override
+Future<void> deleteProjectEvent({
+  required String loginUserId,
+  required String eventId,
+}) async {
+  final requestData = <String, String>{
+    'login_user_id': loginUserId,
+    'pro_event_det_id': eventId,
+  };
+
+  try {
+    if (kDebugMode) {
+      debugPrint('Delete event request: $requestData');
+    }
+
+    final data = await _post(
+      ApiClient.deleteProjectevent,
+      requestData,
+    );
+
+    if (kDebugMode) {
+      debugPrint('Delete event response: $data');
+    }
+
+    if (data['status'] != true) {
+      throw Exception(
+        data['message']?.toString() ?? 'Failed to delete project event',
+      );
+    }
+  } catch (e, stackTrace) {
+    if (kDebugMode) {
+      debugPrint('Delete event error: $e');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+
+    rethrow;
+  }
+}
+
+@override
+Future<void> updateProjectEvent({
+  required String loginUserId,
+  required String eventId,
+  required String eventName,
+}) async {
+  final requestData = <String, String>{
+    'login_user_id': loginUserId,
+    'pro_event_det_id': eventId,
+    'event_name': eventName,
+  };
+
+  try {
+    if (kDebugMode) {
+      debugPrint('Update event request: $requestData');
+    }
+
+    final data = await _post(
+      ApiClient.updateProjectevent,
+      requestData,
+    );
+
+    if (kDebugMode) {
+      debugPrint('Update event response: $data');
+    }
+
+    if (data['status'] != true) {
+      throw Exception(
+        data['message']?.toString() ?? 'Failed to update project event',
+      );
+    }
+  } catch (e, stackTrace) {
+    if (kDebugMode) {
+      debugPrint('Update event error: $e');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+
+    rethrow;
+  }
+}
 }

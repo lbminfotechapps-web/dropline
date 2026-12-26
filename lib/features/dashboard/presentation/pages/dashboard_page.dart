@@ -446,6 +446,10 @@ class _DashboardPageState extends State<DashboardPage> {
           projectId: project.projectId,
           type: 'Inpunch',
           id: '0',
+          inOutTime: DateFormat(
+            'hh:mm a',
+            'en_US',
+          ).format(_editedClockInTime ?? DateTime.now()),
         ),
       );
     } catch (_) {

@@ -40,3 +40,22 @@ class SubmitEventDataEvent extends ProjectEventEvent {
     required List<EventDataItem> eventData,
   }) : eventData = List.unmodifiable(eventData);
 }
+
+class UpdateProjectEvent extends ProjectEventEvent {
+  final String loginUserId;
+  final String eventId;
+  final String eventName;
+
+  const UpdateProjectEvent({
+    required this.loginUserId,
+    required this.eventId,
+    required this.eventName,
+  });
+}
+
+class DeleteProjectEvent extends ProjectEventEvent {
+  final String loginUserId;
+  final String eventId;
+
+  const DeleteProjectEvent({required this.loginUserId, required this.eventId});
+}

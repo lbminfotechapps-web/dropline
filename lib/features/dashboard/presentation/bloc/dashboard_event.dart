@@ -17,6 +17,7 @@ class PunchInEvent extends DashboardEvent {
   final String projectId;
   final String type;
   final String id;
+  final String inOutTime;
 
   const PunchInEvent({
     required this.loginUserId,
@@ -24,8 +25,16 @@ class PunchInEvent extends DashboardEvent {
     required this.projectId,
     required this.type,
     required this.id,
+    required this.inOutTime,
   });
 
   @override
-  List<Object?> get props => [loginUserId, projectName, projectId, type, id];
+  List<Object?> get props => [
+    loginUserId,
+    projectName,
+    projectId,
+    type,
+    id,
+    inOutTime,
+  ];
 }

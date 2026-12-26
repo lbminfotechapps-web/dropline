@@ -33,20 +33,10 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
     try {
       bool? saved;
       if (item.type == EventItemType.note) {
-        final controller = TextEditingController(text: item.text);
         final value = await showDialog<String>(
           context: context,
-          builder: (dialogContext) => AlertDialog(
-            backgroundColor: context.appColors.surface,
-            title: const Text('Edit note'),
-            content: TextField(controller: controller, autofocus: true, minLines: 3, maxLines: 8, style: TextStyle(color: context.appColors.textPrimary), cursorColor: context.appColors.primary),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-              TextButton(onPressed: () => Navigator.pop(dialogContext, controller.text), child: const Text('Save')),
-            ],
-          ),
+          builder: (_) => _EditNoteDialog(text: item.text),
         );
-        controller.dispose();
         if (value == null) return;
         final items = await _store.load(scope);
         final index = items.indexWhere((entry) => entry.id == item.id);
@@ -308,13 +298,16 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
           child: Material(
             color: Colors.black54,
             shape: const CircleBorder(),
-            child: IconButton(
-              tooltip: 'Edit',
-              icon: const Icon(Icons.edit, color: Colors.white, size: 12),
-              onPressed: () => _edit(record),
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-              padding: EdgeInsets.zero,
+            child: InkWell(
+              onTap: () => _edit(record),
+              customBorder: const CircleBorder(),
+              child: const SizedBox.square(
+                dimension: 28,
+                child: Tooltip(
+                  message: 'Edit',
+                  child: Icon(Icons.edit, color: Colors.white, size: 14),
+                ),
+              ),
             ),
           ),
         ),
@@ -417,6 +410,57 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
               foregroundColor: context.appColors.textSecondary,
             ),
           ),
+      ],
+    );
+  }
+}
+
+class _EditNoteDialog extends StatefulWidget {
+  const _EditNoteDialog({required this.text});
+
+  final String text;
+
+  @override
+  State<_EditNoteDialog> createState() => _EditNoteDialogState();
+}
+
+class _EditNoteDialogState extends State<_EditNoteDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.text);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: context.appColors.surface,
+      title: const Text('Edit note'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        minLines: 3,
+        maxLines: 8,
+        style: TextStyle(color: context.appColors.textPrimary),
+        cursorColor: context.appColors.primary,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: const Text('Save'),
+        ),
       ],
     );
   }

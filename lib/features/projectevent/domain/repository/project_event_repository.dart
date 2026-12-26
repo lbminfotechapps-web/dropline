@@ -19,4 +19,15 @@ abstract class ProjectEventRepository {
     required String projectId,
     required List<EventDataItem> eventData,
   });
+
+  Future<void> deleteProjectEvent({
+    required String loginUserId,
+    required String eventId,
+  });
+
+  Future<void> updateProjectEvent({
+    required String loginUserId,
+    required String eventId,
+    required String eventName,
+  });
 }

@@ -21,10 +21,12 @@ class RemoteEventSubmissionRepository implements EventSubmissionRepository {
       'project_id': submission.scope.projectId,
       'time_slot_id': submission.scope.timeSlotId,
       'note': jsonEncode(submission.notes),
-      for (var index = 0; index < areaFields.length; index++)
-        areaFields[index]: index < areaIds.length ? areaIds[index] : '',
-      'event_category_id': submission.categoryId,
-      'event_id': submission.eventId,
+      if (areaIds != null)
+        for (var index = 0; index < areaFields.length; index++)
+          areaFields[index]: index < areaIds.length ? areaIds[index] : '',
+      if (submission.categoryId != null)
+        'event_category_id': submission.categoryId,
+      if (submission.eventId != null) 'event_id': submission.eventId,
     });
     for (final attachment in submission.attachments) {
       final file = await MultipartFile.fromFile(

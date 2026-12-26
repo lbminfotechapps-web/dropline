@@ -286,6 +286,7 @@ class _PunchOutPageState extends State<PunchOutPage>
           projectId: punch.projectId,
           type: 'Outpunch',
           id: punch.inpunchId,
+          inOutTime: DateFormat('hh:mm a', 'en_US').format(DateTime.now()),
         ),
       );
     } catch (error) {
@@ -447,8 +448,10 @@ class _PunchOutPageState extends State<PunchOutPage>
                                       ? null
                                       : _onAddWorkDetails,
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: context.appColors.buttonPrimary,
-                                    foregroundColor: context.appColors.buttonText,
+                                    backgroundColor:
+                                        context.appColors.buttonPrimary,
+                                    foregroundColor:
+                                        context.appColors.buttonText,
                                     minimumSize: const Size(150, 60),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),

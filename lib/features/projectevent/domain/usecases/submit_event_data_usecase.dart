@@ -17,4 +17,26 @@ class SubmitEventDataUsecase {
       eventData: eventData,
     );
   }
+
+  Future<void> deleteProjectEvent({
+    required String loginUserId,
+    required String eventId,
+  }) {
+    return repository.deleteProjectEvent(
+      loginUserId: loginUserId,
+      eventId: eventId,
+    );
+  }
+
+  Future<void> updateProjectEvent({
+    required String loginUserId,
+    required String eventId,
+    required String eventName,
+  }) {
+    return repository.updateProjectEvent(
+      loginUserId: loginUserId,
+      eventId: eventId,
+      eventName: eventName,
+    );
+  }
 }

@@ -24,6 +24,7 @@ class DashboardRepoImp implements DashboardRepo {
     String projectId,
     String type,
     String id,
+     String inOutTime,
   ) async {
     final response = await dashboardDatasource.punchIn(
       loginUserId,
@@ -31,6 +32,7 @@ class DashboardRepoImp implements DashboardRepo {
       projectId,
       type,
       id,
+      inOutTime
     );
 
     if (response.status && type == 'Outpunch') {

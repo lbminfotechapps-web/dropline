@@ -10,5 +10,6 @@ abstract class DashboardRepo {
     String projectId,
     String type,
     String id,
+    String inOutTime,
   );
 }

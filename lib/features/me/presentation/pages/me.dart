@@ -402,15 +402,15 @@ class _MePageState extends State<MePage> {
               Row(
                 children: [
                   Expanded(child: _text('My workspace', 22, bold: true)),
-                  TextButton.icon(
-                    onPressed: _showInvitations,
-                    icon: const Icon(Icons.mail_outline, size: 23),
-                    label: const Text('Invites'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: context.appColors.textSecondary,
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                    ),
-                  ),
+                  // TextButton.icon(
+                  //   onPressed: _showInvitations,
+                  //   icon: const Icon(Icons.mail_outline, size: 23),
+                  //   label: const Text('Invites'),
+                  //   style: TextButton.styleFrom(
+                  //     foregroundColor: context.appColors.textSecondary,
+                  //     padding: const EdgeInsets.symmetric(horizontal: 4),
+                  //   ),
+                  // ),
                 ],
               ),
               const SizedBox(height: 12),

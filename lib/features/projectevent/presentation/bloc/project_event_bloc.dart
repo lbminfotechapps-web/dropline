@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:dropline/core/utility/error_message.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/usecases/get_event_category_usecase.dart';
@@ -9,8 +12,7 @@ import '../../domain/entities/get_event_category_entity.dart';
 import 'project_event_event.dart';
 import 'project_event_state.dart';
 
-class ProjectEventBloc
-    extends Bloc<ProjectEventEvent, ProjectEventState> {
+class ProjectEventBloc extends Bloc<ProjectEventEvent, ProjectEventState> {
   final SubmitEventCategoryUsecase submitEventCategoryUsecase;
   final GetEventCategoryUsecase getEventCategoryUsecase;
   final SubmitEventDataUsecase submitEventDataUsecase;
@@ -23,6 +25,8 @@ class ProjectEventBloc
     on<SubmitEventCategoryEvent>(_submitEventCategory);
     on<GetEventCategoryEvent>(_getEventCategory);
     on<SubmitEventDataEvent>(_submitEventData);
+    on<UpdateProjectEvent>(_updateProjectEvent);
+    on<DeleteProjectEvent>(_deleteProjectEvent);
   }
 
   bool get _busy =>
@@ -37,11 +41,11 @@ class ProjectEventBloc
   }
 
   void _emitEmptyCategories(Emitter<ProjectEventState> emit) {
-    emit(const GetEventCategorySuccess(GetEventCategoryEntity(
-      status: true,
-      message: '',
-      result: [],
-    )));
+    emit(
+      const GetEventCategorySuccess(
+        GetEventCategoryEntity(status: true, message: '', result: []),
+      ),
+    );
   }
 
   // ==========================================
@@ -73,18 +77,12 @@ class ProjectEventBloc
       } else {
         emit(
           SubmitEventCategoryError(
-            result.message.isEmpty
-                ? 'Unable to add category'
-                : result.message,
+            result.message.isEmpty ? 'Unable to add category' : result.message,
           ),
         );
       }
     } catch (e) {
-      emit(
-        SubmitEventCategoryError(
-          displayErrorMessage(e),
-        ),
-      );
+      emit(SubmitEventCategoryError(displayErrorMessage(e)));
     }
   }
 
@@ -124,11 +122,7 @@ class ProjectEventBloc
         _emitEmptyCategories(emit);
         return;
       }
-      emit(
-        GetEventCategoryError(
-          displayErrorMessage(e),
-        ),
-      );
+      emit(GetEventCategoryError(displayErrorMessage(e)));
     }
   }
 
@@ -150,14 +144,9 @@ class ProjectEventBloc
           event.eventData.isEmpty ||
           event.eventData.any(
             (e) =>
-                e.eventCategoryId.trim().isEmpty ||
-                e.eventName.trim().isEmpty,
+                e.eventCategoryId.trim().isEmpty || e.eventName.trim().isEmpty,
           )) {
-        emit(
-          const SubmitEventDataError(
-            'Invalid event data',
-          ),
-        );
+        emit(const SubmitEventDataError('Invalid event data'));
         return;
       }
 
@@ -172,18 +161,75 @@ class ProjectEventBloc
       } else {
         emit(
           SubmitEventDataError(
-            result.message.isEmpty
-                ? 'Unable to submit events'
-                : result.message,
+            result.message.isEmpty ? 'Unable to submit events' : result.message,
           ),
         );
       }
     } catch (e) {
-      emit(
-        SubmitEventDataError(
-          displayErrorMessage(e),
-        ),
-      );
+      emit(SubmitEventDataError(displayErrorMessage(e)));
     }
   }
+
+FutureOr<void> _updateProjectEvent(
+  UpdateProjectEvent event,
+  Emitter<ProjectEventState> emit,
+) async {
+  emit(UpdateProjectEventLoading());
+
+  try {
+    await submitEventDataUsecase.updateProjectEvent(
+      loginUserId: event.loginUserId,
+      eventId: event.eventId,
+      eventName: event.eventName,
+    );
+
+    emit(
+      UpdateProjectEventSuccess(
+        eventId: event.eventId,
+      ),
+    );
+  } catch (e, stackTrace) {
+    if (kDebugMode) {
+      debugPrint('Update project event BLoC error: $e');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+
+    emit(
+      UpdateProjectEventError(
+        e.toString().replaceFirst('Exception: ', ''),
+      ),
+    );
+  }
+}
+
+FutureOr<void> _deleteProjectEvent(
+  DeleteProjectEvent event,
+  Emitter<ProjectEventState> emit,
+) async {
+  emit(DeleteProjectEventLoading());
+
+  try {
+    await submitEventDataUsecase.deleteProjectEvent(
+      loginUserId: event.loginUserId,
+      eventId: event.eventId,
+    );
+
+    emit(
+      DeleteProjectEventSuccess(
+        eventId: event.eventId,
+      ),
+    );
+  } catch (e, stackTrace) {
+    if (kDebugMode) {
+      debugPrint('Delete project event BLoC error: $e');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+
+    emit(
+      DeleteProjectEventError(
+        e.toString().replaceFirst('Exception: ', ''),
+      ),
+    );
+  }
+}
 }
