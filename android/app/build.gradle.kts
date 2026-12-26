@@ -28,7 +28,7 @@ android {
 
     namespace = "com.lbm.dropline"
 
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
 
     ndkVersion = flutter.ndkVersion
 
