@@ -17,6 +17,7 @@ class DashboardUsecase {
     String projectId,
     String type,
     String id,
+    String inOutTime,
   ) async {
     return await dashboardRepo.punchIn(
       loginUserId,
@@ -24,6 +25,7 @@ class DashboardUsecase {
       projectId,
       type,
       id,
+      inOutTime,
     );
   }
 }

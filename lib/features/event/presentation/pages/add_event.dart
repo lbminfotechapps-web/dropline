@@ -113,6 +113,12 @@ class _AddEventPageState extends State<AddEventPage> {
   List<EventDraftItem> _items = [];
   bool _attachmentValidationAttempted = false;
   final Set<String> _selectedItemIds = {};
+  final Map<String, Set<String>> _unsentItemIds = {};
+  bool _leaving = false;
+
+  void _markUnsent(String id) {
+    _unsentItemIds.putIfAbsent(_timeSlots[_selectedTime].id, () => {}).add(id);
+  }
 
   bool get _hasAttachment => _items.any(
     (item) =>
@@ -440,8 +446,10 @@ class _AddEventPageState extends State<AddEventPage> {
     setState(() {
       _items.removeWhere((entry) => entry.id == item.id);
       _selectedItemIds.remove(item.id);
+      _unsentItemIds[_timeSlots[_selectedTime].id]?.remove(item.id);
       _selectedCard = -1;
       _previewFile = null;
+      _noteController.clear();
       _previewVersion++;
     });
     final nextPreview = _items.isEmpty
@@ -501,9 +509,13 @@ class _AddEventPageState extends State<AddEventPage> {
           ),
         );
         _selectedCard = _items.length - 1;
+        _markUnsent(_items.last.id);
       });
     } else {
-      setState(() => _items[_selectedCard] = _selectedItem!.withText(value));
+      setState(() {
+        _items[_selectedCard] = _selectedItem!.withText(value);
+        _markUnsent(_items[_selectedCard].id);
+      });
     }
     unawaited(_saveDraft());
   }
@@ -520,6 +532,7 @@ class _AddEventPageState extends State<AddEventPage> {
       if (!mounted) return;
       setState(() {
         _items.add(item);
+        _markUnsent(item.id);
         _selectedCard = _items.length - 1;
         _noteController.clear();
       });
@@ -580,6 +593,9 @@ class _AddEventPageState extends State<AddEventPage> {
     if (!mounted) return;
     setState(() {
       _items = updated;
+      for (final item in added) {
+        _markUnsent(item.id);
+      }
       _selectedCard = updated.length - 1;
       _previewFile = preview;
       _previewVersion++;
@@ -727,6 +743,7 @@ class _AddEventPageState extends State<AddEventPage> {
 
       _pendingHierarchy = null;
       setState(() {
+        _unsentItemIds[scope.timeSlotId]?.removeAll(scope.selectedItemIds!);
         _selectedItemIds.removeAll(scope.selectedItemIds!);
         _attachmentValidationAttempted = false;
       });
@@ -748,11 +765,19 @@ class _AddEventPageState extends State<AddEventPage> {
 
   Future<void> _submitEvent(
     EventDraftScope scope,
-    EventHierarchySelection selection,
+    EventHierarchySelection? selection,
   ) async {
-    final draftKey = _scope;
+    final draftKey = EventDraftStore.scope(
+      userId: scope.userId,
+      project: _draftProjectName,
+      date: scope.date,
+      slotId: scope.timeSlotId,
+    );
     final selectedIds = scope.selectedItemIds!;
-    final items = _items
+    final sourceItems = scope.timeSlotId == _timeSlots[_selectedTime].id
+        ? _items
+        : await _store.load(draftKey);
+    final items = sourceItems
         .where((item) => selectedIds.contains(item.id))
         .toList();
     final notes = <String>[];
@@ -779,13 +804,50 @@ class _AddEventPageState extends State<AddEventPage> {
     await sl<SaveEventUsecase>()(
       EventSubmission(
         scope: scope,
-        areaIds: selection.path.map((area) => area.id).toList(),
-        categoryId: selection.category.id,
-        eventId: selection.event.id,
+        areaIds: selection?.path.map((area) => area.id).toList(),
+        categoryId: selection?.category.id,
+        eventId: selection?.event.id,
         notes: notes,
         attachments: attachments,
       ),
     );
+  }
+
+  Future<void> _leavePage() async {
+    if (_leaving) return;
+    if (_noteVoiceOpen) {
+      await _closeNoteVoice();
+      return;
+    }
+    if (_eventFlowOpen || _pendingSaves > 0 || _picking || _loadingDraft || _saveFailed) {
+      _message(_saveFailed
+          ? 'Your changes are not saved. Tap Retry before leaving.'
+          : 'Please wait while your changes are saved.');
+      return;
+    }
+    setState(() => _leaving = true);
+    try {
+      for (final entry in _unsentItemIds.entries) {
+        if (entry.value.isEmpty) continue;
+        if (_userId.isEmpty || _userId == 'local' || _projectId.isEmpty) {
+          throw StateError('User or project ID not found.');
+        }
+        final scope = EventDraftScope(
+          userId: _userId,
+          projectId: _projectId,
+          date: _draftDate,
+          timeSlotId: entry.key,
+          selectedItemIds: Set.of(entry.value),
+        );
+        await _submitEvent(scope, null);
+        entry.value.clear();
+      }
+      if (mounted) context.go(AppRouter.punchOut, extra: widget.isPersonal);
+    } catch (e) {
+      _message('Unable to save event: $e');
+    } finally {
+      if (mounted) setState(() => _leaving = false);
+    }
   }
 
   @override
@@ -812,23 +874,10 @@ class _AddEventPageState extends State<AddEventPage> {
                 systemNavigationBarColor: context.backgroundColor(_canvas),
               ),
       child: PopScope(
-        canPop:
-            !_noteVoiceOpen &&
-            !_eventFlowOpen &&
-            _pendingSaves == 0 &&
-            !_picking &&
-            !_saveFailed,
+        canPop: false,
         onPopInvokedWithResult: (didPop, result) {
           if (!didPop) {
-            if (_noteVoiceOpen) {
-              _closeNoteVoice();
-              return;
-            }
-            _message(
-              _saveFailed
-                  ? 'Your changes are not saved. Tap Retry before leaving.'
-                  : 'Please wait while your changes are saved.',
-            );
+            _leavePage();
           }
         },
         child: Scaffold(
@@ -837,7 +886,7 @@ class _AddEventPageState extends State<AddEventPage> {
           resizeToAvoidBottomInset: !_editingTag,
           appBar: _noteVoiceOpen || keyboardVisible
               ? null
-              : CustomAppBar(title: 'Add event', subtitle: _projectName),
+              : CustomAppBar(title: 'Add event', subtitle: _projectName, onBackPressed: _leavePage),
           body: SafeArea(
             child: _noteVoiceOpen
                 ? _buildNoteVoiceScreen()
@@ -920,6 +969,8 @@ class _AddEventPageState extends State<AddEventPage> {
                   style: context.themedText(AppTextStyles.titleSmall),
                 ),
               ),
+              if (_selectedItem?.type == EventItemType.note)
+                _buildDeleteNoteButton(),
             ],
           ),
           Expanded(
@@ -1042,6 +1093,11 @@ class _AddEventPageState extends State<AddEventPage> {
       key: const ValueKey('event-composer'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (noteSelected)
+          Align(
+            alignment: Alignment.centerRight,
+            child: _buildDeleteNoteButton(),
+          ),
         if (noteSelected) Expanded(child: _buildNoteField()),
         if (editingNote)
           Align(
@@ -1073,10 +1129,7 @@ class _AddEventPageState extends State<AddEventPage> {
                   ignoring: _picking || _eventFlowOpen,
                   child: BackButton(
                     color: context.foregroundColor(_ink),
-                    onPressed: () => context.go(
-                      AppRouter.punchOut,
-                      extra: widget.isPersonal,
-                    ),
+                    onPressed: _leavePage,
                   ),
                 ),
               ),
@@ -1731,6 +1784,16 @@ class _AddEventPageState extends State<AddEventPage> {
         ),
         contentPadding: EdgeInsets.all(8),
       ),
+    );
+  }
+
+  Widget _buildDeleteNoteButton() {
+    return IconButton(
+      tooltip: 'Delete note',
+      onPressed: _canEdit && _pendingSaves == 0 && !_saveFailed
+          ? _removeSelectedItem
+          : null,
+      icon: const Icon(Icons.delete_outline),
     );
   }
 }

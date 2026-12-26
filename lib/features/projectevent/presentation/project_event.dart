@@ -67,6 +67,10 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   List<String> _existingEvents = [];
   final Map<String, Set<String>> _serverEventNames = {};
   final Map<String, Map<String, String>> _serverEventDefaults = {};
+  final Map<String, Map<String, String>> _serverEventIds = {};
+  _EventCategory? _mutatingCategory;
+  String? _mutatingEventName;
+  String? _updatedEventName;
   final Set<String> _newCategoryNames = {};
   int _eventsRequest = 0;
   String? _selectAfterRefresh;
@@ -148,6 +152,10 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
         _serverEventDefaults[category.id] = {
           for (final event in events)
             event.name.trim().toLowerCase(): event.catDefault,
+        };
+        _serverEventIds[category.id] = {
+          for (final event in events)
+            event.name.trim().toLowerCase(): event.id,
         };
         final names = _existingEvents.map((name) => name.trim().toLowerCase()).toSet();
         _serverEventNames[category.id] = names;
@@ -338,7 +346,47 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   void projectEventListener(BuildContext context, ProjectEventState state) {
     if (!mounted) return;
 
-    if (state is SubmitEventDataLoading) {
+    if (state is UpdateProjectEventSuccess || state is DeleteProjectEventSuccess) {
+      final category = _mutatingCategory;
+      final oldName = _mutatingEventName;
+      if (category != null && oldName != null) {
+        final oldKey = oldName.trim().toLowerCase();
+        final index = category.events.indexOf(oldName);
+        final ids = _serverEventIds[category.id];
+        final defaults = _serverEventDefaults[category.id];
+        final id = ids?.remove(oldKey);
+        final flag = defaults?.remove(oldKey);
+        _serverEventNames[category.id]?.remove(oldKey);
+        if (state is UpdateProjectEventSuccess && _updatedEventName != null) {
+          final name = _updatedEventName!;
+          final key = name.toLowerCase();
+          if (index >= 0) category.events[index] = name;
+          if (id != null) ids![key] = id;
+          if (flag != null) defaults![key] = flag;
+          _serverEventNames.putIfAbsent(category.id, () => {}).add(key);
+        } else if (index >= 0) {
+          category.events.removeAt(index);
+        }
+      }
+      setState(() {
+        closing = false;
+        editing = null;
+        editText.clear();
+        _mutatingCategory = null;
+        _mutatingEventName = null;
+        _updatedEventName = null;
+      });
+      save();
+      _focusEmptyList();
+    } else if (state is UpdateProjectEventError || state is DeleteProjectEventError) {
+      setState(() {
+        closing = false;
+        _mutatingCategory = null;
+        _mutatingEventName = null;
+        _updatedEventName = null;
+      });
+      error(state is UpdateProjectEventError ? state.message : (state as DeleteProjectEventError).message);
+    } else if (state is SubmitEventDataLoading) {
       setState(() => closing = true);
     } else if (state is SubmitEventDataSuccess) {
       _finishSubmission();
@@ -484,9 +532,34 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       startEdit(index);
     } else if (action == 'delete') {
       if (!saveEdit()) return;
-      setState(() => category.events.removeAt(index));
-      save();
-      _focusEmptyList();
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: surface,
+          title: const Text('Delete event?'),
+          content: Text('Delete "$event" permanently?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete', style: TextStyle(color: Colors.redAccent))),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true || current != category || closing) return;
+      final eventId = _serverEventIds[category.id]?[event.trim().toLowerCase()];
+      if (eventId != null && eventId.isNotEmpty) {
+        setState(() {
+          closing = true;
+          _mutatingCategory = category;
+          _mutatingEventName = event;
+        });
+        context.read<ProjectEventBloc>().add(DeleteProjectEvent(loginUserId: widget.loginUserId, eventId: eventId));
+      } else if (_serverEventNames[category.id]?.contains(event.trim().toLowerCase()) ?? false) {
+        error('Unable to delete event: event ID is missing.');
+      } else {
+        setState(() => category.events.remove(event));
+        save();
+        _focusEmptyList();
+      }
     }
   }
 
@@ -503,7 +576,27 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       error('Event already exists');
       return false;
     }
-    final oldName = current!.events[editing!].trim().toLowerCase();
+    final originalName = current!.events[editing!];
+    final oldName = originalName.trim().toLowerCase();
+    if (originalName == value) {
+      setState(() { editing = null; editText.clear(); });
+      return true;
+    }
+    final eventId = _serverEventIds[current!.id]?[oldName];
+    if (eventId != null && eventId.isNotEmpty) {
+      setState(() {
+        closing = true;
+        _mutatingCategory = current;
+        _mutatingEventName = originalName;
+        _updatedEventName = value;
+      });
+      context.read<ProjectEventBloc>().add(UpdateProjectEvent(loginUserId: widget.loginUserId, eventId: eventId, eventName: value));
+      return false;
+    }
+    if (_serverEventNames[current!.id]?.contains(oldName) ?? false) {
+      error('Unable to update event: event ID is missing.');
+      return false;
+    }
     final flags = _serverEventDefaults[current!.id];
     final flag = flags?.remove(oldName);
     if (flag != null) flags![value.toLowerCase()] = flag;
@@ -1044,7 +1137,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                                   if (isEditing)
                                     IconButton(
                                       tooltip: 'Cancel edit',
-                                      onPressed: () => setState(() {
+                                      onPressed: closing ? null : () => setState(() {
                                         editing = null;
                                         editText.clear();
                                       }),

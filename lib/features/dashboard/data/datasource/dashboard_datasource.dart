@@ -61,6 +61,7 @@ class DashboardDatasource {
     String projectName,
     String projectId,
     String type,
+    String inOutTime,
     String id,
   ) async {
     try {
@@ -72,6 +73,7 @@ class DashboardDatasource {
       debugPrint('project_name: $projectName');
       debugPrint('project_id: $projectId');
       debugPrint('type: $type');
+      debugPrint('inOutTime: $inOutTime');
 
       final formData = FormData.fromMap({
         'login_user_id': loginUserId,
@@ -79,6 +81,7 @@ class DashboardDatasource {
         'project_id': projectId,
         'type': type,
         'inpunch_id': id,
+        'inOutTime': inOutTime,
       });
 
       // API Call

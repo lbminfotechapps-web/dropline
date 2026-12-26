@@ -12,11 +12,9 @@ class ProjectEventInitial extends ProjectEventState {}
 // SUBMIT EVENT CATEGORY STATES
 // ==========================================
 
-class SubmitEventCategoryLoading
-    extends ProjectEventState {}
+class SubmitEventCategoryLoading extends ProjectEventState {}
 
-class SubmitEventCategorySuccess
-    extends ProjectEventState {
+class SubmitEventCategorySuccess extends ProjectEventState {
   final SubmitEventCategoryEntity response;
   final String categoryName;
 
@@ -26,8 +24,7 @@ class SubmitEventCategorySuccess
   });
 }
 
-class SubmitEventCategoryError
-    extends ProjectEventState {
+class SubmitEventCategoryError extends ProjectEventState {
   final String message;
 
   const SubmitEventCategoryError(this.message);
@@ -37,18 +34,15 @@ class SubmitEventCategoryError
 // GET EVENT CATEGORY STATES
 // ==========================================
 
-class GetEventCategoryLoading
-    extends ProjectEventState {}
+class GetEventCategoryLoading extends ProjectEventState {}
 
-class GetEventCategorySuccess
-    extends ProjectEventState {
+class GetEventCategorySuccess extends ProjectEventState {
   final GetEventCategoryEntity response;
 
   const GetEventCategorySuccess(this.response);
 }
 
-class GetEventCategoryError
-    extends ProjectEventState {
+class GetEventCategoryError extends ProjectEventState {
   final String message;
 
   const GetEventCategoryError(this.message);
@@ -58,19 +52,52 @@ class GetEventCategoryError
 // SUBMIT EVENT DATA STATES
 // ==========================================
 
-class SubmitEventDataLoading
-    extends ProjectEventState {}
+class SubmitEventDataLoading extends ProjectEventState {}
 
-class SubmitEventDataSuccess
-    extends ProjectEventState {
+class SubmitEventDataSuccess extends ProjectEventState {
   final SubmitEventDataEntity response;
 
   const SubmitEventDataSuccess(this.response);
 }
 
-class SubmitEventDataError
-    extends ProjectEventState {
+class SubmitEventDataError extends ProjectEventState {
   final String message;
 
   const SubmitEventDataError(this.message);
+}
+
+// ==========================================
+// UPDATE PROJECT EVENT STATES
+// ==========================================
+
+class UpdateProjectEventLoading extends ProjectEventState {}
+
+class UpdateProjectEventSuccess extends ProjectEventState {
+  final String eventId;
+
+  const UpdateProjectEventSuccess({required this.eventId});
+}
+
+class UpdateProjectEventError extends ProjectEventState {
+  final String message;
+
+  const UpdateProjectEventError(this.message);
+}
+
+// ==========================================
+// DELETE PROJECT EVENT STATES
+// ==========================================
+
+class DeleteProjectEventLoading extends ProjectEventState {}
+
+class DeleteProjectEventSuccess extends ProjectEventState {
+  final String eventId;
+
+  const DeleteProjectEventSuccess({required this.eventId});
+}
+
+class DeleteProjectEventError extends ProjectEventState {
+  final String message;
+
+  const DeleteProjectEventError(this.message);
 }

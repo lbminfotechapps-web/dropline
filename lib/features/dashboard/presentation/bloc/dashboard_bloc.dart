@@ -81,6 +81,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         event.projectId,
         event.type,
         event.id,
+        event.inOutTime
       );
 
       if (response.status &&
