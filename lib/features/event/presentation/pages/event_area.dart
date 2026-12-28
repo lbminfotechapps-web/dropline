@@ -272,10 +272,15 @@ class _EventHierarchySheetState extends State<EventHierarchySheet> {
       if (mounted) setState(() => _loadingAreas = false);
     }
   }
-  void _chooseArea(EventArea area) => setState(() {
-    if (_depth == _repo.areaLabels.length - 1) { _room = area; }
-    else { _path.add(area); _room = null; _search.clear(); }
-  });
+  void _chooseArea(EventArea area) {
+    if (_depth == _repo.areaLabels.length - 1 ||
+        _repo.children(area.key).isEmpty) {
+      _selectedPath = [..._path, area];
+      _openCategory();
+      return;
+    }
+    setState(() { _path.add(area); _room = null; _search.clear(); });
+  }
   void _useArea(List<EventArea> path) => setState(() {
     _selectedPath = List.of(path); _go(_Step.summary);
   });

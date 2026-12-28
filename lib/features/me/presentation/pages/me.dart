@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_setup_pages.dart';
+import 'package:dropline/features/project_setup/presentation/pages/project_access_constants.dart';
 
 import '../../domain/entities/project_entity.dart';
 import '../../domain/entities/role_task_entity.dart';
@@ -111,6 +112,22 @@ class _MePageState extends State<MePage> {
           return;
         }
         access = state.projectAccess;
+        final tasks = access!.result;
+        final hasRecordsTask = tasks.any((task) =>
+            task.taskType.trim().toUpperCase() ==
+            ProjectAccessConstants.viewCompanyRecords);
+        final hasOtherAccess = tasks.any((task) =>
+            task.isEnabled &&
+            task.taskType.trim().toUpperCase() !=
+                ProjectAccessConstants.viewCompanyRecords);
+        if (hasRecordsTask && !hasOtherAccess) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('No project setup options are available for your access.'),
+            ),
+          );
+          return;
+        }
       }
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
