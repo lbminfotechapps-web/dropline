@@ -383,7 +383,9 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                         ? 'Enter a 10-digit mobile number'
                         : null,
                     decoration: InputDecoration(
-                      hintText: phone ? '+91 *******88888' : 'Amit Desai',
+                      hintText: phone
+                          ? 'Enter mobile number'
+                          : 'Enter full name',
                       hintStyle: TextStyle(
                         color: context.appColors.textSecondary.withValues(
                           alpha: 0.55,
@@ -600,13 +602,10 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
                                       child: FittedBox(
                                         child: Switch(
                                           value: _permissions[task['id']]!,
-                                          onChanged: _isTeamMember
-                                              ? null
-                                              : (value) => setState(
-                                                  () =>
-                                                      _permissions[task['id']!] =
-                                                          value,
-                                                ),
+                                          onChanged: (value) => setState(
+                                            () => _permissions[task['id']!] =
+                                                value,
+                                          ),
                                           activeThumbColor: Colors.white,
                                           activeTrackColor:
                                               context.appColors.buttonPrimary,
