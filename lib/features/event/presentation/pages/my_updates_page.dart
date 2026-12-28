@@ -229,35 +229,27 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     final eventId = _selectedEventId ?? '';
     final buildingId = _selectedBuildingId ?? '';
     final sortBy = _oldestFirst ? 'asc' : '';
-    final today = _day(DateTime.now());
-    String dateAt(int daysAgo) => DateFormat(
-      'yyyy-MM-dd',
-    ).format(DateTime(today.year, today.month, today.day - daysAgo));
-    final dates = switch (_dateFilter) {
-      1 => [dateAt(0)],
-      2 => [dateAt(1)],
-      3 => [for (var day = 0; day < 7; day++) dateAt(day)],
-      _ => [''],
+    final date = switch (_dateFilter) {
+      1 => 'todays',
+      2 => 'yesterday',
+      3 => '7_days',
+      _ => '',
     };
     final load = sl<LoadTimeSlotRecords>();
-    final results = await Future.wait([
-      for (final date in dates)
-        load(
-          TimeSlotRecordsQuery(
-            userId: userId,
-            projectId: projectId,
-            categoryId: categoryId,
-            eventId: eventId,
-            date: date,
-            sortBy: sortBy,
-            buildingId: buildingId,
-            recordType: _showAllRecords ? 'All' : 'Self',
-          ),
-        ),
-    ]);
+    final records = await load(TimeSlotRecordsQuery(
+      userId: userId,
+      projectId: projectId,
+      categoryId: categoryId,
+      eventId: eventId,
+      date: date,
+      sortBy: sortBy,
+      buildingId: buildingId,
+      recordType: _showAllRecords ? 'All' : 'Self',
+    ));
+    final seen = <String>{};
     return [
-      for (final records in results)
         for (final record in records)
+          if (seen.add(record.id))
           EventDraftRecord(
             date: record.date,
             projectId: record.projectId,
@@ -326,8 +318,6 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
         if (area != null && record.item.area != area) return false;
         if (category != null && record.item.category != category) return false;
         if (event != null && record.item.event != event) return false;
-      } else {
-        return true;
       }
       final date = _day(record.date);
       return switch (dateFilter) {

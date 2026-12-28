@@ -39,7 +39,8 @@ class AreaEditablePage extends StatefulWidget {
 }
 
 class _AreaNode {
-  _AreaNode(this.name, [List<_AreaNode>? children, this.id, this.hierarchyKey]) : children = children ?? [];
+  _AreaNode(this.name, [List<_AreaNode>? children, this.id, this.hierarchyKey])
+    : children = children ?? [];
 
   String name;
   String? id;
@@ -173,7 +174,10 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       _notice = 'Unable to restore the saved draft.';
     }
     try {
-      final areas = await sl<LoadEventOptions>().areas(widget.loginUserId, widget.projectId);
+      final areas = await sl<LoadEventOptions>().areas(
+        widget.loginUserId,
+        widget.projectId,
+      );
       if (!mounted) return;
       _mergeServerAreas(areas);
     } catch (_) {
@@ -192,7 +196,9 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
         _AreaNode? node;
         for (final candidate in nodes) {
           if (candidate.hierarchyKey == area.key ||
-              (candidate.id == null && candidate.name.trim().toLowerCase() == area.name.trim().toLowerCase())) {
+              (candidate.id == null &&
+                  candidate.name.trim().toLowerCase() ==
+                      area.name.trim().toLowerCase())) {
             node = candidate;
             break;
           }
@@ -208,6 +214,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
         merge(node.children, area.key);
       }
     }
+
     merge(_roots, null);
   }
 
@@ -359,7 +366,12 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     if (entry.id != null && entry.id!.isNotEmpty) {
       if (_updating) return false;
       final idKeys = ['building_id', 'level_id', 'apprtment_id', 'room_id'];
-      final nameKeys = ['building_name', 'level_name', 'apprtment_name', 'room_name'];
+      final nameKeys = [
+        'building_name',
+        'level_name',
+        'apprtment_name',
+        'room_name',
+      ];
       final payload = <String, dynamic>{
         'login_user_id': widget.loginUserId,
         idKeys[_step]: entry.id,
@@ -367,12 +379,22 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       };
       final Areaevent event;
       switch (_step) {
-        case 0: event = UpdateMainAreaEvent(jsonData: payload); break;
-        case 1: event = UpdateSubAreaEvent(jsonData: payload); break;
-        case 2: event = UpdateSmallerAreaEvent(jsonData: payload); break;
-        default: event = UpdateSmallestAreaEvent(jsonData: payload);
+        case 0:
+          event = UpdateMainAreaEvent(jsonData: payload);
+          break;
+        case 1:
+          event = UpdateSubAreaEvent(jsonData: payload);
+          break;
+        case 2:
+          event = UpdateSmallerAreaEvent(jsonData: payload);
+          break;
+        default:
+          event = UpdateSmallestAreaEvent(jsonData: payload);
       }
-      setState(() { _updating = true; _updatingEntry = entry; });
+      setState(() {
+        _updating = true;
+        _updatingEntry = entry;
+      });
       context.read<Areabloc>().add(event);
       return false;
     }
@@ -405,15 +427,22 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   }
 
   void _acceptSavedRename(_AreaNode node, String name) {
-    final path = [for (var i = 0; i < _step; i++) _selected[i]!.name, node.name];
+    final path = [
+      for (var i = 0; i < _step; i++) _selected[i]!.name,
+      node.name,
+    ];
     void renameIn(List<dynamic> roots) {
       var siblings = roots;
       for (var depth = 0; depth < path.length; depth++) {
-        final index = siblings.indexWhere((item) => item is Map &&
-            ((depth == path.length - 1 && node.hierarchyKey != null &&
-                    item['hierarchyKey'] == node.hierarchyKey) ||
-                item['name']?.toString().trim().toLowerCase() ==
-                    path[depth].trim().toLowerCase()));
+        final index = siblings.indexWhere(
+          (item) =>
+              item is Map &&
+              ((depth == path.length - 1 &&
+                      node.hierarchyKey != null &&
+                      item['hierarchyKey'] == node.hierarchyKey) ||
+                  item['name']?.toString().trim().toLowerCase() ==
+                      path[depth].trim().toLowerCase()),
+        );
         if (index < 0) return;
         final item = siblings[index] as Map;
         if (depth == path.length - 1) {
@@ -447,7 +476,10 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     final submittedName = _editName.text.trim();
     _acceptSavedRename(entry, submittedName);
     try {
-      final areas = await sl<LoadEventOptions>().areas(widget.loginUserId, widget.projectId);
+      final areas = await sl<LoadEventOptions>().areas(
+        widget.loginUserId,
+        widget.projectId,
+      );
       final matches = areas.where((area) => area.key == entry.hierarchyKey);
       if (matches.isEmpty) throw StateError('Updated area not found');
       final byKey = {for (final area in areas) area.key: area};
@@ -460,7 +492,9 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Area updated, but could not refresh it.')),
+          const SnackBar(
+            content: Text('Area updated, but could not refresh it.'),
+          ),
         );
       }
     }
@@ -469,7 +503,9 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Area updated, but could not save the local draft.')),
+          const SnackBar(
+            content: Text('Area updated, but could not save the local draft.'),
+          ),
         );
       }
     }
@@ -518,12 +554,22 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       };
       final Areaevent event;
       switch (_step) {
-        case 0: event = DeleteMainAreaEvent(jsonData: payload); break;
-        case 1: event = DeleteSubAreaEvent(jsonData: payload); break;
-        case 2: event = DeleteSmallerAreaEvent(jsonData: payload); break;
-        default: event = DeleteSmallestAreaEvent(jsonData: payload);
+        case 0:
+          event = DeleteMainAreaEvent(jsonData: payload);
+          break;
+        case 1:
+          event = DeleteSubAreaEvent(jsonData: payload);
+          break;
+        case 2:
+          event = DeleteSmallerAreaEvent(jsonData: payload);
+          break;
+        default:
+          event = DeleteSmallestAreaEvent(jsonData: payload);
       }
-      setState(() { _deleting = true; _deletingEntry = node; });
+      setState(() {
+        _deleting = true;
+        _deletingEntry = node;
+      });
       context.read<Areabloc>().add(event);
       return;
     }
@@ -545,13 +591,22 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   Future<void> _finishDelete() async {
     final node = _deletingEntry;
     if (node == null) return;
-    final names = [for (var i = 0; i < _step; i++) _selected[i]!.name, node.name];
+    final names = [
+      for (var i = 0; i < _step; i++) _selected[i]!.name,
+      node.name,
+    ];
     void removeFrom(List<dynamic> roots) {
       var siblings = roots;
       for (var depth = 0; depth < names.length; depth++) {
-        final index = siblings.indexWhere((item) => item is Map &&
-            ((depth == names.length - 1 && node.hierarchyKey != null && item['hierarchyKey'] == node.hierarchyKey) ||
-             (item['name']?.toString().trim().toLowerCase() == names[depth].trim().toLowerCase())));
+        final index = siblings.indexWhere(
+          (item) =>
+              item is Map &&
+              ((depth == names.length - 1 &&
+                      node.hierarchyKey != null &&
+                      item['hierarchyKey'] == node.hierarchyKey) ||
+                  (item['name']?.toString().trim().toLowerCase() ==
+                      names[depth].trim().toLowerCase())),
+        );
         if (index < 0) return;
         if (depth == names.length - 1) {
           siblings.removeAt(index);
@@ -562,6 +617,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
         siblings = children;
       }
     }
+
     try {
       final originalRoots = jsonDecode(_originalRoots) as List;
       removeFrom(originalRoots);
@@ -576,7 +632,10 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     }
     _removeEntry(node);
     try {
-      final areas = await sl<LoadEventOptions>().areas(widget.loginUserId, widget.projectId);
+      final areas = await sl<LoadEventOptions>().areas(
+        widget.loginUserId,
+        widget.projectId,
+      );
       if (!mounted) return;
       final byKey = {for (final area in areas) area.key: area};
       for (final sibling in _items(_step)) {
@@ -586,19 +645,28 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
         }
       }
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Area deleted, but could not refresh the list.')),
-      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Area deleted, but could not refresh the list.'),
+          ),
+        );
     }
     try {
       await _save();
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Area deleted, but could not save the local draft.')),
-      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Area deleted, but could not save the local draft.'),
+          ),
+        );
     }
     if (!mounted) return;
-    setState(() { _deleting = false; _deletingEntry = null; });
+    setState(() {
+      _deleting = false;
+      _deletingEntry = null;
+    });
   }
 
   Future<void> _finish() async {
@@ -680,7 +748,8 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
 
   Future<bool> _requestWorkspace([int destination = 1]) async {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return true;
-    if (_loading || _submitting || _updating || _deleting || _promptingExit) return false;
+    if (_loading || _submitting || _updating || _deleting || _promptingExit)
+      return false;
     _exitDestination = destination;
     final changed =
         jsonEncode(_roots.map((node) => node.toJson()).toList()) !=
@@ -746,6 +815,30 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     // GoRouter location alone does not remove them from its imperative stack.
     Navigator.of(context).popUntil((route) => route.isFirst);
     workspace.goToDestination(_exitDestination);
+  }
+
+  void _goBack() {
+    if (_loading || _submitting || _updating || _deleting || _promptingExit)
+      return;
+    if (_step == 0) {
+      _requestWorkspace();
+      return;
+    }
+    if (!_saveEntryEdit()) return;
+    if (_input.text.trim().isNotEmpty) {
+      _addNames(refocus: false);
+      if (_input.text.trim().isNotEmpty) return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _step--;
+      for (var i = _step; i < _selected.length; i++) {
+        _selected[i] = null;
+      }
+      _clearEntry();
+    });
+    _scrollToTop();
+    _save();
   }
 
   @override
@@ -890,9 +983,14 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
           if (state.status == Areastatus.success) {
             _finishDelete();
           } else if (state.status == Areastatus.failure) {
-            setState(() { _deleting = false; _deletingEntry = null; });
+            setState(() {
+              _deleting = false;
+              _deletingEntry = null;
+            });
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(state.errorMessage ?? 'Failed to delete area.')),
+              SnackBar(
+                content: Text(state.errorMessage ?? 'Failed to delete area.'),
+              ),
             );
           }
           return;
@@ -901,9 +999,14 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
           if (state.status == Areastatus.success) {
             _refreshUpdatedArea();
           } else if (state.status == Areastatus.failure) {
-            setState(() { _updating = false; _updatingEntry = null; });
+            setState(() {
+              _updating = false;
+              _updatingEntry = null;
+            });
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(state.errorMessage ?? 'Failed to update area.')),
+              SnackBar(
+                content: Text(state.errorMessage ?? 'Failed to update area.'),
+              ),
             );
           }
           return;
@@ -932,14 +1035,14 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       child: PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, result) {
-          if (!didPop) _requestWorkspace();
+          if (!didPop) _goBack();
         },
         child: Scaffold(
           backgroundColor: context.backgroundColor(_bg),
           appBar: CustomAppBar(
             title: 'Areas',
             subtitle: widget.projectName,
-            onBackPressed: _requestWorkspace,
+            onBackPressed: _goBack,
             actions: [
               TextButton(
                 onPressed: _loading || _submitting || _updating || _deleting

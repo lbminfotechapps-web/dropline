@@ -1205,36 +1205,49 @@ class _AddEventPageState extends State<AddEventPage> {
             scrollDirection: Axis.horizontal,
             itemCount: _timeSlots.length,
             itemExtent: itemWidth,
-            itemBuilder: (context, index) => Semantics(
-              selected: index == _selectedTime,
-              child: TextButton(
-                onPressed: enabled && index != _selectedTime
-                    ? () {
-                        if (_cameraOpen) _closeCamera();
-                        _selectTime(index);
-                      }
-                    : null,
-                style: TextButton.styleFrom(
-                  backgroundColor: index == _selectedTime
-                      ? context.appColors.primary
+            itemBuilder: (context, index) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Semantics(
+                selected: index == _selectedTime,
+                child: TextButton(
+                  onPressed: enabled && index != _selectedTime
+                      ? () {
+                          if (_cameraOpen) _closeCamera();
+                          _selectTime(index);
+                        }
                       : null,
-                  foregroundColor: index == _selectedTime
-                      ? context.appColors.primaryText
-                      : context.appColors.textSecondary,
-                  disabledForegroundColor: index == _selectedTime
-                      ? context.appColors.primaryText
-                      : context.mutedColor(_muted),
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  minimumSize: const Size(0, 30),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                  style: TextButton.styleFrom(
+                    backgroundColor: index == _selectedTime
+                        ? context.appColors.primary
+                        : null,
+                    foregroundColor: index == _selectedTime
+                        ? context.appColors.primaryText
+                        : context.appColors.textSecondary,
+                    disabledForegroundColor: index == _selectedTime
+                        ? context.appColors.primaryText
+                        : context.mutedColor(_muted),
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    minimumSize: const Size(0, 30),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: (index == _selectedTime
+                              ? _items.isNotEmpty
+                              : _slotsWithData.contains(_timeSlots[index].id))
+                          ? BorderSide(
+                              color: index == _selectedTime
+                                  ? context.appColors.primaryText
+                                  : context.appColors.primary,
+                              width: 2,
+                            )
+                          : BorderSide.none,
+                    ),
+                    textStyle: const TextStyle(fontSize: 11),
                   ),
-                  textStyle: const TextStyle(fontSize: 11),
-                ),
-                child: Text(
-                  _timeLabel(index),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  child: Text(
+                    _timeLabel(index),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ),
