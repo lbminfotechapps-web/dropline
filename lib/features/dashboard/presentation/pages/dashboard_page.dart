@@ -416,6 +416,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> _onSlideCompleted() async {
     final bloc = context.read<DashboardBloc>();
+
     if (_isLoggingOut ||
         _isPreparingPunchIn ||
         bloc.state.punchInStatus == DashboardStatus.loading) {
@@ -423,15 +424,19 @@ class _DashboardPageState extends State<DashboardPage> {
     }
 
     final project = _selectedProject;
+
     if (project == null) {
       setState(() => _projectValidationAttempted = true);
       return;
     }
 
     setState(() => _isPreparingPunchIn = true);
+
     try {
       final login = await sl<SecureStorage>().readLoginResponse();
+
       if (!mounted) return;
+
       if (login == null ||
           !login.status ||
           login.result.isEmpty ||
@@ -439,6 +444,22 @@ class _DashboardPageState extends State<DashboardPage> {
         _showMessage('Please sign in again before clocking in.');
         return;
       }
+
+      final DateTime punchTime = _editedClockInTime ?? DateTime.now();
+
+      final String formattedTime = DateFormat(
+        'hh:mm a',
+        'en_US',
+      ).format(punchTime);
+
+      debugPrint('========== PUNCH IN EVENT ==========');
+      debugPrint('User ID: ${login.result.first.userId}');
+      debugPrint('Project ID: ${project.projectId}');
+      debugPrint('Project Name: ${project.projectName}');
+      debugPrint('ID: 0');
+      debugPrint('Original Time: $punchTime');
+      debugPrint('Formatted inOutTime: $formattedTime');
+
       bloc.add(
         PunchInEvent(
           loginUserId: login.result.first.userId,
@@ -446,18 +467,19 @@ class _DashboardPageState extends State<DashboardPage> {
           projectId: project.projectId,
           type: 'Inpunch',
           id: '0',
-          inOutTime: DateFormat(
-            'hh:mm a',
-            'en_US',
-          ).format(_editedClockInTime ?? DateTime.now()),
+          inOutTime: formattedTime,
         ),
       );
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Punch In Error: $e');
+
       if (mounted) {
-        _showMessage('Unable to read your session. Please sign in again.');
+        _showMessage('Unable to prepare clock in.');
       }
     } finally {
-      if (mounted) setState(() => _isPreparingPunchIn = false);
+      if (mounted) {
+        setState(() => _isPreparingPunchIn = false);
+      }
     }
   }
 
