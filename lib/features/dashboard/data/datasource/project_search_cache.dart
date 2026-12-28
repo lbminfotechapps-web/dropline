@@ -1,8 +1,7 @@
 class ProjectSearchCache {
   ProjectSearchCache._();
 
-  static final ProjectSearchCache instance =
-      ProjectSearchCache._();
+  static final ProjectSearchCache instance = ProjectSearchCache._();
 
   final List<String> _recentSearches = [];
 
@@ -27,10 +26,7 @@ class ProjectSearchCache {
 
     // Keep only last 10 searches.
     if (_recentSearches.length > maxHistory) {
-      _recentSearches.removeRange(
-        maxHistory,
-        _recentSearches.length,
-      );
+      _recentSearches.removeRange(maxHistory, _recentSearches.length);
     }
   }
 
