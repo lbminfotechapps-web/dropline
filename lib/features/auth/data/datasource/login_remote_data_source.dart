@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:dropline/core/services/notification_service.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:dropline/core/api_constant/api_client.dart';
@@ -36,18 +37,35 @@ class LoginRemoteDataSourceImpl implements LoginRemoteDataSource {
     required String otp,
   }) async {
     try {
+      // ================================
+      // GET FIREBASE FCM TOKEN
+      // ================================
+
+      final String actualFcmToken = fcmToken.trim().isNotEmpty
+          ? fcmToken
+          : await NotificationService.instance.getTokenForLogin();
+
+      // ================================
+      // PREPARE REQUEST
+      // ================================
+
       final requestData = {
         'name': name,
         'mobile_number': mobileNumber,
         'mobile_info': mobileInfo,
-        'fcm_token': fcmToken,
+        'fcm_token': actualFcmToken,
         'otp': otp,
       };
+
       if (kDebugMode) {
-        debugPrint(
-          'LOGIN REQUEST: ${jsonEncode({...requestData, 'fcm_token': fcmToken.isEmpty ? '(empty)' : '[redacted]', 'otp': otp.isEmpty ? '(empty)' : '[redacted]'})}',
-        );
+        debugPrint('========== LOGIN REQUEST ==========');
+        debugPrint('Name: $name');
+        debugPrint('Mobile Number: $mobileNumber');
+        debugPrint('Mobile Info: $mobileInfo');
+        debugPrint('FCM Token: $actualFcmToken');
+        debugPrint('===================================');
       }
+
       final response = await dio.post(
         ApiClient.login,
         data: requestData,

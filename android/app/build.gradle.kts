@@ -4,6 +4,9 @@ import java.io.FileInputStream
 plugins {
     id("com.android.application")
     id("dev.flutter.flutter-gradle-plugin")
+
+    // Add this line
+    id("com.google.gms.google-services")
 }
 
 // ==========================================================
