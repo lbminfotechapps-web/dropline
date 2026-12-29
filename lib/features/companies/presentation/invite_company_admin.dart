@@ -267,17 +267,19 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
       _loadingTasks = true;
       _taskError = null;
     });
-    final contractorType = widget.contractorType.trim();
+final contractorType = widget.contractorType.trim().isEmpty
+    ? 'Main Contractor'
+    : widget.contractorType.trim();
     debugPrint(
       'Role access request: role_id=$roleId, contractor_type=$contractorType',
     );
-    if (contractorType.isEmpty) {
-      setState(() {
-        _loadingTasks = false;
-        _taskError = 'Contractor type is unavailable for this company';
-      });
-      return;
-    }
+    // if (contractorType.isEmpty) {
+    //   setState(() {
+    //     _loadingTasks = false;
+    //     _taskError = 'Contractor type is unavailable for this company';
+    //   });
+    //   return;
+    // }
     try {
       final tasks = await _fetchOptions(
         ApiClient.get_role_task_define,

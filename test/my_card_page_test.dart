@@ -82,6 +82,7 @@ void main() {
                       'fld_name': 'Suraj',
                       'fld_job_trade': 'Site Manager',
                       'fld_user_type': 'Employer',
+                      'fld_address_line_1': '42 Example Street',
                       'fld_health_support': 'Request a private conversation',
                       'fld_country_name': 'Australia',
                       'fld_company_name': 'Example Builder',
@@ -119,7 +120,7 @@ void main() {
     expect((request.data as FormData).fields.single.key, 'login_user_id');
     expect(find.text('My Cards'), findsOneWidget);
     expect(find.text('Suraj'), findsOneWidget);
-    expect(find.text('Employer'), findsOneWidget);
+    expect(find.text('Employer'), findsNothing);
     expect(find.textContaining('User type:'), findsNothing);
     expect(find.text('Other account'), findsNothing);
     expect(find.text('Expires 30 Dec 2026'), findsOneWidget);
@@ -144,6 +145,7 @@ void main() {
     expect(checked('Site safety training'), isFalse);
     expect(checked('Next of kin'), isFalse);
     expect(checked('Medical / support info'), isFalse);
+    expect(tile('Address').onChanged, isNotNull);
     expect(find.text('Request a private conversation'), findsOneWidget);
     await tester.ensureVisible(find.text('Site safety training'));
     await tester.tap(find.text('Site safety training'));
@@ -201,6 +203,7 @@ void main() {
       'is_job_trade_share': '1',
       'is_mobile_no_share': '',
       'is_email_share': '',
+      'is_address_share': '',
       'is_next_kin_share': '',
       'is_medical_info_share': '',
       'certificate_arr': '[]',
@@ -209,7 +212,10 @@ void main() {
     await tester.tap(find.text('Site safety training'));
     await tester.ensureVisible(find.text('Medical / support info'));
     await tester.tap(find.text('Medical / support info'));
+    await tester.ensureVisible(find.text('Address'));
+    await tester.tap(find.text('Address'));
     final selected = await openAndVerify();
+    expect(selected['is_address_share'], '1');
     expect(selected['is_medical_info_share'], '1');
     expect(selected['is_next_kin_share'], '');
     expect(jsonDecode(selected['certificate_arr']!), [

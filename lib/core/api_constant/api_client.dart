@@ -96,4 +96,5 @@ class ApiClient {
 
   static const String updateProjectevent = '/update_project_event_name';
   static const String deleteProjectevent = '/delete_project_event_name';
+  static const String certificateSendReceived = '/get_certificate_share_det';
 }
