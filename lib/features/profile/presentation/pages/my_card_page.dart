@@ -15,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../domain/repositories/profile_cache.dart';
 import '../../domain/usecases/get_user_profile.dart';
 
+
 class MyCardPage extends StatefulWidget {
   const MyCardPage({super.key, this.embedded = false});
 
@@ -35,31 +36,31 @@ class _MyCardPageState extends State<MyCardPage> {
     super.initState();
     _card = _load();
   }
-void _debugSelectedDetails(List<_CardSection> sections) {
-  if (!kDebugMode) return;
 
-  debugPrint('========== SELECTED CARD DETAILS ==========');
+  void _debugSelectedDetails(List<_CardSection> sections) {
+    if (!kDebugMode) return;
 
-  debugPrint('Selected IDs: $_selected');
-  debugPrint('Total selected: ${_selected.length}');
+    debugPrint('========== SELECTED CARD DETAILS ==========');
 
-  for (final section in sections) {
-    for (final row in section.fields) {
-      if (_selected.contains(row.id)) {
-        debugPrint('Section: ${section.title}');
-        debugPrint('Field ID: ${row.id}');
-        debugPrint('Title: ${row.title}');
-        debugPrint('Subtitle: ${row.subtitle}');
-        debugPrint(
-          'Certificate ID: ${row.certificate?.certificateId ?? ''}',
-        );
-        debugPrint('-----------------------------------');
+    debugPrint('Selected IDs: $_selected');
+    debugPrint('Total selected: ${_selected.length}');
+
+    for (final section in sections) {
+      for (final row in section.fields) {
+        if (_selected.contains(row.id)) {
+          debugPrint('Section: ${section.title}');
+          debugPrint('Field ID: ${row.id}');
+          debugPrint('Title: ${row.title}');
+          debugPrint('Subtitle: ${row.subtitle}');
+          debugPrint('Certificate ID: ${row.certificate?.certificateId ?? ''}');
+          debugPrint('-----------------------------------');
+        }
       }
     }
+
+    debugPrint('==========================================');
   }
 
-  debugPrint('==========================================');
-}
   Future<List<_CardSection>> _load() async {
     final login = await sl<SecureStorage>().readLoginResponse();
     final user = login?.result.firstOrNull;
@@ -93,8 +94,6 @@ void _debugSelectedDetails(List<_CardSection> sections) {
         _CardField.profile('trade', 'Job title / trade', profile.jobTrade),
         _CardField.profile('phone', 'Contact number', phone),
         _CardField.profile('email', 'Email address', profile.email),
-        if (profile.userType.isNotEmpty)
-          _CardField('user-type', profile.userType),
         if (profile.language.isNotEmpty)
           _CardField('language', 'Language: ${profile.language}'),
       ]),
@@ -153,166 +152,167 @@ void _debugSelectedDetails(List<_CardSection> sections) {
     'trade': 'is_job_trade_share',
     'phone': 'is_mobile_no_share',
     'email': 'is_email_share',
+    'address': 'is_address_share',
     'kin': 'is_next_kin_share',
     'support': 'is_medical_info_share',
   };
 
-Future<void> _share(List<_CardSection> sections) async {
-  if (_selected.isEmpty || _sharing) return;
+  Future<void> _share(List<_CardSection> sections) async {
+    if (_selected.isEmpty || _sharing) return;
 
-  // STEP 1: Print selected checkbox details
-  _debugSelectedDetails(sections);
+    // STEP 1: Print selected checkbox details
+    _debugSelectedDetails(sections);
 
-  final recipient = await verifyMobileForShare(context);
+    final recipient = await verifyMobileForShare(context);
 
-  if (!mounted || recipient == null || _sharing) return;
+    if (!mounted || recipient == null || _sharing) return;
 
-  if (recipient.userId.isEmpty) {
-    final lines = <String>['My Dropline card'];
-    const labels = {
-      'name': 'Full name', 'trade': 'Job title / trade',
-      'phone': 'Contact number', 'email': 'Email address',
-    };
-    for (final section in sections) {
-      for (final field in section.fields) {
-        if (!_selected.contains(field.id) || !field.available) continue;
-        final label = labels[field.id];
-        final value = label == null ? field.title : '$label: ${field.title}';
-        lines.add(field.subtitle.isEmpty ? value : '$value: ${field.subtitle}');
-        final file = field.certificate?.certificateFile.trim() ?? '';
-        final uri = Uri.tryParse(file);
-        if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty) {
-          lines.add(file);
+    if (recipient.userId.isEmpty) {
+      final lines = <String>['My Dropline card'];
+      const labels = {
+        'name': 'Full name',
+        'trade': 'Job title / trade',
+        'phone': 'Contact number',
+        'email': 'Email address',
+      };
+      for (final section in sections) {
+        for (final field in section.fields) {
+          if (!_selected.contains(field.id) || !field.available) continue;
+          final label = labels[field.id];
+          final value = label == null ? field.title : '$label: ${field.title}';
+          lines.add(
+            field.subtitle.isEmpty ? value : '$value: ${field.subtitle}',
+          );
+          final file = field.certificate?.certificateFile.trim() ?? '';
+          final uri = Uri.tryParse(file);
+          if (uri != null &&
+              (uri.scheme == 'https' || uri.scheme == 'http') &&
+              uri.host.isNotEmpty) {
+            lines.add(file);
+          }
         }
       }
-    }
-    final uri = Uri.https('wa.me', '/91${recipient.mobile}', {'text': lines.join('\n')});
-    try {
-      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
-    } catch (_) {}
-    if (mounted) _message('Unable to open WhatsApp.');
-    return;
-  }
-
-  setState(() => _sharing = true);
-
-  try {
-    final signedInId =
-        (await sl<SecureStorage>().getUserId()).trim();
-
-    if (!mounted) return;
-
-    if (signedInId.isEmpty || signedInId != _userId) {
-      _message('Your sign-in changed. Reopen My card to share.');
+      final uri = Uri.https('wa.me', '/91${recipient.mobile}', {
+        'text': lines.join('\n'),
+      });
+      try {
+        if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+      } catch (_) {}
+      if (mounted) _message('Unable to open WhatsApp.');
       return;
     }
 
-    // STEP 2: Get selected certificate IDs
-    final certificateIds = <String>{
-      for (final section in sections)
-        for (final row in section.fields)
-          if (_selected.contains(row.id) &&
-              row.certificate != null)
-            row.certificate!.certificateId.trim(),
-    };
+    setState(() => _sharing = true);
 
-    // STEP 3: Prepare API payload
-    final payload = <String, dynamic>{
-      'login_user_id': signedInId,
-      'share_to_mobile_no': recipient.mobile,
-      'share_to_user_id': recipient.userId,
+    try {
+      final signedInId = (await sl<SecureStorage>().getUserId()).trim();
 
-      for (final flag in _shareFlags.entries)
-        flag.value: _selected.contains(flag.key) ? '1' : '',
+      if (!mounted) return;
 
-      'certificate_arr': jsonEncode([
-        for (final id in certificateIds)
-          {
-            'certificate_id': id,
-            'flag': 1,
-          },
-      ]),
-    };
+      if (signedInId.isEmpty || signedInId != _userId) {
+        _message('Your sign-in changed. Reopen My card to share.');
+        return;
+      }
 
-    // STEP 4: Debug complete API request
-    if (kDebugMode) {
-      debugPrint('========== SHARE PROFILE API ==========');
+      // STEP 2: Get selected certificate IDs
+      final certificateIds = <String>{
+        for (final section in sections)
+          for (final row in section.fields)
+            if (_selected.contains(row.id) && row.certificate != null)
+              row.certificate!.certificateId.trim(),
+      };
 
-      debugPrint('API: ${ApiClient.submitShareProfile}');
-      debugPrint('Recipient ID: ${recipient.userId}');
-      debugPrint('Recipient Mobile: ${recipient.mobile}');
-      debugPrint('Recipient Name: ${recipient.name}');
-      debugPrint('Selected Certificates: $certificateIds');
+      // STEP 3: Prepare API payload
+      final payload = <String, dynamic>{
+        'login_user_id': signedInId,
+        'share_to_mobile_no': recipient.mobile,
+        'share_to_user_id': recipient.userId,
 
-      debugPrint(
-        'Request Payload:\n'
-        '${const JsonEncoder.withIndent('  ').convert(payload)}',
+        for (final flag in _shareFlags.entries)
+          flag.value: _selected.contains(flag.key) ? '1' : '',
+
+        'certificate_arr': jsonEncode([
+          for (final id in certificateIds) {'certificate_id': id, 'flag': 1},
+        ]),
+      };
+
+      // STEP 4: Debug complete API request
+      if (kDebugMode) {
+        debugPrint('========== SHARE PROFILE API ==========');
+
+        debugPrint('API: ${ApiClient.submitShareProfile}');
+        debugPrint('Recipient ID: ${recipient.userId}');
+        debugPrint('Recipient Mobile: ${recipient.mobile}');
+        debugPrint('Recipient Name: ${recipient.name}');
+        debugPrint('Selected Certificates: $certificateIds');
+
+        debugPrint(
+          'Request Payload:\n'
+          '${const JsonEncoder.withIndent('  ').convert(payload)}',
+        );
+
+        debugPrint('=======================================');
+      }
+
+      // STEP 5: Call API
+      final response = await sl<Dio>().post(
+        ApiClient.submitShareProfile,
+        data: FormData.fromMap(payload),
       );
 
-      debugPrint('=======================================');
-    }
+      // STEP 6: Debug API response
+      if (kDebugMode) {
+        debugPrint('========== SHARE PROFILE RESPONSE ==========');
+        debugPrint('Status Code: ${response.statusCode}');
+        debugPrint('Response: ${response.data}');
+        debugPrint('============================================');
+      }
 
-    // STEP 5: Call API
-    final response = await sl<Dio>().post(
-      ApiClient.submitShareProfile,
-      data: FormData.fromMap(payload),
-    );
+      if (!mounted) return;
 
-    // STEP 6: Debug API response
-    if (kDebugMode) {
-      debugPrint('========== SHARE PROFILE RESPONSE ==========');
-      debugPrint('Status Code: ${response.statusCode}');
-      debugPrint('Response: ${response.data}');
-      debugPrint('============================================');
-    }
+      final data = response.data is String
+          ? jsonDecode(response.data as String)
+          : response.data;
 
-    if (!mounted) return;
+      final success = data is Map && data['status'] == true;
 
-    final data = response.data is String
-        ? jsonDecode(response.data as String)
-        : response.data;
+      final message = data is Map ? data['message']?.toString().trim() : null;
 
-    final success = data is Map && data['status'] == true;
+      if (!success) {
+        _message(
+          message != null && message.isNotEmpty
+              ? message
+              : 'Unable to share profile.',
+        );
+      }
+    } on DioException catch (e) {
+      if (kDebugMode) {
+        debugPrint('========== SHARE PROFILE API ERROR ==========');
+        debugPrint('Error Type: ${e.type}');
+        debugPrint('Error Message: ${e.message}');
+        debugPrint('Status Code: ${e.response?.statusCode}');
+        debugPrint('Error Response: ${e.response?.data}');
+        debugPrint('=============================================');
+      }
 
-    final message = data is Map
-        ? data['message']?.toString().trim()
-        : null;
+      if (mounted) {
+        _message('Unable to share the selected details. Try again.');
+      }
+    } catch (e, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('Share Profile Error: $e');
+        debugPrint('StackTrace: $stackTrace');
+      }
 
-    if (!success) {
-      _message(
-        message != null && message.isNotEmpty
-            ? message
-            : 'Unable to share profile.',
-      );
-    }
-  } on DioException catch (e) {
-    if (kDebugMode) {
-      debugPrint('========== SHARE PROFILE API ERROR ==========');
-      debugPrint('Error Type: ${e.type}');
-      debugPrint('Error Message: ${e.message}');
-      debugPrint('Status Code: ${e.response?.statusCode}');
-      debugPrint('Error Response: ${e.response?.data}');
-      debugPrint('=============================================');
-    }
-
-    if (mounted) {
-      _message('Unable to share the selected details. Try again.');
-    }
-  } catch (e, stackTrace) {
-    if (kDebugMode) {
-      debugPrint('Share Profile Error: $e');
-      debugPrint('StackTrace: $stackTrace');
-    }
-
-    if (mounted) {
-      _message('Unable to share the selected details. Try again.');
-    }
-  } finally {
-    if (mounted) {
-      setState(() => _sharing = false);
+      if (mounted) {
+        _message('Unable to share the selected details. Try again.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _sharing = false);
+      }
     }
   }
-}
 
   void _message(String message) {
     ScaffoldMessenger.of(

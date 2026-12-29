@@ -236,20 +236,22 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
       _ => '',
     };
     final load = sl<LoadTimeSlotRecords>();
-    final records = await load(TimeSlotRecordsQuery(
-      userId: userId,
-      projectId: projectId,
-      categoryId: categoryId,
-      eventId: eventId,
-      date: date,
-      sortBy: sortBy,
-      buildingId: buildingId,
-      recordType: _showAllRecords ? 'All' : 'Self',
-    ));
+    final records = await load(
+      TimeSlotRecordsQuery(
+        userId: userId,
+        projectId: projectId,
+        categoryId: categoryId,
+        eventId: eventId,
+        date: date,
+        sortBy: sortBy,
+        buildingId: buildingId,
+        recordType: _showAllRecords ? 'All' : 'Self',
+      ),
+    );
     final seen = <String>{};
     return [
-        for (final record in records)
-          if (seen.add(record.id))
+      for (final record in records)
+        if (seen.add(record.id))
           EventDraftRecord(
             date: record.date,
             projectId: record.projectId,
@@ -277,9 +279,9 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
   String _recordProjectName(EventDraftRecord record) => record.projectId == null
       ? record.projectName
       : _projects[record.projectId] ??
-          (record.projectName.trim().isNotEmpty
-              ? record.projectName
-              : 'Project ${record.projectId}');
+            (record.projectName.trim().isNotEmpty
+                ? record.projectName
+                : 'Project ${record.projectId}');
 
   DateTime _day(DateTime date) => DateTime(date.year, date.month, date.day);
 
@@ -406,29 +408,37 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     var oldest = _oldestFirst;
     var showAllRecords = _showAllRecords;
     Future<bool> checkAccess(String? projectId) async {
-      if (!_useRemoteRecords || projectId == null ||
-          !sl.isRegistered<ProjectBloc>()) return false;
+      if (!_useRemoteRecords ||
+          projectId == null ||
+          !sl.isRegistered<ProjectBloc>())
+        return false;
       ProjectBloc? bloc;
       try {
         final userId = await _filterUserId();
         bloc = sl<ProjectBloc>();
         final response = bloc.stream.firstWhere(
-          (state) => state is ProjectAccessLoaded || state is ProjectAccesssError,
+          (state) =>
+              state is ProjectAccessLoaded || state is ProjectAccesssError,
         );
         bloc.add(FetchProjectAccess(userId, projectId));
         final state = await response;
         if (state is! ProjectAccessLoaded) return false;
         final access = state.projectAccess;
-        return access != null && access.status && access.result.any(
-          (task) => task.taskType.trim().toUpperCase() ==
-              ProjectAccessConstants.viewCompanyRecords && task.isEnabled,
-        );
+        return access != null &&
+            access.status &&
+            access.result.any(
+              (task) =>
+                  task.taskType.trim().toUpperCase() ==
+                      ProjectAccessConstants.viewCompanyRecords &&
+                  task.isEnabled,
+            );
       } catch (_) {
         return false;
       } finally {
         await bloc?.close();
       }
     }
+
     var accessFuture = checkAccess(project);
     final useApiOptions =
         _useApiProjects && sl.isRegistered<LoadEventOptions>();
@@ -598,7 +608,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
               future: future,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return dropdown(const {}, 'Loading $pluralÃ¢â‚¬Â¦');
+                  return dropdown(const {}, 'Loading $plural');
                 }
                 if (snapshot.hasError) {
                   final error = snapshot.error;
@@ -748,14 +758,17 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             FutureBuilder<bool>(
                               future: accessFuture,
                               builder: (context, snapshot) {
-                                if (snapshot.connectionState != ConnectionState.done ||
+                                if (snapshot.connectionState !=
+                                        ConnectionState.done ||
                                     snapshot.data != true) {
                                   return const SizedBox.shrink();
                                 }
                                 return SwitchListTile(
                                   contentPadding: EdgeInsets.zero,
                                   title: Text('All records'),
-                                  subtitle: Text('Include records from everyone'),
+                                  subtitle: Text(
+                                    'Include records from everyone',
+                                  ),
                                   value: showAllRecords,
                                   onChanged: (value) =>
                                       update(() => showAllRecords = value),
@@ -847,7 +860,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             ),
                             child: Text(
                               _useRemoteRecords
-                                  ? 'Show records'
+                                  ? 'Show Records'
                                   : 'Show $count ${count == 1 ? 'record' : 'records'}',
                               style: TextStyle(fontWeight: FontWeight.w700),
                             ),
@@ -1295,7 +1308,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
 
                           _verticalDetail(
                             'Area',
-                             details['other'] ?? '',
+                            details['other'] ?? '',
                             //details['area'] ?? '',
                             maxLines: null,
                           ),

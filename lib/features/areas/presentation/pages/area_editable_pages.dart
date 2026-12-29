@@ -54,16 +54,6 @@ class _AreaNode {
     'children': children.map((node) => node.toJson()).toList(),
   };
 
-  factory _AreaNode.fromJson(Map<String, dynamic> json) => _AreaNode(
-    (json['name'] ?? '').toString(),
-    ((json['children'] as List?) ?? [])
-        .map(
-          (item) => _AreaNode.fromJson(Map<String, dynamic>.from(item as Map)),
-        )
-        .toList(),
-    json['id']?.toString(),
-    json['hierarchyKey']?.toString(),
-  );
 }
 
 class _AreaEditablePageState extends State<AreaEditablePage> {
@@ -98,7 +88,6 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   int _step = 0;
   bool _loading = true;
   Future<void> _pendingSave = Future<void>.value();
-  String? _originalDraft;
   String _originalRoots = '[]';
   WorkspaceExitScope? _workspaceScope;
   late final Future<bool> Function(int) _workspaceHandler = _requestWorkspace;
@@ -156,23 +145,6 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   }
 
   Future<void> _load() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString(_storageKey);
-      _originalDraft = saved;
-      if (saved != null) {
-        final data = Map<String, dynamic>.from(jsonDecode(saved) as Map);
-        final roots = ((data['roots'] as List?) ?? [])
-            .map((e) => _AreaNode.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList();
-        if (!mounted) return;
-        _roots.addAll(roots);
-        _about = (data['aboutAreas'] ?? _about).toString();
-      }
-    } catch (e) {
-      // A corrupt local draft must not prevent creating a fresh hierarchy.
-      _notice = 'Unable to restore the saved draft.';
-    }
     try {
       final areas = await sl<LoadEventOptions>().areas(
         widget.loginUserId,
@@ -458,15 +430,6 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     final originalRoots = jsonDecode(_originalRoots) as List;
     renameIn(originalRoots);
     _originalRoots = jsonEncode(originalRoots);
-    if (_originalDraft != null) {
-      try {
-        final original = jsonDecode(_originalDraft!) as Map<String, dynamic>;
-        if (original['roots'] is List) renameIn(original['roots'] as List);
-        _originalDraft = jsonEncode(original);
-      } catch (_) {
-        // The restored draft may have been unreadable at startup.
-      }
-    }
     node.name = name;
   }
 
@@ -622,11 +585,6 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
       final originalRoots = jsonDecode(_originalRoots) as List;
       removeFrom(originalRoots);
       _originalRoots = jsonEncode(originalRoots);
-      if (_originalDraft != null) {
-        final original = jsonDecode(_originalDraft!) as Map<String, dynamic>;
-        if (original['roots'] is List) removeFrom(original['roots'] as List);
-        _originalDraft = jsonEncode(original);
-      }
     } catch (_) {
       // Keep the existing draft if it cannot be decoded.
     }
@@ -787,9 +745,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     try {
       await _pendingSave.catchError((_) {});
       final preferences = await SharedPreferences.getInstance();
-      final restored = _originalDraft == null
-          ? await preferences.remove(_storageKey)
-          : await preferences.setString(_storageKey, _originalDraft!);
+      final restored = await preferences.remove(_storageKey);
       if (!restored) throw StateError('Could not restore area draft');
       if (mounted) _returnToWorkspace();
       return false;
