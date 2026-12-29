@@ -174,61 +174,75 @@ String? get cachedFcmToken => _cachedFcmToken;
     }
   }
 
-  void _listenForForegroundMessages() {
-    _foregroundSubscription?.cancel();
+void _listenForForegroundMessages() {
+  _foregroundSubscription?.cancel();
 
-    _foregroundSubscription = FirebaseMessaging.onMessage.listen(
-      (RemoteMessage message) {
-        if (kDebugMode) {
-          debugPrint('========== FCM FOREGROUND ==========');
-          debugPrint('Message ID: ${message.messageId}');
-          debugPrint('Title: ${message.notification?.title}');
-          debugPrint('Body: ${message.notification?.body}');
-          debugPrint('Data: ${message.data}');
-          debugPrint('====================================');
-        }
+  _foregroundSubscription = FirebaseMessaging.onMessage.listen(
+    (RemoteMessage message) {
+      if (kDebugMode) {
+        debugPrint('========== FCM FOREGROUND ==========');
+        debugPrint('Message ID: ${message.messageId}');
+        debugPrint('Notification title: ${message.notification?.title}');
+        debugPrint('Notification body: ${message.notification?.body}');
+        debugPrint('Data: ${message.data}');
+        debugPrint('====================================');
+      }
 
-        if (Platform.isAndroid && message.notification != null) {
-          unawaited(_showAndroidNotification(message));
-        }
-      },
-      onError: (Object error) {
-        if (kDebugMode) {
-          debugPrint('Foreground message error: $error');
-        }
-      },
-    );
+      if (Platform.isAndroid) {
+        unawaited(_showAndroidNotification(message));
+      }
+    },
+    onError: (Object error) {
+      if (kDebugMode) {
+        debugPrint('Foreground message error: $error');
+      }
+    },
+  );
+}
+
+Future<void> _showAndroidNotification(
+  RemoteMessage message,
+) async {
+  // Support both standard notification payloads and the
+  // data fields currently sent by your backend.
+  final title = message.notification?.title ??
+      message.data['notificationTitle']?.toString();
+
+  final body = message.notification?.body ??
+      message.data['notificationMessage']?.toString();
+
+  if ((title == null || title.isEmpty) &&
+      (body == null || body.isEmpty)) {
+    if (kDebugMode) {
+      debugPrint('No notification title or message to display.');
+    }
+    return;
   }
 
-  Future<void> _showAndroidNotification(RemoteMessage message) async {
-    final notification = message.notification;
-
-    if (notification == null) return;
-
-    try {
-      await _localNotifications.show(
-        id: DateTime.now().millisecondsSinceEpoch.remainder(2147483647),
-        title: notification.title,
-        body: notification.body,
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            _channelId,
-            'Dropline Notifications',
-            channelDescription: 'General notifications for Dropline',
-            importance: Importance.high,
-            priority: Priority.high,
-            icon: '@mipmap/ic_launcher',
-          ),
+  try {
+    await _localNotifications.show(
+      id: DateTime.now().millisecondsSinceEpoch.remainder(2147483647),
+      title: title,
+      body: body,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelId,
+          'Dropline Notifications',
+          channelDescription: 'General notifications for Dropline',
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: '@mipmap/ic_launcher',
         ),
-        payload: jsonEncode(message.data),
-      );
-    } catch (e, stackTrace) {
-      if (kDebugMode) {
-        debugPrint('Error displaying notification: $e');
-        debugPrintStack(stackTrace: stackTrace);
-      }
+      ),
+      payload: jsonEncode(message.data),
+    );
+  } catch (e, stackTrace) {
+    if (kDebugMode) {
+      debugPrint('Error displaying notification: $e');
+      debugPrintStack(stackTrace: stackTrace);
     }
   }
+}
 
   void _listenForNotificationTaps() {
     _openedAppSubscription?.cancel();
@@ -320,6 +334,8 @@ Future<String?> getFcmToken() async {
     return null;
   }
 }
+
+
 Future<String> getTokenForLogin() async {
   final cachedToken = _cachedFcmToken;
 
