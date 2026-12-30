@@ -13,13 +13,16 @@ class EventDraftRecord {
     required this.item,
     this.file,
     this.projectName = '',
+    this.companyName = '', // NEW
     this.scope,
     this.projectId,
     this.remoteUrl,
     this.areaEventDetails = '',
     this.createdBy = '',
   });
+
   final String projectName;
+  final String companyName; // NEW
   final DateTime date;
   final EventDraftItem item;
   final File? file;

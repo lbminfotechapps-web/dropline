@@ -17,6 +17,7 @@ class TimeSlotRecord {
     this.note = '',
     this.areaEventDetails = '',
     this.createdBy = '',
+    this.subCompanyName = '',
     this.fileUrl,
   });
 
@@ -37,6 +38,7 @@ class TimeSlotRecord {
   final String note;
   final String areaEventDetails;
   final String createdBy;
+  final String subCompanyName;
   final Uri? fileUrl;
 
   String get uniqueId => '$eventId-${type.name}-$id';
@@ -51,6 +53,9 @@ class TimeSlotRecordsQuery {
     this.date = '',
     this.sortBy = '',
     this.buildingId = '',
+    this.levelId = '',
+    this.apartmentId = '',
+    this.roomId = '',
     this.recordType = '',
   });
 
@@ -61,5 +66,8 @@ class TimeSlotRecordsQuery {
   final String date;
   final String sortBy;
   final String buildingId;
+  final String levelId;
+  final String apartmentId;
+  final String roomId;
   final String recordType;
 }
