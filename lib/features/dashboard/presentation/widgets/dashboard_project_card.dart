@@ -598,7 +598,7 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
     _projectFocusNode.unfocus();
     final result = await Navigator.of(context).push<SubmittedProject>(
       MaterialPageRoute<SubmittedProject>(
-        builder: (_) => const NewProjectPage(showProjectTypeSelector: false),
+        builder: (_) => const NewProjectPage(),
       ),
     );
     if (!mounted || result == null) return;
