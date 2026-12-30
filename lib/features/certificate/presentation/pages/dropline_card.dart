@@ -188,21 +188,23 @@ class _SharedCardListState extends State<_SharedCardList> {
           return _errorView(state.errorMessage ?? 'Unable to load cards.');
         }
         final cards = (state.sharedProfileResponseEntity?.result ?? [])
-            .map((profile) => DroplineCardItem(
-                  name: widget.type == 'Send'
-                      ? profile.shareToEmpName
-                      : profile.shareFromEmpName,
-                  designation: profile.jobTrade,
-                  phone: widget.type == 'Send'
-                      ? profile.shareToMobileNo
-                      : profile.shareFromMobileNo,
-                  email: profile.email,
-                  nextOfKin: profile.kinName,
-                  relationship: profile.kinRelationship,
-                  nextOfKinPhone: profile.kinPhoneNumber,
-                  supportInfo: profile.healthSupport,
-                  sharedProfile: profile,
-                ))
+            .map(
+              (profile) => DroplineCardItem(
+                name: widget.type == 'Send'
+                    ? profile.shareToEmpName
+                    : profile.shareFromEmpName,
+                designation: profile.jobTrade,
+                phone: widget.type == 'Send'
+                    ? profile.shareToMobileNo
+                    : profile.shareFromMobileNo,
+                email: profile.email,
+                nextOfKin: profile.kinName,
+                relationship: profile.kinRelationship,
+                nextOfKinPhone: profile.kinPhoneNumber,
+                supportInfo: profile.healthSupport,
+                sharedProfile: profile,
+              ),
+            )
             .toList();
         return _CardList(cards: cards, emptyMessage: widget.emptyMessage);
       },
@@ -244,9 +246,7 @@ class _CardList extends StatelessWidget {
               Text(
                 emptyMessage,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: context.appColors.textSecondary,
-                ),
+                style: TextStyle(color: context.appColors.textSecondary),
               ),
             ],
           ),
@@ -276,8 +276,11 @@ class _CardList extends StatelessWidget {
                   color: context.appColors.primary.withOpacity(0.12),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(Icons.person_outline_rounded,
-                    color: context.appColors.primary, size: 23),
+                child: Icon(
+                  Icons.person_outline_rounded,
+                  color: context.appColors.primary,
+                  size: 23,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -289,7 +292,9 @@ class _CardList extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            card.name.trim().isEmpty ? 'Name unavailable' : card.name,
+                            card.name.trim().isEmpty
+                                ? 'Name unavailable'
+                                : card.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -303,7 +308,8 @@ class _CardList extends StatelessWidget {
                           onPressed: () => _showDetails(context, card),
                           style: TextButton.styleFrom(
                             foregroundColor: context.appColors.primary,
-                            backgroundColor: context.appColors.primary.withOpacity(0.08),
+                            backgroundColor: context.appColors.primary
+                                .withOpacity(0.08),
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             minimumSize: const Size(0, 34),
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -323,18 +329,23 @@ class _CardList extends StatelessWidget {
                       const SizedBox(height: 2),
                       Row(
                         children: [
-                          Icon(Icons.phone_outlined, size: 14,
-                              color: context.appColors.textSecondary),
+                          Icon(
+                            Icons.phone_outlined,
+                            size: 14,
+                            color: context.appColors.textSecondary,
+                          ),
                           const SizedBox(width: 6),
-                          Expanded(child: Text(
-                            card.phone,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: context.appColors.textSecondary,
-                              fontSize: 13,
+                          Expanded(
+                            child: Text(
+                              card.phone,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: context.appColors.textSecondary,
+                                fontSize: 13,
+                              ),
                             ),
-                          )),
+                          ),
                         ],
                       ),
                     ],
@@ -365,18 +376,26 @@ class _CardList extends StatelessWidget {
       add('Country', profile.countryName);
       add('User type', profile.userType);
       add('Language', profile.language);
-      add('Address', [
-        profile.addressLine1,
-        profile.addressLine2,
-        profile.townCity,
-        profile.stateCountryRegion,
-        profile.postcodeZipcode,
-        profile.addressCountryName,
-      ].where((value) => value.trim().isNotEmpty).join(', '), profile.addressShare);
+      add(
+        'Address',
+        [
+          profile.addressLine1,
+          profile.addressLine2,
+          profile.townCity,
+          profile.stateCountryRegion,
+          profile.postcodeZipcode,
+          profile.addressCountryName,
+        ].where((value) => value.trim().isNotEmpty).join(', '),
+        profile.addressShare,
+      );
       add('Next of kin', profile.kinName, profile.isNextKinShare);
       add('Relationship', profile.kinRelationship, profile.isNextKinShare);
       add('Next of kin phone', profile.kinPhoneNumber, profile.isNextKinShare);
-      add('Medical / support info', profile.healthSupport, profile.isMedicalInfoShare);
+      add(
+        'Medical / support info',
+        profile.healthSupport,
+        profile.isMedicalInfoShare,
+      );
       for (final certificate in profile.certificateDetails) {
         add('Certificate', certificate.certificateName);
         add('Certificate file', certificate.certificateFile);
@@ -405,11 +424,14 @@ class _CardList extends StatelessWidget {
         title: Row(
           children: [
             Expanded(
-              child: Text('Card details', style: TextStyle(
-                color: context.appColors.textPrimary,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              )),
+              child: Text(
+                'Card details',
+                style: TextStyle(
+                  color: context.appColors.textPrimary,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
             IconButton(
               tooltip: 'Close',
@@ -422,35 +444,45 @@ class _CardList extends StatelessWidget {
         content: SizedBox(
           width: 400,
           child: SingleChildScrollView(
-          child: details.isEmpty
-              ? Text('No shared details available.', style: TextStyle(color: context.appColors.textSecondary))
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final (index, detail) in details.indexed) ...[
-                      if (index > 0) Divider(height: 1, color: context.appColors.border),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(detail.$1, style: TextStyle(
-                              color: context.appColors.textSecondary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            )),
-                            const SizedBox(height: 4),
-                            SelectableText(detail.$2, style: TextStyle(
-                              color: context.appColors.textPrimary,
-                              fontSize: 15,
-                            )),
-                          ],
+            child: details.isEmpty
+                ? Text(
+                    'No shared details available.',
+                    style: TextStyle(color: context.appColors.textSecondary),
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final (index, detail) in details.indexed) ...[
+                        if (index > 0)
+                          Divider(height: 1, color: context.appColors.border),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                detail.$1,
+                                style: TextStyle(
+                                  color: context.appColors.textSecondary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              SelectableText(
+                                detail.$2,
+                                style: TextStyle(
+                                  color: context.appColors.textPrimary,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
-                ),
+                  ),
           ),
         ),
       ),

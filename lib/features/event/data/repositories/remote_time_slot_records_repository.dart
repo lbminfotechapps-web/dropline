@@ -11,103 +11,106 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
   const RemoteTimeSlotRecordsRepository(this._dio);
 
   final Dio _dio;
-void printLongLog(String text) {
-  if (!kDebugMode) return;
+  void printLongLog(String text) {
+    if (!kDebugMode) return;
 
-  const chunkSize = 800;
+    const chunkSize = 800;
 
-  for (var i = 0; i < text.length; i += chunkSize) {
-    final end = (i + chunkSize < text.length)
-        ? i + chunkSize
-        : text.length;
+    for (var i = 0; i < text.length; i += chunkSize) {
+      final end = (i + chunkSize < text.length) ? i + chunkSize : text.length;
 
-    debugPrint(text.substring(i, end), wrapWidth: 1024);
+      debugPrint(text.substring(i, end), wrapWidth: 1024);
+    }
   }
-}
+
   @override
-Future<List<TimeSlotRecord>> load(TimeSlotRecordsQuery query) async {
-  final fields = {
-    'login_user_id': query.userId,
-    'project_id': query.projectId,
-    'category_id': query.categoryId,
-    'event_id': query.eventId,
-    'date': query.date,
-    'sort_by': query.sortBy,
-    'building_id': query.buildingId,
-    'record_type': query.recordType,
-  };
-
-  if (kDebugMode) {
-    debugPrint('POST ${ApiClient.getProjectTimeSlotFiles}');
-    printLongLog('Request fields: $fields');
-  }
-
-  try {
-    final response = await _dio.post<dynamic>(
-      ApiClient.getProjectTimeSlotFiles,
-      data: FormData.fromMap(fields),
-    );
-
-    final body = response.data;
+  Future<List<TimeSlotRecord>> load(TimeSlotRecordsQuery query) async {
+    final fields = {
+      'login_user_id': query.userId,
+      'project_id': query.projectId,
+      'category_id': query.categoryId,
+      'event_id': query.eventId,
+      'date': query.date,
+      'sort_by': query.sortBy,
+      'building_id': query.buildingId,
+      'level_id': query.levelId,
+      'apartment_id': query.apartmentId,
+      'room_id': query.roomId,
+      'record_type': query.recordType,
+    };
 
     if (kDebugMode) {
-      debugPrint('Response HTTP status: ${response.statusCode}');
+      debugPrint('POST ${ApiClient.getProjectTimeSlotFiles}');
+      printLongLog('Request fields: $fields');
+    }
 
-      // Format JSON for easier reading when possible.
-      try {
-        final decoded = body is String ? jsonDecode(body) : body;
-        final formatted = const JsonEncoder.withIndent('  ').convert(decoded);
-        printLongLog('Response body:\n$formatted');
-      } catch (_) {
-        // The server response may not be valid JSON.
-        printLongLog('Response body:\n$body');
+    try {
+      final response = await _dio.post<dynamic>(
+        ApiClient.getProjectTimeSlotFiles,
+        data: FormData.fromMap(fields),
+      );
+
+      final body = response.data;
+
+      if (kDebugMode) {
+        debugPrint('Response HTTP status: ${response.statusCode}');
+
+        // Format JSON for easier reading when possible.
+        try {
+          final decoded = body is String ? jsonDecode(body) : body;
+          final formatted = const JsonEncoder.withIndent('  ').convert(decoded);
+          printLongLog('Response body:\n$formatted');
+        } catch (_) {
+          // The server response may not be valid JSON.
+          printLongLog('Response body:\n$body');
+        }
       }
+
+      final data = body is String ? jsonDecode(body) : body;
+
+      if (data is! Map) {
+        throw const FormatException('Invalid records response.');
+      }
+
+      if (data['status'] != true) {
+        throw Exception(data['message'] ?? 'Unable to load records.');
+      }
+
+      final result = data['result'];
+
+      if (result is! Map || result['events'] is! List) {
+        throw const FormatException('Missing records list.');
+      }
+
+      return [
+        for (final event in result['events'] as List)
+          ..._parseEvent(
+            event,
+            result['date'],
+            result['area_event_det'],
+            result['fld_time'],
+          ),
+      ];
+    } on DioException catch (e, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('Dio error type: ${e.type}');
+        debugPrint('Dio error message: ${e.message}');
+        debugPrint('HTTP status: ${e.response?.statusCode}');
+        printLongLog('Error response: ${e.response?.data}');
+        printLongLog('Stack trace:\n$stackTrace');
+      }
+
+      rethrow;
+    } catch (e, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('Records error: $e');
+        printLongLog('Stack trace:\n$stackTrace');
+      }
+
+      rethrow;
     }
-
-    final data = body is String ? jsonDecode(body) : body;
-
-    if (data is! Map) {
-      throw const FormatException('Invalid records response.');
-    }
-
-    if (data['status'] != true) {
-      throw Exception(data['message'] ?? 'Unable to load records.');
-    }
-
-    final result = data['result'];
-
-    if (result is! Map || result['events'] is! List) {
-      throw const FormatException('Missing records list.');
-    }
-
-    return [
-      for (final event in result['events'] as List)
-        ..._parseEvent(
-          event,
-          result['date'],
-          result['area_event_det'],
-          result['fld_time'],
-        ),
-    ];
-  } on DioException catch (e, stackTrace) {
-    if (kDebugMode) {
-      debugPrint('Dio error type: ${e.type}');
-      debugPrint('Dio error message: ${e.message}');
-      debugPrint('HTTP status: ${e.response?.statusCode}');
-      printLongLog('Error response: ${e.response?.data}');
-      printLongLog('Stack trace:\n$stackTrace');
-    }
-
-    rethrow;
-  } catch (e, stackTrace) {
-    if (kDebugMode) {
-      debugPrint('Records error: $e');
-      printLongLog('Stack trace:\n$stackTrace');
-    }
-
-    rethrow;
   }
-}
+
   Iterable<TimeSlotRecord> _parseEvent(
     dynamic event,
     dynamic resultDate,
@@ -142,6 +145,7 @@ Future<List<TimeSlotRecord>> load(TimeSlotRecordsQuery query) async {
         projectId: projectId,
         projectName: _text(event['project_name']),
         createdBy: _text(file['created_by']),
+        subCompanyName: _text(file['sub_company_name']),
         type: type,
         date: _recordDate(file, event, date, resultTime),
         categoryId: categoryId,
@@ -165,6 +169,7 @@ Future<List<TimeSlotRecord>> load(TimeSlotRecordsQuery query) async {
         projectId: projectId,
         projectName: _text(event['project_name']),
         createdBy: _text(note['created_by']),
+        subCompanyName: _text(note['sub_company_name']),
         type: TimeSlotRecordType.note,
         date: _recordDate(note, event, date, resultTime),
         categoryId: categoryId,

@@ -64,6 +64,9 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
   int _dateFilter = 0;
   String? _selectedArea;
   String? _selectedBuildingId;
+  String? _selectedAreaKey;
+  String? _selectedRoomId;
+  Map<String, String> _areaIds = const {};
   String? _selectedCategory;
   String? _selectedCategoryId;
   String? _selectedEvent;
@@ -165,6 +168,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     _showAllRecords = false;
     _selectedArea = null;
     _selectedBuildingId = null;
+    _selectedAreaKey = null;
+    _selectedRoomId = null;
     _selectedCategory = null;
     _selectedCategoryId = null;
     _selectedEvent = null;
@@ -245,6 +250,9 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
         date: date,
         sortBy: sortBy,
         buildingId: buildingId,
+        levelId: RegExp(r'/levels:([^/]+)').firstMatch(_selectedAreaKey ?? '')?.group(1) ?? '',
+        apartmentId: RegExp(r'/apartments:([^/]+)').firstMatch(_selectedAreaKey ?? '')?.group(1) ?? '',
+        roomId: _selectedRoomId ?? '',
         recordType: _showAllRecords ? 'All' : 'Self',
       ),
     );
@@ -257,6 +265,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
             projectId: record.projectId,
             projectName: record.projectName,
             createdBy: record.createdBy,
+            companyName: record.subCompanyName,
             remoteUrl: record.fileUrl,
             areaEventDetails: record.areaEventDetails,
             item: EventDraftItem(
@@ -366,11 +375,24 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
       await _filterUserId(),
       projectId,
     );
-    return {
-      for (final area in areas)
-        if (!_useRemoteRecords || area.parentId == null)
-          if (_useRemoteRecords) area.id: area.name else area.name: area.name,
-    };
+    if (!_useRemoteRecords) return {for (final area in areas) area.name: area.name};
+    _areaIds = {for (final area in areas) area.key: area.id};
+    final paths = <String, String>{};
+    final result = <String, String>{};
+    for (final area in areas) {
+      final depth = area.key.split('/').where((part) => part.isNotEmpty).length;
+      final label = switch (depth) {
+        1 => 'Building',
+        2 => 'Level',
+        3 => 'Apartment',
+        _ => 'Room',
+      };
+      final parent = paths[area.parentId];
+      final path = '${parent == null ? '' : '$parent / '}$label: ${area.name}';
+      paths[area.key] = path;
+      result[area.key] = path;
+    }
+    return result;
   }
 
   Future<Map<String, String>> _loadCategories(String projectId) async {
@@ -400,6 +422,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     var project = _selectedProject;
     var area = _selectedArea;
     var buildingId = _selectedBuildingId;
+    var areaKey = _selectedAreaKey;
+    var showAreaOptions = false;
     var category = _selectedCategory;
     var categoryId = _selectedCategoryId;
     var event = _selectedEvent;
@@ -693,6 +717,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                               accessFuture = checkAccess(project);
                               area = null;
                               buildingId = null;
+                              areaKey = null;
+                              showAreaOptions = false;
                               category = null;
                               categoryId = null;
                               event = null;
@@ -703,10 +729,106 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             }),
                           ),
                           SizedBox(height: 10),
-                          optionsField(
-                            label: _useRemoteRecords ? 'Building' : 'Area',
-                            plural: _useRemoteRecords ? 'buildings' : 'areas',
-                            selected: _useRemoteRecords ? buildingId : area,
+                          if (_useRemoteRecords && useApiOptions)
+                            FutureBuilder<Map<String, String>>(
+                              future: areaFuture,
+                              builder: (context, snapshot) {
+                                final paths = snapshot.data ?? const <String, String>{};
+                                final hint = project == null
+                                    ? 'Choose project first'
+                                    : snapshot.connectionState == ConnectionState.waiting
+                                        ? 'Loading areas'
+                                        : snapshot.hasError
+                                            ? 'Unable to load areas'
+                                            : paths.isEmpty
+                                                ? 'No areas available'
+                                                : 'Any area';
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Area', style: TextStyle(color: _muted, fontSize: 12, fontWeight: FontWeight.w700)),
+                                    const SizedBox(height: 6),
+                                    Builder(builder: (context) {
+                                      final children = paths.entries.where((entry) {
+                                        if (areaKey == null) {
+                                          return entry.key.split('/').where((part) => part.isNotEmpty).length == 1;
+                                        }
+                                        return entry.key.startsWith('$areaKey/') &&
+                                            !entry.key.substring(areaKey!.length + 1).contains('/');
+                                      }).toList();
+                                      void selectArea(String? key) {
+                                        update(() {
+                                          areaKey = key;
+                                          buildingId = key == null ? null : RegExp(r'^/buildings:([^/]+)').firstMatch(key)?.group(1);
+                                          area = paths[key];
+                                        });
+                                      }
+                                      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                          if (areaKey != null)
+                                            IconButton(
+                                              tooltip: 'Previous area level',
+                                              icon: const Icon(Icons.arrow_back),
+                                              onPressed: () {
+                                                final index = areaKey!.lastIndexOf('/');
+                                                selectArea(index <= 0 ? null : areaKey!.substring(0, index));
+                                                update(() => showAreaOptions = true);
+                                              },
+                                            ),
+                                          Expanded(child: Container(
+                                            decoration: BoxDecoration(color: context.surfaceColor(const Color(0xFF102633)), border: Border.all(color: _border), borderRadius: BorderRadius.circular(11)),
+                                            child: showAreaOptions && children.isNotEmpty
+                                              ? ConstrainedBox(
+                                                constraints: const BoxConstraints(maxHeight: 200),
+                                                child: Material(
+                                                  color: Colors.transparent,
+                                                  child: ListView(
+                                              shrinkWrap: true,
+                                              children: [
+                                                for (final child in children)
+                                                  ListTile(
+                                                    dense: true,
+                                                    title: Text(child.value.split(' / ').last.split(': ').skip(1).join(': ')),
+                                                    trailing: const Icon(Icons.chevron_right),
+                                                    onTap: () {
+                                                      final hasChildren = paths.keys.any((key) => key.startsWith('${child.key}/'));
+                                                      update(() {
+                                                        areaKey = child.key;
+                                                        buildingId = RegExp(r'^/buildings:([^/]+)').firstMatch(child.key)?.group(1);
+                                                        area = child.value;
+                                                        showAreaOptions = hasChildren;
+                                                      });
+                                                    },
+                                                  ),
+                                              ],
+                                                  ),
+                                                ),
+                                              )
+                                              : InkWell(
+                                                onTap: paths.isEmpty ? null : () => update(() => showAreaOptions = true),
+                                                child: Padding(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                                                  child: Row(children: [
+                                                    Expanded(child: Text(paths[areaKey]?.split(' / ').last.split(': ').skip(1).join(': ') ?? hint, overflow: TextOverflow.ellipsis, style: TextStyle(color: context.foregroundColor(Colors.white), fontSize: 13))),
+                                                    const Icon(Icons.keyboard_arrow_down_rounded),
+                                                  ]),
+                                                ),
+                                              ),
+                                          )),
+                                      ]);
+                                    }),
+                                    if (snapshot.hasError)
+                                      TextButton(
+                                        onPressed: () => update(() => areaFuture = areaRequest()),
+                                        child: const Text('Retry areas'),
+                                      ),
+                                  ],
+                                );
+                              },
+                            )
+                          else optionsField(
+                            label: 'Area',
+                            plural: 'areas',
+                            selected: area,
                             prerequisite: project == null
                                 ? 'Choose project first'
                                 : null,
@@ -714,7 +836,10 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             future: areaFuture,
                             retry: () => areaFuture = areaRequest(),
                             onSelect: (id, name) {
-                              buildingId = id;
+                              areaKey = id;
+                              buildingId = id == null
+                                  ? null
+                                  : RegExp(r'^/buildings:([^/]+)').firstMatch(id)?.group(1);
                               area = name;
                             },
                           ),
@@ -824,6 +949,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                             accessFuture = checkAccess(null);
                             area = null;
                             buildingId = null;
+                            areaKey = null;
+                            showAreaOptions = false;
                             category = null;
                             categoryId = null;
                             event = null;
@@ -883,6 +1010,10 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
       _selectedProject = project;
       _selectedArea = area;
       _selectedBuildingId = buildingId;
+      _selectedAreaKey = areaKey;
+      _selectedRoomId = areaKey != null && areaKey!.contains('/rooms:')
+          ? _areaIds[areaKey]
+          : null;
       _selectedCategory = category;
       _selectedCategoryId = categoryId;
       _selectedEvent = event;
@@ -1288,7 +1419,13 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _verticalDetail('Created by', record.createdBy),
+                          // _verticalDetail('Created by', record.createdBy),
+                          _verticalDetail(
+                            'Created by',
+                            record.companyName.trim().isNotEmpty
+                                ? '${record.createdBy} (${record.companyName})'
+                                : record.createdBy,
+                          ),
 
                           const SizedBox(height: 6),
 
