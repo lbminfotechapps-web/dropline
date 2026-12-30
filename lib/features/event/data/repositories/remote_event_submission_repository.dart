@@ -18,6 +18,7 @@ class RemoteEventSubmissionRepository implements EventSubmissionRepository {
     const areaFields = ['building_id', 'level_id', 'apprtment_id', 'room_id'];
     final form = FormData.fromMap({
       'user_id': submission.scope.userId,
+      'inpunch_id': submission.inpunchId,
       'project_id': submission.scope.projectId,
       'time_slot_id': submission.scope.timeSlotId,
       'note': jsonEncode(submission.notes),

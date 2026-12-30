@@ -14,6 +14,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
   DashboardBloc(this.dashboardUsecase) : super(const DashboardState()) {
     // on<GetProjectList>(_onGetProjectList);
     on<PunchInEvent>(_onPunchIn);
+    on<NotificationEvent>(_onGetNotifications);
   }
 
   // Future<void> _onGetProjectList(
@@ -81,7 +82,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         event.projectId,
         event.type,
         event.id,
-        event.inOutTime
+        event.inOutTime,
       );
 
       if (response.status &&
@@ -116,4 +117,38 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       );
     }
   }
+FutureOr<void> _onGetNotifications(
+  NotificationEvent event,
+  Emitter<DashboardState> emit,
+) async {
+  emit(
+    state.copyWith(
+      notificationStatus: DashboardStatus.loading,
+      notificationErrorMessage: '',
+    ),
+  );
+
+  try {
+    final notifications =
+        await dashboardUsecase.getNotification(
+      event.loginUserId,
+    );
+
+    emit(
+      state.copyWith(
+        notificationStatus: DashboardStatus.success,
+        notificationResponseEntity: notifications,
+        notificationErrorMessage: '',
+      ),
+    );
+
+  } catch (e) {
+    emit(
+      state.copyWith(
+        notificationStatus: DashboardStatus.failure,
+        notificationErrorMessage: displayErrorMessage(e),
+      ),
+    );
+  }
+}
 }

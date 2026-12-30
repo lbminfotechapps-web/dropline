@@ -1,4 +1,5 @@
 import 'package:dropline/features/dashboard/domain/entity/inpunch_entity.dart';
+import 'package:dropline/features/dashboard/domain/entity/notification_entity.dart';
 import 'package:dropline/features/dashboard/domain/entity/project_entity.dart';
 import 'package:dropline/features/dashboard/domain/repository/dashboard_repo.dart';
 
@@ -27,5 +28,9 @@ class DashboardUsecase {
       id,
       inOutTime,
     );
+  }
+
+  Future<NotificationResponseEntity> getNotification(String loginUserId) {
+    return dashboardRepo.getNotification(loginUserId);
   }
 }

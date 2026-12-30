@@ -19,6 +19,7 @@ class EventDraftRecord {
     this.remoteUrl,
     this.areaEventDetails = '',
     this.createdBy = '',
+    this.remoteRecordId = '',
   });
 
   final String projectName;
@@ -31,6 +32,7 @@ class EventDraftRecord {
   final Uri? remoteUrl;
   final String areaEventDetails;
   final String createdBy;
+  final String remoteRecordId;
 
   bool get isRemote => projectId != null;
 

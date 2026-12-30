@@ -8,12 +8,15 @@ import 'package:dropline/core/theme/app_text_styles.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
+import 'package:dropline/core/utility/widgets/notification_badge.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_bloc.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_event.dart';
 import 'package:dropline/features/dashboard/presentation/bloc/dashboard_state.dart';
 import 'package:dropline/core/router/app_router.dart';
 import 'package:dropline/core/router/bottom_navigation.dart';
 import 'package:dropline/features/dashboard/domain/entity/project_entity.dart';
+import 'package:dropline/features/dashboard/presentation/pages/notification.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -32,7 +35,13 @@ class DashboardPage extends StatefulWidget {
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> {
+class _DashboardPageState extends State<DashboardPage>
+    with WidgetsBindingObserver {
+  String _loginUserId = '';
+
+  StreamSubscription<RemoteMessage>? _notificationSubscription;
+
+  StreamSubscription<RemoteMessage>? _notificationOpenedSubscription;
   final _projectShowcaseKey = GlobalKey();
   late final String _showcaseScope;
   late final ShowcaseView _showcaseView;
@@ -57,6 +66,9 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
+    _initializeNotificationListener();
     _showcaseScope = 'dashboard-${identityHashCode(this)}';
     _showcaseView = ShowcaseView.register(
       scope: _showcaseScope,
@@ -84,6 +96,70 @@ class _DashboardPageState extends State<DashboardPage> {
 
     loadLoginInData();
     _restoreSelectedProject();
+  }
+
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+
+    if (state == AppLifecycleState.resumed) {
+      debugPrint('App resumed - Refreshing notifications');
+
+      _fetchNotifications();
+    }
+  }
+
+  Future<void> _openNotificationPage() async {
+    if (_loginUserId.isEmpty || _isLoggingOut) {
+      return;
+    }
+
+    final dashboardBloc = context.read<DashboardBloc>();
+
+    _fetchNotifications();
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => BlocProvider.value(
+          value: dashboardBloc,
+          child: NotificationPage(loginUserId: _loginUserId),
+        ),
+      ),
+    );
+  }
+
+  void _initializeNotificationListener() {
+    // Notification received while app is in foreground.
+    _notificationSubscription = FirebaseMessaging.onMessage.listen((
+      RemoteMessage message,
+    ) {
+      debugPrint('========== NEW NOTIFICATION ==========');
+
+      debugPrint('Title: ${message.notification?.title}');
+
+      debugPrint('Body: ${message.notification?.body}');
+
+      debugPrint('Data: ${message.data}');
+
+      _fetchNotifications();
+    });
+
+    // User opens application by tapping notification.
+    _notificationOpenedSubscription = FirebaseMessaging.onMessageOpenedApp
+        .listen((RemoteMessage message) {
+          debugPrint('Application opened from notification');
+
+          _fetchNotifications();
+        });
+  }
+
+  void _fetchNotifications() {
+    if (!mounted || _loginUserId.isEmpty || _isLoggingOut) {
+      return;
+    }
+
+    context.read<DashboardBloc>().add(
+      NotificationEvent(loginUserId: _loginUserId),
+    );
   }
 
   Future<void> _editClockInTime() async {
@@ -339,12 +415,20 @@ class _DashboardPageState extends State<DashboardPage> {
   //   }
   // }
 
-  @override
-  void dispose() {
-    _showcaseView.unregister();
-    _clockTimer?.cancel();
-    super.dispose();
-  }
+@override
+void dispose() {
+  WidgetsBinding.instance.removeObserver(this);
+
+  _notificationSubscription?.cancel();
+
+  _notificationOpenedSubscription?.cancel();
+
+  _showcaseView.unregister();
+
+  _clockTimer?.cancel();
+
+  super.dispose();
+}
 
   // =========================================
   // SELECT PROJECT
@@ -498,13 +582,22 @@ class _DashboardPageState extends State<DashboardPage> {
       if (loginData == null ||
           !loginData.status ||
           loginData.result.isEmpty ||
-          loginData.result.first.name.trim().isEmpty) {
+          loginData.result.first.name.trim().isEmpty ||
+          loginData.result.first.userId.trim().isEmpty) {
         _showMessage('Please sign in again before clocking in.');
+
         return;
       }
+
+      final user = loginData.result.first;
+
       setState(() {
-        _userName = loginData.result.first.name.trim();
+        _userName = user.name.trim();
+        _loginUserId = user.userId.trim();
       });
+
+      // Fetch notifications immediately.
+      _fetchNotifications();
     } catch (e) {
       debugPrint('Error loading Login data: $e');
     }
@@ -534,9 +627,10 @@ class _DashboardPageState extends State<DashboardPage> {
       },
       child: Scaffold(
         backgroundColor: context.appColors.background,
-        appBar: CustomAppBar(title: '', showBackButton: false, actions: [
-         
-          ],
+        appBar: CustomAppBar(
+          title: '',
+          showBackButton: false,
+          actions: [NotificationBadge(onTap: _openNotificationPage)],
         ),
         body: BlocConsumer<DashboardBloc, DashboardState>(
           listenWhen: (previous, current) =>

@@ -2,6 +2,7 @@ import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/showcase_once.dart';
 import 'dart:async';
+import 'package:dio/dio.dart';
 
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/router/app_router.dart';
@@ -19,6 +20,9 @@ import 'package:dropline/features/dashboard/presentation/bloc/dashboard_state.da
 import 'package:showcaseview/showcaseview.dart';
 
 import 'package:dropline/features/event/data/repositories/event_draft_store.dart';
+import 'package:dropline/features/event/domain/entities/time_slot_record.dart';
+import 'package:dropline/features/event/domain/usecases/load_time_slot_records.dart';
+import 'package:dropline/features/event/data/repositories/remote_time_slot_records_repository.dart';
 import '../widgets/punch_event_records.dart';
 import '../widgets/punch_out_slide_bar.dart';
 
@@ -43,10 +47,11 @@ class _PunchOutPageState extends State<PunchOutPage>
   final _workDetailsShowcaseKey = GlobalKey();
   late final String _showcaseScope;
   late final ShowcaseView _showcaseView;
-  final _draftStore = EventDraftStore();
   late final DashboardBloc _clockOutBloc;
   List<EventDraftRecord> _records = [];
   String? _recordsError;
+  bool _loadingRecords = false;
+  int _recordsLoadVersion = 0;
   Timer? _clockTimer;
   DateTime _currentTime = DateTime.now();
   DateTime? _punchInTime;
@@ -207,25 +212,82 @@ class _PunchOutPageState extends State<PunchOutPage>
   }
 
   Future<void> _loadRecords() async {
+    final version = ++_recordsLoadVersion;
+    if (mounted) setState(() { _loadingRecords = true; _recordsError = null; });
     try {
-      final login = await sl<SecureStorage>().readLoginResponse();
-      final userId = login != null && login.result.isNotEmpty
-          ? login.result.first.userId
-          : 'local';
-      final records = await _draftStore.records(
+      final storage = sl<SecureStorage>();
+      final userId = (await storage.getUserId()).trim();
+      final inpunchId = (await storage.getInPunchId()).trim();
+      final punches = await storage.readPunchInResult();
+      final projectId = punches.isEmpty ? '' : punches.first.projectId.trim();
+      if (userId.isEmpty || inpunchId.isEmpty || projectId.isEmpty) {
+        throw StateError('Active clock-in details are unavailable.');
+      }
+      final records = await sl<LoadTimeSlotRecords>()(TimeSlotRecordsQuery(
         userId: userId,
-        project: projectName,
-      );
-      if (!mounted) return;
+        projectId: projectId,
+        inpunchId: inpunchId,
+        recordType: 'Self',
+      ));
+      if (!mounted || version != _recordsLoadVersion) return;
       setState(() {
-        _records = records;
+        _records = [
+          for (final record in records)
+            EventDraftRecord(
+              date: record.date,
+              projectId: record.projectId,
+              projectName: record.projectName,
+              createdBy: record.createdBy,
+              remoteRecordId: record.sourceId,
+              companyName: record.subCompanyName,
+              remoteUrl: record.fileUrl,
+              areaEventDetails: record.areaEventDetails,
+              item: EventDraftItem(
+                id: record.id,
+                type: switch (record.type) {
+                  TimeSlotRecordType.note => EventItemType.note,
+                  TimeSlotRecordType.photo => EventItemType.photo,
+                  TimeSlotRecordType.pdf => EventItemType.pdf,
+                  TimeSlotRecordType.audio => EventItemType.audio,
+                },
+                name: record.name,
+                text: record.note,
+                category: record.categoryId,
+                event: record.eventChoiceId,
+              ),
+            ),
+        ];
         _recordsError = null;
+        _loadingRecords = false;
       });
     } catch (_) {
-      if (mounted) {
-        setState(() => _recordsError = 'Unable to load saved events.');
+      if (mounted && version == _recordsLoadVersion) {
+        setState(() {
+          _records = [];
+          _loadingRecords = false;
+          _recordsError = 'Unable to load events.';
+        });
       }
     }
+  }
+
+  Future<void> _updateRecord(EventDraftRecord record, {String? note, String? filePath}) async {
+    final userId = (await sl<SecureStorage>().getUserId()).trim();
+    var fileName = record.item.name.trim().split(RegExp(r'[/\\]')).last;
+    if (record.item.type == EventItemType.photo) {
+      fileName = '${fileName.replaceFirst(RegExp(r'\.[^.]*$'), '')}.png';
+    }
+    if (fileName.isEmpty || fileName == '.png') {
+      fileName = record.item.type == EventItemType.photo ? 'photo.png' : 'document.pdf';
+    }
+    await RemoteTimeSlotRecordsRepository(sl<Dio>()).updateRecord(
+      loginUserId: userId,
+      fileNoteId: record.remoteRecordId,
+      note: note ?? '',
+      type: record.item.type == EventItemType.note ? 'Note' : 'File',
+      filePath: filePath,
+      fileName: fileName,
+    );
   }
 
   Future<void> _onAddWorkDetails() async {
@@ -252,6 +314,7 @@ class _PunchOutPageState extends State<PunchOutPage>
         extra: {
           'isPersonal': widget.isPersonal,
           'hideAddEvent': widget.isPersonal,
+          'returnToCaller': true,
           'projectId': selectedProjectId,
           'projectName': selectedProjectName,
         },
@@ -488,9 +551,12 @@ class _PunchOutPageState extends State<PunchOutPage>
                           child: Text('$_recordsError Tap to retry.'),
                         ),
                       Expanded(
-                        child: PunchEventRecords(
+                        child: _loadingRecords
+                            ? const Center(child: CircularProgressIndicator())
+                            : PunchEventRecords(
                           records: _records,
                           onChanged: _loadRecords,
+                          onUpdate: _updateRecord,
                         ),
                       ),
                     ],

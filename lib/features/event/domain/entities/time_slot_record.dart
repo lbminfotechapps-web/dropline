@@ -9,6 +9,7 @@ class TimeSlotRecord {
     required this.categoryId,
     required this.eventChoiceId,
     this.eventId = '',
+    this.sourceId = '',
     this.projectName = '',
     this.timeSlotId = '',
     this.time = '',
@@ -29,6 +30,7 @@ class TimeSlotRecord {
   final String eventChoiceId;
 
   final String eventId;
+  final String sourceId;
   final String projectName;
   final String timeSlotId;
   final String time;
@@ -57,6 +59,7 @@ class TimeSlotRecordsQuery {
     this.apartmentId = '',
     this.roomId = '',
     this.recordType = '',
+    this.inpunchId = '',
   });
 
   final String userId;
@@ -70,4 +73,5 @@ class TimeSlotRecordsQuery {
   final String apartmentId;
   final String roomId;
   final String recordType;
+  final String inpunchId;
 }

@@ -37,6 +37,7 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
       'apartment_id': query.apartmentId,
       'room_id': query.roomId,
       'record_type': query.recordType,
+      'inpunch_id': query.inpunchId,
     };
 
     if (kDebugMode) {
@@ -142,6 +143,7 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
       final url = Uri.tryParse(_text(file['file_url']));
       yield TimeSlotRecord(
         id: '$projectId:$eventId:file:${_text(file['file_id'])}',
+        sourceId: _text(file['file_id']),
         projectId: projectId,
         projectName: _text(event['project_name']),
         createdBy: _text(file['created_by']),
@@ -166,6 +168,7 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
     for (final note in _items(event['notes'])) {
       yield TimeSlotRecord(
         id: '$projectId:$eventId:note:${_text(note['note_id'])}',
+        sourceId: _text(note['note_id']),
         projectId: projectId,
         projectName: _text(event['project_name']),
         createdBy: _text(note['created_by']),
@@ -238,4 +241,95 @@ class RemoteTimeSlotRecordsRepository implements TimeSlotRecordsRepository {
   }
 
   String _text(dynamic value) => value?.toString() ?? '';
+
+  Future<void> updateRecord({
+    required String loginUserId,
+    required String fileNoteId,
+    required String note,
+    required String type,
+    String? filePath,
+    String? fileName,
+  }) async {
+    if (loginUserId.trim().isEmpty) {
+      throw ArgumentError('Login user ID is required.');
+    }
+
+    if (fileNoteId.trim().isEmpty) {
+      throw ArgumentError('File or note ID is required.');
+    }
+
+    // Ensure the API receives exactly "Note" or "File".
+    final normalizedType = switch (type.trim().toLowerCase()) {
+      'note' => 'Note',
+      'file' => 'File',
+      _ => throw ArgumentError('Type must be Note or File.'),
+    };
+
+    try {
+      final fields = <String, dynamic>{
+        'login_user_id': loginUserId,
+        'file_note_id': fileNoteId,
+        'type': normalizedType,
+        'note': normalizedType == 'Note' ? note : '',
+      };
+
+      if (normalizedType == 'File') {
+        if (filePath == null || filePath.trim().isEmpty) {
+          throw ArgumentError('File path is required for a file update.');
+        }
+        fields['file'] = await MultipartFile.fromFile(
+          filePath,
+          filename: fileName == null || fileName.trim().isEmpty ? null : fileName,
+        );
+      }
+
+      if (kDebugMode) {
+        debugPrint('POST ${ApiClient.updateRecordFile}');
+        debugPrint('login_user_id: $loginUserId');
+        debugPrint('file_note_id: $fileNoteId');
+        debugPrint('type: $normalizedType');
+        debugPrint('note: ${fields['note']}');
+        if (fields['file'] case final MultipartFile file) {
+          debugPrint('file: ${file.filename}');
+        }
+      }
+
+      final response = await _dio.post<dynamic>(
+        ApiClient.updateRecordFile,
+        data: FormData.fromMap(fields),
+      );
+
+      final body = response.data;
+      final data = body is String ? jsonDecode(body) : body;
+
+      if (kDebugMode) {
+        debugPrint('Update HTTP status: ${response.statusCode}');
+        printLongLog('Update response: $data');
+      }
+
+      if (data is! Map) {
+        throw const FormatException('Invalid update response.');
+      }
+
+      // Assumes your API returns a boolean status and a message.
+      if (data['status'] != true) {
+        throw Exception(data['message'] ?? 'Unable to update record.');
+      }
+    } on DioException catch (e, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('Update Dio error type: ${e.type}');
+        debugPrint('Update Dio error: ${e.message}');
+        debugPrint('HTTP status: ${e.response?.statusCode}');
+        printLongLog('Error response: ${e.response?.data}');
+        printLongLog('Stack trace:\n$stackTrace');
+      }
+      rethrow;
+    } catch (e, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('Update record error: $e');
+        printLongLog('Stack trace:\n$stackTrace');
+      }
+      rethrow;
+    }
+  }
 }
