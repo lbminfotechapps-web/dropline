@@ -1,3 +1,8 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/theme/appcolors.dart';
@@ -13,10 +18,12 @@ class PunchEventRecords extends StatefulWidget {
     required this.records,
     this.showCounts = true,
     this.onChanged,
+    this.onUpdate,
   });
   final List<EventDraftRecord> records;
   final bool showCounts;
   final Future<void> Function()? onChanged;
+  final Future<void> Function(EventDraftRecord record, {String? note, String? filePath})? onUpdate;
 
   @override
   State<PunchEventRecords> createState() => _PunchEventRecordsState();
@@ -24,9 +31,14 @@ class PunchEventRecords extends StatefulWidget {
 
 class _PunchEventRecordsState extends State<PunchEventRecords> {
   bool _showOld = false;
+  bool _editingRemote = false;
   final _store = EventDraftStore();
 
   Future<void> _edit(EventDraftRecord record) async {
+    if (record.isRemote) {
+      await _editRemote(record);
+      return;
+    }
     final scope = record.scope;
     if (scope == null) return;
     final item = record.item;
@@ -78,6 +90,60 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
     }
   }
 
+  Future<void> _editRemote(EventDraftRecord record) async {
+    final updateRecord = widget.onUpdate;
+    if (_editingRemote || updateRecord == null || record.remoteRecordId.isEmpty) return;
+    _editingRemote = true;
+    Directory? temporaryDirectory;
+    try {
+      final item = record.item;
+      if (item.type == EventItemType.note) {
+        final value = await showDialog<String>(
+          context: context,
+          builder: (_) => _EditNoteDialog(text: item.text),
+        );
+        if (value == null || value == item.text) return;
+        await updateRecord(record, note: value);
+        if (mounted) await widget.onChanged?.call();
+        return;
+      }
+      final url = record.remoteUrl;
+      if (url == null) throw StateError('File is unavailable');
+      final response = await sl<Dio>().get<List<int>>(
+        url.toString(),
+        options: Options(responseType: ResponseType.bytes),
+      );
+      final bytes = response.data;
+      if (bytes == null || bytes.isEmpty) throw StateError('File is empty');
+      temporaryDirectory = await Directory.systemTemp.createTemp('punch_record_edit_');
+      final extension = item.type == EventItemType.photo ? 'png' : 'pdf';
+      final file = File('${temporaryDirectory.path}/record.$extension');
+      await file.writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      Future<void> save(List<int> editedBytes) async {
+        await file.writeAsBytes(editedBytes, flush: true);
+        await updateRecord(record, filePath: file.path);
+      }
+      final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => item.type == EventItemType.photo
+            ? PhotoEditorPage(file: file, onSave: save)
+            : PdfEditorPage(initialBytes: Uint8List.fromList(bytes), fileName: item.name, onSave: save),
+      ));
+      if (saved == true && mounted) await widget.onChanged?.call();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Unable to edit this entry. Please try again.')),
+        );
+      }
+    } finally {
+      if (temporaryDirectory != null) {
+        try { await temporaryDirectory.delete(recursive: true); } catch (_) {}
+      }
+      _editingRemote = false;
+    }
+  }
+
   String _dateLabel(DateTime date) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -106,7 +172,9 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
               title: const Text('Photo'),
             ),
             body: SafeArea(
-              child: record.file == null || !record.file!.existsSync()
+              child: record.remoteUrl != null
+                  ? EventAttachmentPreview.remote(url: record.remoteUrl!, item: record.item)
+                  : record.file == null || !record.file!.existsSync()
                   ? const Center(
                       child: Text(
                         'This file is no longer available.',
@@ -170,7 +238,9 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
           height: MediaQuery.sizeOf(context).height * .7,
           child: Padding(
             padding: const EdgeInsets.all(20),
-            child: record.file == null || !record.file!.existsSync()
+            child: record.remoteUrl != null
+                ? EventAttachmentPreview.remote(url: record.remoteUrl!, item: record.item)
+                : record.file == null || !record.file!.existsSync()
                 ? const Center(child: Text('This file is no longer available.'))
                 : record.item.type == EventItemType.pdf
                 ? SfPdfViewer.file(record.file!)
@@ -187,7 +257,7 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
 
   Widget _card(EventDraftRecord record) {
     final item = record.item;
-    final time = record.createdAt;
+    final time = record.isRemote ? record.date : record.createdAt;
     final label = time == null
         ? '--:--'
         : '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
@@ -211,7 +281,13 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
       child: Stack(children: [
       Positioned.fill(child: InkWell(
         onTap: () => _open(record),
-        child: photo && record.file != null && record.file!.existsSync()
+        child: photo && record.remoteUrl != null
+            ? Image.network(
+                record.remoteUrl.toString(),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Icon(Icons.broken_image_outlined, color: context.appColors.textSecondary),
+              )
+            : photo && record.file != null && record.file!.existsSync()
             ? Stack(
                 fit: StackFit.expand,
                 children: [
@@ -291,7 +367,9 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
             child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500)),
           ),
         ),
-      if (record.scope != null && item.type != EventItemType.audio)
+      if ((record.scope != null ||
+              (record.isRemote && record.remoteRecordId.isNotEmpty && widget.onUpdate != null)) &&
+          item.type != EventItemType.audio)
         Positioned(
           bottom: 6,
           right: 6,
@@ -321,7 +399,8 @@ class _PunchEventRecordsState extends State<PunchEventRecords> {
     final today = DateTime(now.year, now.month, now.day);
     final groups = <DateTime, List<EventDraftRecord>>{today: []};
     for (final record in widget.records) {
-      groups.putIfAbsent(record.date, () => []).add(record);
+      final day = DateTime(record.date.year, record.date.month, record.date.day);
+      groups.putIfAbsent(day, () => []).add(record);
     }
     final dates = groups.keys.toList()..sort((a, b) => b.compareTo(a));
     final hasOld = dates.any((date) => date != today);

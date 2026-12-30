@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:dropline/core/theme/app_theme.dart';
@@ -28,6 +30,7 @@ import 'photo_editor_page.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/features/event/data/repositories/event_draft_store.dart';
+import 'package:dropline/features/event/data/repositories/remote_time_slot_records_repository.dart';
 import 'package:dropline/features/event/domain/usecases/load_event_options.dart';
 import 'package:dropline/features/event/domain/entities/time_slot_record.dart';
 import 'package:dropline/features/event/domain/usecases/load_time_slot_records.dart';
@@ -61,7 +64,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
   Map<String, String> _apiProjects = const {};
   bool _loadingProjects = false;
   int _selectedType = 0;
-  int _dateFilter = 0;
+  int _dateFilter = 3;
   String? _selectedArea;
   String? _selectedBuildingId;
   String? _selectedAreaKey;
@@ -254,6 +257,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
         apartmentId: RegExp(r'/apartments:([^/]+)').firstMatch(_selectedAreaKey ?? '')?.group(1) ?? '',
         roomId: _selectedRoomId ?? '',
         recordType: _showAllRecords ? 'All' : 'Self',
+        inpunchId: '',
       ),
     );
     final seen = <String>{};
@@ -265,6 +269,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
             projectId: record.projectId,
             projectName: record.projectName,
             createdBy: record.createdBy,
+            remoteRecordId: record.sourceId,
             companyName: record.subCompanyName,
             remoteUrl: record.fileUrl,
             areaEventDetails: record.areaEventDetails,
@@ -1029,7 +1034,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
     try {
       final item = record.item;
       if (item.type == EventItemType.note) {
-        final controller = TextEditingController(text: item.text);
+        var editedText = item.text;
         final text = await showDialog<String>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -1038,8 +1043,9 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
               'Edit note',
               style: TextStyle(color: context.foregroundColor(Colors.white)),
             ),
-            content: TextField(
-              controller: controller,
+            content: TextFormField(
+              initialValue: item.text,
+              onChanged: (value) => editedText = value,
               autofocus: true,
               minLines: 4,
               maxLines: 10,
@@ -1061,7 +1067,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                 child: Text('Cancel'),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, controller.text),
+                onPressed: () => Navigator.pop(dialogContext, editedText),
                 style: FilledButton.styleFrom(
                   backgroundColor: _accent,
                   foregroundColor: context.appColors.buttonText,
@@ -1071,8 +1077,12 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
             ],
           ),
         );
-        controller.dispose();
         if (text == null) return null;
+        if (record.isRemote) {
+          if (text == item.text) return null;
+          await _updateRemoteRecord(record, note: text);
+          return await _reloadEditedRecord(record);
+        }
         final scope = record.scope;
         if (scope == null) throw StateError('Draft scope is unavailable');
         final items = await _store.load(scope);
@@ -1095,6 +1105,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
           );
         return null;
       }
+      if (record.isRemote) return await _editRemoteFile(record);
       final file = record.file;
       if (file == null || !await file.exists())
         throw StateError('File is unavailable');
@@ -1139,6 +1150,65 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
           ),
         );
       return null;
+    }
+  }
+
+  Future<void> _updateRemoteRecord(EventDraftRecord record, {String note = '', String? filePath}) async {
+    final userId = (await sl<SecureStorage>().getUserId()).trim();
+    var fileName = record.item.name.trim().split(RegExp(r'[/\\]')).last;
+    if (record.item.type == EventItemType.photo) {
+      fileName = '${fileName.replaceFirst(RegExp(r'\.[^.]*$'), '')}.png';
+    }
+    if (fileName.isEmpty || fileName == '.png') {
+      fileName = record.item.type == EventItemType.photo ? 'photo.png' : 'document.pdf';
+    }
+    await RemoteTimeSlotRecordsRepository(sl<Dio>()).updateRecord(
+      loginUserId: userId,
+      fileNoteId: record.remoteRecordId,
+      note: note,
+      type: record.item.type == EventItemType.note ? 'Note' : 'File',
+      filePath: filePath,
+      fileName: fileName,
+    );
+  }
+
+  Future<EventDraftRecord?> _reloadEditedRecord(EventDraftRecord record) async {
+    await _load();
+    if (!mounted) return null;
+    for (final updated in _records) {
+      if (updated.item.id == record.item.id) return updated;
+    }
+    return null;
+  }
+
+  Future<EventDraftRecord?> _editRemoteFile(EventDraftRecord record) async {
+    final url = record.remoteUrl;
+    if (url == null) throw StateError('File is unavailable');
+    final response = await sl<Dio>().get<List<int>>(
+      url.toString(),
+      options: Options(responseType: ResponseType.bytes),
+    );
+    final bytes = response.data;
+    if (bytes == null || bytes.isEmpty) throw StateError('File is empty');
+    final directory = await Directory.systemTemp.createTemp('update_record_edit_');
+    try {
+      final file = File('${directory.path}/record.${record.item.type == EventItemType.photo ? 'png' : 'pdf'}');
+      await file.writeAsBytes(bytes, flush: true);
+      if (!mounted) return null;
+      Future<void> save(List<int> editedBytes) async {
+        await file.writeAsBytes(editedBytes, flush: true);
+        await _updateRemoteRecord(record, filePath: file.path);
+      }
+      final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => record.item.type == EventItemType.photo
+            ? PhotoEditorPage(file: file, onSave: save)
+            : PdfEditorPage(initialBytes: Uint8List.fromList(bytes), fileName: record.item.name, onSave: save),
+      ));
+      if (saved != true || !mounted) return null;
+      await NetworkImage(url.toString()).evict();
+      return await _reloadEditedRecord(record);
+    } finally {
+      try { await directory.delete(recursive: true); } catch (_) {}
     }
   }
 
@@ -1260,6 +1330,22 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                   EventItemType.audio => 'Voice note',
                   EventItemType.pdf => 'PDF',
                 }),
+                actions: [
+                  if (record.isRemote && record.remoteRecordId.isNotEmpty &&
+                      record.item.type != EventItemType.audio)
+                    IconButton(
+                      tooltip: 'Edit',
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () async {
+                        final updated = await _editRecord(record);
+                        if (updated == null || !context.mounted) return;
+                        refresh(() {
+                          current = updated;
+                          previewVersion++;
+                        });
+                      },
+                    ),
+                ],
               ),
               body: Column(
                 children: [
@@ -1285,6 +1371,7 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
                                 )
                               : record.remoteUrl != null
                               ? EventAttachmentPreview.remote(
+                                  key: ValueKey('${record.item.id}:$previewVersion'),
                                   url: record.remoteUrl!,
                                   item: record.item,
                                 )
@@ -2912,8 +2999,8 @@ class _MyUpdatesPageState extends State<MyUpdatesPage> {
               ),
             if (!readOnly &&
                 !_selecting &&
-                !record.isRemote &&
-                record.scope != null &&
+                ((record.isRemote && record.remoteRecordId.isNotEmpty) ||
+                    (!record.isRemote && record.scope != null)) &&
                 !voice)
               Positioned(
                 right: 6,

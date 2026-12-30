@@ -39,6 +39,7 @@ class AddEventPage extends StatefulWidget {
     required this.projectName,
     this.isPersonal = false,
     this.hideAddEvent = false,
+    this.returnToCaller = false,
     this.onCamera,
     this.onRecordAudio,
     this.timeSlotDataSource,
@@ -50,6 +51,7 @@ class AddEventPage extends StatefulWidget {
   final String projectName;
   final bool isPersonal;
   final bool hideAddEvent;
+  final bool returnToCaller;
 
   final VoidCallback? onCamera;
   final VoidCallback? onRecordAudio;
@@ -801,9 +803,13 @@ class _AddEventPageState extends State<AddEventPage> {
       }
     }
 
+    final inpunchId = sl.isRegistered<SecureStorage>()
+        ? (await sl<SecureStorage>().getInPunchId()).trim()
+        : '';
     await sl<SaveEventUsecase>()(
       EventSubmission(
         scope: scope,
+        inpunchId: inpunchId,
         areaIds: selection?.path.map((area) => area.id).toList(),
         categoryId: selection?.category.id,
         eventId: selection?.event.id,
@@ -819,10 +825,16 @@ class _AddEventPageState extends State<AddEventPage> {
       await _closeNoteVoice();
       return;
     }
-    if (_eventFlowOpen || _pendingSaves > 0 || _picking || _loadingDraft || _saveFailed) {
-      _message(_saveFailed
-          ? 'Your changes are not saved. Tap Retry before leaving.'
-          : 'Please wait while your changes are saved.');
+    if (_eventFlowOpen ||
+        _pendingSaves > 0 ||
+        _picking ||
+        _loadingDraft ||
+        _saveFailed) {
+      _message(
+        _saveFailed
+            ? 'Your changes are not saved. Tap Retry before leaving.'
+            : 'Please wait while your changes are saved.',
+      );
       return;
     }
     setState(() => _leaving = true);
@@ -842,7 +854,13 @@ class _AddEventPageState extends State<AddEventPage> {
         await _submitEvent(scope, null);
         entry.value.clear();
       }
-      if (mounted) context.go(AppRouter.punchOut, extra: widget.isPersonal);
+      if (mounted) {
+        if (widget.returnToCaller && context.canPop()) {
+          context.pop();
+        } else {
+          context.go(AppRouter.punchOut, extra: widget.isPersonal);
+        }
+      }
     } catch (e) {
       _message('Unable to save event: $e');
     } finally {
@@ -886,7 +904,11 @@ class _AddEventPageState extends State<AddEventPage> {
           resizeToAvoidBottomInset: !_editingTag,
           appBar: _noteVoiceOpen || keyboardVisible
               ? null
-              : CustomAppBar(title: 'Add event', subtitle: _projectName, onBackPressed: _leavePage),
+              : CustomAppBar(
+                  title: 'Add event',
+                  subtitle: _projectName,
+                  onBackPressed: _leavePage,
+                ),
           body: SafeArea(
             child: _noteVoiceOpen
                 ? _buildNoteVoiceScreen()
@@ -1230,7 +1252,8 @@ class _AddEventPageState extends State<AddEventPage> {
                     minimumSize: const Size(0, 30),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
-                      side: (index == _selectedTime
+                      side:
+                          (index == _selectedTime
                               ? _items.isNotEmpty
                               : _slotsWithData.contains(_timeSlots[index].id))
                           ? BorderSide(

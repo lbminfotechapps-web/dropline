@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:dropline/core/utility/widgets/app_toast.dart';
+import 'package:dropline/core/utility/widgets/appbar.dart';
+import 'package:dropline/core/theme/app_theme.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart' as pdf;
@@ -39,6 +41,7 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
   bool isSaving = false;
   bool isAddingNote = false;
   bool isDrawing = false;
+  bool documentReady = false;
   int? pendingPageNumber;
 
   bool get hasPdf => currentPdfBytes != null;
@@ -99,8 +102,8 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
       setState(() {
         currentPdfBytes = bytes;
         selectedFileName = pickedFile.name;
+        documentReady = false;
       });
-
     } catch (e) {
       showMessage('Unable to open PDF: $e');
     } finally {
@@ -136,7 +139,6 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
 
     controller.addAnnotation(annotation);
     controller.clearSelection();
-
   }
 
   // =========================================
@@ -154,15 +156,11 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
     final List<PdfTextLine>? selectedLines = pdfKey.currentState
         ?.getSelectedTextLines();
 
-    if (selectedLines == null || selectedLines.isEmpty) {
-      showMessage('Long press and select text first');
-      return;
-    }
-
-    final PdfTextLine selectedLine = selectedLines.first;
-
-    final int pageNumber = selectedLine.pageNumber;
-    final Rect selectedBounds = selectedLine.bounds;
+    final selectedLine = selectedLines == null || selectedLines.isEmpty
+        ? null
+        : selectedLines.first;
+    final int pageNumber = selectedLine?.pageNumber ?? controller.pageNumber;
+    final Rect selectedBounds = selectedLine?.bounds ?? const Rect.fromLTWH(20, 20, 0, 0);
 
     // Remove the viewer's selection overlay before the dialog takes focus.
     controller.clearSelection();
@@ -200,9 +198,10 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
       controller.annotationMode = PdfAnnotationMode.none;
 
       setState(() {
+        pendingPageNumber = pageNumber;
+        documentReady = false;
         currentPdfBytes = modifiedBytes;
       });
-
     } catch (e) {
       showMessage('Failed to add note: $e');
     } finally {
@@ -252,6 +251,7 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
       if (!mounted) return;
       setState(() {
         pendingPageNumber = pageNumber;
+        documentReady = false;
         currentPdfBytes = bytes;
       });
     } catch (e) {
@@ -409,7 +409,6 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
       }
 
       debugPrint('PDF saved: $savedUri');
-
     } catch (e) {
       debugPrint('PDF SAVE ERROR: $e');
       showMessage('Unable to save PDF: $e');
@@ -449,6 +448,7 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
     required VoidCallback? onTap,
     required Color color,
   }) {
+    final buttonColor = onTap == null ? context.appColors.textSecondary : color;
     return Expanded(
       child: InkWell(
         onTap: onTap,
@@ -456,20 +456,20 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 12),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.09),
+            color: buttonColor.withValues(alpha: 0.09),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: color, size: 23),
+              Icon(icon, color: buttonColor, size: 23),
               const SizedBox(height: 5),
               Text(
                 label,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
-                  color: color,
+                  color: buttonColor,
                 ),
               ),
             ],
@@ -485,59 +485,49 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
 
   Widget buildToolbar() {
     return Container(
-      color: Colors.white,
+      color: context.appColors.surface,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: SafeArea(
         top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (hasPdf) ...[
+              Text(
+                'Long press text to select it for highlighting.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: context.appColors.textSecondary, fontSize: 11),
+              ),
+              const SizedBox(height: 8),
+            ],
             Row(
               children: [
-                editorButton(
-                  icon: Icons.pan_tool_alt,
-                  label: 'Select',
-                  color: const Color(0xFF176B4D),
-                  onTap: hasPdf ? clearSelection : null,
-                ),
-                const SizedBox(width: 8),
                 editorButton(
                   icon: Icons.draw,
-                  label: 'Pencil / Shapes',
-                  color: Colors.red.shade700,
-                  onTap: hasPdf ? drawOnPage : null,
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                editorButton(
-                  icon: Icons.folder_open,
-                  label: 'Open',
-                  color: const Color(0xFF176B4D),
-                  onTap: widget.onSave == null ? openPdf : null,
+                  label: 'Draw',
+                  color: context.appColors.primary,
+                  onTap: hasPdf && documentReady ? drawOnPage : null,
                 ),
                 const SizedBox(width: 8),
                 editorButton(
                   icon: Icons.highlight,
                   label: 'Highlight',
-                  color: Colors.orange.shade800,
-                  onTap: hasPdf ? highlightText : null,
+                  color: context.appColors.primary,
+                  onTap: hasPdf && documentReady ? highlightText : null,
                 ),
                 const SizedBox(width: 8),
                 editorButton(
                   icon: Icons.edit_note,
                   label: 'Add Note',
-                  color: Colors.blue.shade700,
-                  onTap: hasPdf ? addNote : null,
+                  color: context.appColors.primary,
+                  onTap: hasPdf && documentReady ? addNote : null,
                 ),
                 const SizedBox(width: 8),
                 editorButton(
                   icon: Icons.save_alt,
                   label: widget.onSave == null ? 'Save As' : 'Save',
-                  color: const Color(0xFF176B4D),
-                  onTap: hasPdf ? savePdf : null,
+                  color: context.appColors.primary,
+                  onTap: hasPdf && documentReady ? savePdf : null,
                 ),
               ],
             ),
@@ -612,43 +602,11 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
     final bool busy = isSaving || isLoading || isAddingNote || isDrawing;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F5F8),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF176B4D),
-        foregroundColor: Colors.white,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'PDF Editor',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
-            ),
-            if (selectedFileName != null)
-              Text(
-                selectedFileName!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-          ],
-        ),
-        actions: [
-          if (hasPdf)
-            IconButton(
-              tooltip: 'Clear Selection',
-              icon: const Icon(Icons.close),
-              onPressed: busy ? null : clearSelection,
-            ),
-          if (hasPdf)
-            IconButton(
-              tooltip: 'Save PDF',
-              icon: const Icon(Icons.save),
-              onPressed: busy ? null : savePdf,
-            ),
-        ],
+      backgroundColor: context.appColors.background,
+      appBar: CustomAppBar(
+        title: 'PDF Editor',
+        subtitle: selectedFileName,
+        onBackPressed: busy ? () {} : null,
       ),
       body: Stack(
         children: [
@@ -662,6 +620,7 @@ class _PdfEditorPageState extends State<PdfEditorPage> {
               enableTextSelection: true,
               canShowTextSelectionMenu: true,
               onDocumentLoaded: (_) {
+                if (mounted) setState(() => documentReady = true);
                 if (pendingPageNumber != null) {
                   controller.jumpToPage(pendingPageNumber!);
                   pendingPageNumber = null;

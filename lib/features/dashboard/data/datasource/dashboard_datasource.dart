@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
 import 'package:dropline/core/api_constant/dio_client.dart';
 import 'package:dropline/features/dashboard/data/model/inpunch_response_entity.dart';
+import 'package:dropline/features/dashboard/data/model/notification_model.dart';
 import 'package:dropline/features/dashboard/data/model/project_model.dart';
 import 'package:flutter/material.dart';
 
@@ -147,6 +148,61 @@ class DashboardDatasource {
       debugPrint('========== PUNCH IN ERROR ==========');
       debugPrint('Error: $e');
 
+      rethrow;
+    }
+  }
+
+  Future<NotificationResponseModel> getNotification(String loginUserId) async {
+    try {
+      debugPrint('========== NOTIFICATION REQUEST ==========');
+      debugPrint('API URL: ${ApiClient.notifications}');
+      debugPrint('login_user_id: $loginUserId');
+
+      final formData = FormData.fromMap({'login_user_id': loginUserId});
+
+      final response = await dioClient.client.post(
+        ApiClient.notifications,
+        data: formData,
+      );
+
+      debugPrint('========== NOTIFICATION RESPONSE ==========');
+      debugPrint('Status Code: ${response.statusCode}');
+      debugPrint('Response Data: ${response.data}');
+      debugPrint('Response Type: ${response.data.runtimeType}');
+
+      final dynamic data = response.data;
+      late final Map<String, dynamic> jsonData;
+
+      if (data is Map<String, dynamic>) {
+        jsonData = data;
+      } else if (data is Map) {
+        jsonData = Map<String, dynamic>.from(data);
+      } else if (data is String) {
+        final decoded = jsonDecode(data);
+
+        if (decoded is! Map) {
+          throw const FormatException('Invalid notification API response.');
+        }
+
+        jsonData = Map<String, dynamic>.from(decoded);
+      } else {
+        throw const FormatException(
+          'Unsupported notification response format.',
+        );
+      }
+
+      // Convert the JSON response into your model and return it.
+      return NotificationResponseModel.fromJson(jsonData);
+    } on DioException catch (e) {
+      debugPrint('========== NOTIFICATION DIO ERROR ==========');
+      debugPrint('Error: ${e.message}');
+      debugPrint('Response: ${e.response?.data}');
+      debugPrint('Status Code: ${e.response?.statusCode}');
+
+      throw Exception('Failed to load notifications: ${e.message}');
+    } catch (e) {
+      debugPrint('========== NOTIFICATION ERROR ==========');
+      debugPrint('Error: $e');
       rethrow;
     }
   }

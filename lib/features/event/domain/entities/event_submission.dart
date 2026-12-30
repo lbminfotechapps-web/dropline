@@ -3,6 +3,7 @@ import 'event_draft_scope.dart';
 class EventSubmission {
   const EventSubmission({
     required this.scope,
+    this.inpunchId = '',
     this.areaIds,
     this.categoryId,
     this.eventId,
@@ -11,6 +12,7 @@ class EventSubmission {
   });
 
   final EventDraftScope scope;
+  final String inpunchId;
   final List<String>? areaIds;
   final String? categoryId;
   final String? eventId;
