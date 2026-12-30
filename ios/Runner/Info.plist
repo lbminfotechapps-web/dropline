@@ -39,13 +39,12 @@
 			</dict>
 		</dict>
 	</dict>
-
-	<key>NSLocationWhenInUseUsageDescription</key>
-<string>We use your location to determine your current country.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Dropline uses your camera to scan QR codes and attach photos to event notes.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Dropline connects to your local server to approve QR login sessions.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>We use your location to determine your current country.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Dropline uses your microphone to record voice notes for events.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
@@ -73,6 +72,10 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

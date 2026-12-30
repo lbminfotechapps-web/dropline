@@ -40,9 +40,7 @@ void openCreatedProjectSetup(
 }
 
 class NewProjectPage extends StatefulWidget {
-  const NewProjectPage({super.key, this.showProjectTypeSelector = true});
-
-  final bool showProjectTypeSelector;
+  const NewProjectPage({super.key});
 
   @override
   State<NewProjectPage> createState() => _NewProjectPageState();
@@ -57,7 +55,7 @@ class _NewProjectPageState extends State<NewProjectPage> {
   Set<String> _selectedTrades = {};
   bool _loadingTrades = true;
   String? _tradeError;
-  bool _business = true;
+  final bool _business = true;
   bool _showNewCompany = false;
   bool _isSubmitting = false;
   final _companyFocus = FocusNode();
@@ -327,59 +325,6 @@ class _NewProjectPageState extends State<NewProjectPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (widget.showProjectTypeSelector) ...[
-                          label('Business or personal'),
-                          SizedBox(height: 4 * s),
-                          Row(
-                            children: [false, true]
-                                .map(
-                                  (business) => Expanded(
-                                    child: Padding(
-                                      padding: EdgeInsets.only(
-                                        right: business ? 0 : 4 * s,
-                                      ),
-                                      child: SizedBox(
-                                        height: 20 * s,
-                                        child: OutlinedButton(
-                                          style: OutlinedButton.styleFrom(
-                                            padding: EdgeInsets.zero,
-                                            backgroundColor:
-                                                _business == business
-                                                ? context.appColors.primary
-                                                : context.appColors.surface,
-                                            side: BorderSide(
-                                              color: _business == business
-                                                  ? context.appColors.primary
-                                                  : context.appColors.border,
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(6 * s),
-                                            ),
-                                          ),
-                                          onPressed: _isSubmitting
-                                              ? null
-                                              : () => setState(
-                                                  () => _business = business,
-                                                ),
-                                          child: label(
-                                            business ? 'Business' : 'Personal',
-                                            color: _business == business
-                                                ? context.appColors.primaryText
-                                                : context
-                                                      .appColors
-                                                      .textSecondary,
-                                            bold: true,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                          SizedBox(height: 6 * s),
-                        ],
                         label('Project name', bold: true),
                         SizedBox(height: 3 * s),
                         field(
