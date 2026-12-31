@@ -54,11 +54,12 @@ String? get cachedFcmToken => _cachedFcmToken;
   StreamSubscription<RemoteMessage>? _openedAppSubscription;
 
   /// Call once after Firebase.initializeApp().
-  Future<void> initialize() async {
+  Future<void> initialize({void Function()? onPermissionHandled}) async {
     if (_initialized) return;
 
     await _initializeLocalNotifications();
     await _requestNotificationPermission();
+    onPermissionHandled?.call();
 
     // On iOS, Firebase displays notification alerts in the foreground.
     // On Android, we display them using flutter_local_notifications.

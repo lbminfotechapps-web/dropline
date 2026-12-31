@@ -16,6 +16,8 @@ import 'package:dropline/core/router/app_router.dart';
 import 'package:dropline/core/router/bottom_navigation.dart';
 import 'package:dropline/features/dashboard/domain/entity/project_entity.dart';
 import 'package:dropline/features/dashboard/presentation/pages/notification.dart';
+import 'package:dropline/features/newproject/presentation/pages/new_project.dart';
+import 'package:dropline/features/newproject/domain/entity/project_submission.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,7 +31,9 @@ import '../widgets/dashboard_project_card.dart';
 import '../widgets/dashboard_slide_button.dart';
 
 class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
+  const DashboardPage({super.key, this.initialProjectFlow});
+
+  final String? initialProjectFlow;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -76,6 +80,7 @@ class _DashboardPageState extends State<DashboardPage>
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (widget.initialProjectFlow != null) return;
       ShowcaseOnce.show(
         id: 'select_project',
         showcase: _showcaseView,
@@ -96,6 +101,24 @@ class _DashboardPageState extends State<DashboardPage>
 
     loadLoginInData();
     _restoreSelectedProject();
+    if (widget.initialProjectFlow == 'Business') {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openBusinessProject());
+    }
+  }
+
+  Future<void> _openBusinessProject() async {
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    final project = await navigator.push<SubmittedProject>(
+      MaterialPageRoute(builder: (_) => const NewProjectPage()),
+    );
+    if (!mounted || project == null) return;
+    await _onProjectSelected(ProjectEntity(
+      projectId: project.projectId,
+      projectName: project.projectName,
+      projectType: project.projectType,
+    ));
+    if (mounted) openCreatedProjectSetup(navigator, project);
   }
 
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -773,6 +796,7 @@ void dispose() {
                           description:
                               'Select the project you are working on before clocking in.',
                           child: DashboardProjectCard(
+                            openOnStart: widget.initialProjectFlow == 'Personal',
                             selectedProject: _selectedProject,
                             showError:
                                 _projectValidationAttempted &&

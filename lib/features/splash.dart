@@ -1,4 +1,3 @@
-import 'package:dropline/core/services/country_service.dart';
 import 'package:dropline/core/session/session_verification_service.dart';
 import 'dart:async';
 import 'dart:io';
@@ -32,18 +31,9 @@ class _SplashScreenState extends State<SplashScreen>
 
   Timer? _navigationTimer;
 
-  // NEW: Country initialization future.
-  late final Future<void> _countryInitialization;
-
   @override
   void initState() {
     super.initState();
-
-    // ==========================================
-    // NEW: INITIALIZE COUNTRY IN BACKGROUND
-    // ==========================================
-
-    _countryInitialization = CountryService.initialize();
 
     _controller = AnimationController(
       vsync: this,
@@ -67,20 +57,6 @@ class _SplashScreenState extends State<SplashScreen>
 
   Future<void> _navigate() async {
     String destination = AppRouter.login;
-
-    // ==========================================
-    // STEP 0: COMPLETE COUNTRY INITIALIZATION
-    // ==========================================
-
-    try {
-      await _countryInitialization;
-
-      debugPrint('Splash Country Code: ${CountryService.countryCode}');
-    } catch (e) {
-      debugPrint('Splash country detection error: $e');
-    }
-
-    if (!mounted) return;
 
     try {
       final secureStorage = sl<SecureStorage>();

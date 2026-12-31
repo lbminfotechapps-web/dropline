@@ -23,6 +23,7 @@ class DashboardProjectCard extends StatefulWidget {
   final ValueChanged<ProjectEntity>? onProjectSelected;
   final VoidCallback? onRemoveProject;
   final bool showError;
+  final bool openOnStart;
 
   const DashboardProjectCard({
     super.key,
@@ -30,6 +31,7 @@ class DashboardProjectCard extends StatefulWidget {
     this.onProjectSelected,
     this.onRemoveProject,
     this.showError = false,
+    this.openOnStart = false,
   });
 
   @override
@@ -44,6 +46,11 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
   void initState() {
     super.initState();
     _projectBloc = sl<ProjectBloc>();
+    if (widget.openOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openProjectPicker(startAdding: true);
+      });
+    }
   }
 
   @override
@@ -52,7 +59,7 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
     super.dispose();
   }
 
-  Future<void> _openProjectPicker() async {
+  Future<void> _openProjectPicker({bool startAdding = false}) async {
     if (_isOpening) return;
 
     setState(() => _isOpening = true);
@@ -81,6 +88,7 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
             child: _ProjectBottomSheet(
               addedProjects: _addedProjects,
               onCreated: (project) => createdProject = project,
+              startAdding: startAdding,
             ),
           );
         },
@@ -124,7 +132,7 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
         Material(
           color: AppColors.transparent,
           child: InkWell(
-            onTap: _openProjectPicker,
+            onTap: () => _openProjectPicker(),
             borderRadius: BorderRadius.circular(26),
             child: Container(
               constraints: const BoxConstraints(minHeight: 76),
@@ -208,12 +216,14 @@ class _DashboardProjectCardState extends State<DashboardProjectCard> {
 
 class _ProjectBottomSheet extends StatefulWidget {
   final List<ProjectEntity> addedProjects;
+  final bool startAdding;
 
   final ValueChanged<SubmittedProject> onCreated;
 
   const _ProjectBottomSheet({
     required this.addedProjects,
     required this.onCreated,
+    this.startAdding = false,
   });
 
   @override
@@ -233,6 +243,12 @@ class _ProjectBottomSheetState extends State<_ProjectBottomSheet> {
     super.initState();
     _projectBloc = context.read<ProjectBloc>();
     _loadUserAndFetchProjects();
+    if (widget.startAdding) {
+      _showAddProject = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _projectFocusNode.requestFocus();
+      });
+    }
   }
 
   Future<void> _loadUserAndFetchProjects() async {

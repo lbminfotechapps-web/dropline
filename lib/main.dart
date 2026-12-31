@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dropline/app.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/services/notification_service.dart';
+import 'package:dropline/core/services/country_service.dart';
 import 'package:dropline/features/event/data/repositories/in_memory_location_repository.dart';
 import 'package:dropline/features/event/domain/repositories/location_repository.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -40,10 +41,19 @@ Future<void> main() async {
 }
 
 Future<void> _initializeNotifications() async {
+  var countryStarted = false;
+  void startCountryDetection() {
+    if (countryStarted) return;
+    countryStarted = true;
+    unawaited(CountryService.initialize());
+  }
   try {
-    await NotificationService.instance.initialize();
+    await NotificationService.instance.initialize(
+      onPermissionHandled: startCountryDetection,
+    );
   } catch (e, stackTrace) {
     debugPrint('Notification initialization error: $e');
     debugPrintStack(stackTrace: stackTrace);
+    startCountryDetection();
   }
 }

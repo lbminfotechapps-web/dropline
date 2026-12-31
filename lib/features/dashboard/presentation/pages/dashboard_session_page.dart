@@ -9,7 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class DashboardSessionPage extends StatefulWidget {
-  const DashboardSessionPage({super.key});
+  const DashboardSessionPage({super.key, this.initialProjectFlow});
+
+  final String? initialProjectFlow;
 
   @override
   State<DashboardSessionPage> createState() => _DashboardSessionPageState();
@@ -95,7 +97,7 @@ class _DashboardSessionPageState extends State<DashboardSessionPage> {
                   inHomeShell: true,
                   onClockedOut: _refresh,
                 )
-              : const DashboardPage();
+              : DashboardPage(initialProjectFlow: widget.initialProjectFlow);
         },
       );
 }
