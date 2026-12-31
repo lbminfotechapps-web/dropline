@@ -462,7 +462,9 @@ class AppRouter {
               GoRoute(
                 path: dashboard,
                 name: 'dashboard',
-                builder: (context, state) => const DashboardSessionPage(),
+                builder: (context, state) => DashboardSessionPage(
+                  initialProjectFlow: state.extra is String ? state.extra as String : null,
+                ),
               ),
             ],
           ),
