@@ -13,6 +13,7 @@ class LoginUseCase {
     required String mobileInfo,
     required String fcmToken,
     required String otp,
+        required String macAddress,
   }) {
     return repository.login(
       name: name,
@@ -20,6 +21,7 @@ class LoginUseCase {
       mobileInfo: mobileInfo,
       fcmToken: fcmToken,
       otp: otp,
+      macAddress: macAddress
     );
   }
 

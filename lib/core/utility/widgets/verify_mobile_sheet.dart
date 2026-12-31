@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../api_constant/api_client.dart';
 import '../../di/global_di.dart';
 import '../../theme/app_theme.dart';
+import '../whatsapp_app_invitation.dart';
 
 typedef VerifiedRecipient = ({String userId, String mobile, String name});
 
@@ -34,6 +36,41 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
   bool _notRegistered = false;
   VerifiedRecipient? _recipient;
   String? _error;
+
+  Future<void> _shareAppOnWhatsApp() async {
+    final number = _mobile.text.trim();
+
+    // Your current screen accepts 10-digit Indian mobile numbers.
+    if (!RegExp(r'^[1-9][0-9]{9}$').hasMatch(number)) {
+      setState(() {
+        _error = 'Enter a valid 10-digit mobile number.';
+      });
+      return;
+    }
+
+    final whatsappUrl = whatsappAppInvitationUri(number);
+
+    try {
+      final opened = await launchUrl(
+        whatsappUrl,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!opened && mounted) {
+        setState(() {
+          _error = 'Unable to open WhatsApp. Please try again.';
+        });
+      }
+    } catch (error) {
+      debugPrint('Unable to open WhatsApp: $error');
+
+      if (mounted) {
+        setState(() {
+          _error = 'Unable to open WhatsApp. Please try again.';
+        });
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -97,9 +134,7 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
     try {
       final response = await sl<Dio>().post(
         ApiClient.verifyMobileNo,
-        data: FormData.fromMap({
-          'mobile_no': number,
-        }),
+        data: FormData.fromMap({'mobile_no': number}),
       );
 
       if (!mounted) return;
@@ -108,7 +143,8 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
           ? jsonDecode(response.data as String)
           : response.data;
 
-      if (data is! Map || data['status'] is! bool ||
+      if (data is! Map ||
+          data['status'] is! bool ||
           (data['status'] == true && data['result'] is! List)) {
         throw const FormatException('Invalid verification response');
       }
@@ -116,13 +152,13 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
 
       if (result is List) {
         for (final user in result.whereType<Map>()) {
-          final mobile = user['fld_mobile_no']
-              ?.toString()
-              .replaceAll(RegExp(r'\D'), '');
+          final mobile = user['fld_mobile_no']?.toString().replaceAll(
+            RegExp(r'\D'),
+            '',
+          );
 
           if (mobile == number &&
-              (user['fld_user_id']?.toString().trim() ?? '')
-                  .isNotEmpty &&
+              (user['fld_user_id']?.toString().trim() ?? '').isNotEmpty &&
               user['fld_isdeleted']?.toString() != '1') {
             _recipient = (
               userId: user['fld_user_id'].toString().trim(),
@@ -184,10 +220,7 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
-                  icon: Icon(
-                    Icons.close,
-                    color: colors.textPrimary,
-                  ),
+                  icon: Icon(Icons.close, color: colors.textPrimary),
                   tooltip: 'Close',
                 ),
               ],
@@ -209,9 +242,7 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
                 LengthLimitingTextInputFormatter(10),
               ],
 
-              style: TextStyle(
-                color: colors.textPrimary,
-              ),
+              style: TextStyle(color: colors.textPrimary),
 
               // Automatically verify
               onChanged: _onMobileChanged,
@@ -226,17 +257,11 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
                 labelText: 'Mobile number',
                 hintText: 'Enter 10-digit mobile number',
 
-                labelStyle: TextStyle(
-                  color: colors.textSecondary,
-                ),
+                labelStyle: TextStyle(color: colors.textSecondary),
 
-                hintStyle: TextStyle(
-                  color: colors.textSecondary,
-                ),
+                hintStyle: TextStyle(color: colors.textSecondary),
 
-                floatingLabelStyle: TextStyle(
-                  color: colors.primary,
-                ),
+                floatingLabelStyle: TextStyle(color: colors.primary),
 
                 filled: true,
                 fillColor: colors.surface,
@@ -248,24 +273,17 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
 
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: colors.border,
-                  ),
+                  borderSide: BorderSide(color: colors.border),
                 ),
 
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: colors.border,
-                  ),
+                  borderSide: BorderSide(color: colors.border),
                 ),
 
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: colors.primary,
-                    width: 1.5,
-                  ),
+                  borderSide: BorderSide(color: colors.primary, width: 1.5),
                 ),
 
                 // Inline validation message
@@ -287,11 +305,8 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
                         ),
                       )
                     : verified
-                        ? Icon(
-                            Icons.check_circle,
-                            color: colors.primary,
-                          )
-                        : null,
+                    ? Icon(Icons.check_circle, color: colors.primary)
+                    : null,
               ),
             ),
 
@@ -300,10 +315,7 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
               const SizedBox(height: 10),
               Text(
                 'Verifying mobile number...',
-                style: TextStyle(
-                  color: colors.textSecondary,
-                  fontSize: 13,
-                ),
+                style: TextStyle(color: colors.textSecondary, fontSize: 13),
               ),
             ],
 
@@ -316,26 +328,20 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
                 decoration: BoxDecoration(
                   color: colors.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colors.border,
-                  ),
+                  border: Border.all(color: colors.border),
                 ),
                 child: Row(
                   children: [
                     CircleAvatar(
                       backgroundColor: colors.background,
-                      child: Icon(
-                        Icons.person_outline,
-                        color: colors.primary,
-                      ),
+                      child: Icon(Icons.person_outline, color: colors.primary),
                     ),
 
                     const SizedBox(width: 12),
 
                     Expanded(
                       child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             _recipient!.name.isEmpty
@@ -360,10 +366,7 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
                       ),
                     ),
 
-                    Icon(
-                      Icons.verified_outlined,
-                      color: colors.primary,
-                    ),
+                    Icon(Icons.verified_outlined, color: colors.primary),
                   ],
                 ),
               ),
@@ -372,9 +375,7 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
             if (_notRegistered && !_checking) ...[
               const SizedBox(height: 16),
               OutlinedButton.icon(
-                onPressed: () => Navigator.pop(context, (
-                  userId: '', mobile: _mobile.text.trim(), name: '',
-                )),
+                onPressed: _shareAppOnWhatsApp,
                 icon: const Icon(Icons.chat_outlined),
                 label: const Text('Share on WhatsApp'),
               ),
@@ -389,9 +390,7 @@ class _VerifyMobileSheetState extends State<_VerifyMobileSheet> {
                 foregroundColor: colors.background,
                 disabledBackgroundColor: colors.border,
                 disabledForegroundColor: colors.textSecondary,
-                padding: const EdgeInsets.symmetric(
-                  vertical: 14,
-                ),
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

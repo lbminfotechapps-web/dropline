@@ -7,6 +7,7 @@ abstract class LoginRepository {
     required String mobileInfo,
     required String fcmToken,
     required String otp,
+        required String macAddress,
   });
   Future<LoginResponseModel> loginVerify({
     required String mobileNumber,

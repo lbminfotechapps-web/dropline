@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/services/country_service.dart';
+import 'package:dropline/core/utility/device_info_utils.dart';
 import 'package:dropline/core/utility/showcase_once.dart';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/utility/widgets/app_toast.dart';
@@ -242,25 +243,63 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _requestOtp() {
+  Future<void> _requestOtp() async {
     _otpDebounce?.cancel();
+
     if (!mounted || _isNavigating || _otpSent) return;
+
     if (_nameController.text.trim().isEmpty ||
         _mobileController.text.length != 10 ||
         _mobileStartsWithZero) {
       setState(() => _validationAttempted = true);
       return;
     }
+
     setState(() => _isNavigating = true);
+
     FocusScope.of(context).unfocus();
+
+    // GET DEVICE INFORMATION
+    final deviceInfo = await DeviceInfoUtils.instance.getDeviceInfo();
+
+    if (!mounted) return;
+
+    final String mobileInfo = deviceInfo['mobileInfo'] ?? '';
+    final String macAddress = deviceInfo['macAddress'] ?? '';
+
+    debugPrint('========== DEVICE INFO ==========');
+    debugPrint('Mobile Info: $mobileInfo');
+
+    // SUBMIT LOGIN EVENT
     _loginBloc.add(
       SubmitLoginEvent(
         name: _nameController.text.trim(),
         mobileNumber: _mobileController.text.trim(),
-        mobileInfo: 'Motorola 50 Pro',
+        mobileInfo: mobileInfo,
+        macAddress: macAddress,
       ),
     );
   }
+  // void _requestOtp() {
+  //   _otpDebounce?.cancel();
+  //   if (!mounted || _isNavigating || _otpSent) return;
+  //   if (_nameController.text.trim().isEmpty ||
+  //       _mobileController.text.length != 10 ||
+  //       _mobileStartsWithZero) {
+  //     setState(() => _validationAttempted = true);
+  //     return;
+  //   }
+  //   setState(() => _isNavigating = true);
+  //   FocusScope.of(context).unfocus();
+  //   _loginBloc.add(
+  //     SubmitLoginEvent(
+  //       name: _nameController.text.trim(),
+  //       mobileNumber: _mobileController.text.trim(),
+  //       mobileInfo: 'Motorola 50 Pro',
+  //       macAddress:
+  //     ),
+  //   );
+  // }
 
   void _continueLogin() {
     if (_isNavigating) return;

@@ -7,7 +7,7 @@ import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/router/app_router.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/app_theme.dart';
-import 'package:dropline/core/utility/widgets/app_background.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 
@@ -174,32 +174,23 @@ class _SplashScreenState extends State<SplashScreen>
     final whiteTheme = WhiteAppTheme.isEnabled(context);
     return Scaffold(
       body: SizedBox.expand(
-        child: AppBackground(
-          child: Center(
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                return Opacity(
-                  opacity: _opacityAnimation.value,
-                  child: Transform.scale(
-                    scale: _scaleAnimation.value,
-                    child: child,
-                  ),
-                );
-              },
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (!whiteTheme)
-                    Image.asset('assets/images/glow.png', fit: BoxFit.contain),
-                  Image.asset(
-                    whiteTheme
-                        ? 'assets/images/app_logo-light.jpeg'
-                        : 'assets/images/app_logo-dark.png',
-                    fit: BoxFit.contain,
-                  ),
-                ],
-              ),
+        child: Center(
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              return Opacity(
+                opacity: _opacityAnimation.value,
+                child: Transform.scale(
+                  scale: _scaleAnimation.value,
+                  child: child,
+                ),
+              );
+            },
+            child: Image.asset(
+              whiteTheme
+                  ? 'assets/images/dropline-light-logo.png'
+                  : 'assets/images/dropline-dark-logo.png',
+              fit: BoxFit.contain,
             ),
           ),
         ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dropline/core/di/global_di.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
+import 'package:dropline/core/utility/whatsapp_app_invitation.dart';
 import 'package:dropline/core/router/bottom_navigation.dart';
 import 'bloc/company_admin_bloc.dart';
 import 'dart:convert';
@@ -117,12 +118,10 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
   }
 
   Future<void> _shareWhatsApp() async {
-    final number = _mobile.text;
-    if (_registeredMobile != false || number.length != 10) return;
-    final uri = Uri.https('wa.me', '/91$number', {
-      'text':
-          'Please register on Dropline so I can invite you to ${widget.projectName}.',
-    });
+    final number = _mobile.text.trim();
+    if (_registeredMobile != false ||
+        !RegExp(r'^[1-9][0-9]{9}$').hasMatch(number)) return;
+    final uri = whatsappAppInvitationUri(number);
     try {
       if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
     } catch (_) {}
@@ -639,13 +638,17 @@ final contractorType = widget.contractorType.trim().isEmpty
                           ],
                         ),
                       ),
-                      SizedBox(height: 15 * s),
-                      if (_registeredMobile == false)
-                        OutlinedButton.icon(
+                      SizedBox(height: 10 * s),
+                      if (_registeredMobile == false)...[
+ OutlinedButton.icon(
                           onPressed: _shareWhatsApp,
                           icon: const Icon(Icons.share),
                           label: const Text('Share on WhatsApp'),
                         ),
+                                   SizedBox(height: 10 * s),
+                      ],
+                       
+              
                       SizedBox(
                         height: 28 * s,
                         child: FilledButton(
