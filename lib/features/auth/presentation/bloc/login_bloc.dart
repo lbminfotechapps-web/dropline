@@ -32,6 +32,7 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
         mobileInfo: event.mobileInfo,
         fcmToken: event.fcmToken,
         otp: event.otp,
+        macAddress: event.macAddress,
       );
 
       emit(

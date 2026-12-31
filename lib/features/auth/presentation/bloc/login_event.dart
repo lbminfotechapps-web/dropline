@@ -13,6 +13,7 @@ class SubmitLoginEvent extends LoginEvent {
   final String mobileInfo;
   final String fcmToken;
   final String otp;
+  final String macAddress;
 
   const SubmitLoginEvent({
     required this.name,
@@ -20,6 +21,7 @@ class SubmitLoginEvent extends LoginEvent {
     this.mobileInfo = 'test',
     this.fcmToken = '',
     this.otp = '',
+    required this.macAddress,
   });
 
   @override

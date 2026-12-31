@@ -14,6 +14,7 @@ abstract class LoginRemoteDataSource {
     required String mobileInfo,
     required String fcmToken,
     required String otp,
+    required String macAddress,
   });
 
   Future<LoginResponseModel> loginVerify({
@@ -34,6 +35,7 @@ class LoginRemoteDataSourceImpl implements LoginRemoteDataSource {
     required String mobileNumber,
     required String mobileInfo,
     required String fcmToken,
+    required String macAddress,
     required String otp,
   }) async {
     try {
@@ -54,6 +56,7 @@ class LoginRemoteDataSourceImpl implements LoginRemoteDataSource {
         'mobile_number': mobileNumber,
         'mobile_info': mobileInfo,
         'fcm_token': actualFcmToken,
+        'macAddress': macAddress,
         'otp': otp,
       };
 
@@ -62,6 +65,7 @@ class LoginRemoteDataSourceImpl implements LoginRemoteDataSource {
         debugPrint('Name: $name');
         debugPrint('Mobile Number: $mobileNumber');
         debugPrint('Mobile Info: $mobileInfo');
+        debugPrint('Mac Address: $macAddress');
         debugPrint('FCM Token: $actualFcmToken');
         debugPrint('===================================');
       }

@@ -18,6 +18,7 @@ class LoginRepositoryImpl implements LoginRepository {
     required String mobileInfo,
     required String fcmToken,
     required String otp,
+        required String macAddress,
   }) async {
     final response = await remoteDataSource.login(
       name: name,
@@ -25,6 +26,7 @@ class LoginRepositoryImpl implements LoginRepository {
       mobileInfo: mobileInfo,
       fcmToken: fcmToken,
       otp: otp,
+      macAddress: macAddress
     );
     // if (response.status) {
     //   await secureStorage.saveLoginResponse(response);

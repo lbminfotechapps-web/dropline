@@ -67,6 +67,8 @@ dependencies:
   firebase_core: ^4.15.0
   firebase_messaging: ^16.7.0
   flutter_local_notifications: ^23.2.0
+  android_id: ^0.5.2+1
+  device_info_plus: ^13.3.0
 
 
 dev_dependencies:
@@ -84,9 +86,9 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/app_logo.jpeg"
+  image_path: "assets/images/dropline-light-logo.png"
   adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/images/dropline_launcher.jpeg"
+  adaptive_icon_foreground: "assets/images/dropline-light-logo.png"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
