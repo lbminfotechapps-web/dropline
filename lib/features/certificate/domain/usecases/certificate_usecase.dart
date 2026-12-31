@@ -1,5 +1,6 @@
 import 'package:dropline/features/certificate/data/certificate_model.dart';
 import 'package:dropline/features/certificate/data/shared_profile_model.dart';
+import 'package:dropline/features/certificate/domain/entity/certificate_invite_entity.dart';
 import 'package:dropline/features/certificate/domain/repository/repository.dart';
 
 class CertificateUsecase {
@@ -27,5 +28,17 @@ class CertificateUsecase {
 
   Future<void> shareCertificateInvite(Map<String, dynamic> jsonData) {
     return certificateRepository.shareCertificateInvite(jsonData);
+  }
+
+  Future<CertificateInviteResponseEntity> getSentReceivedCertificateList(
+    String userId,
+    String sendTo,
+    String type,
+  ) {
+    return certificateRepository.getSentReceivedCertificateList(
+      userId,
+      sendTo,
+      type,
+    );
   }
 }

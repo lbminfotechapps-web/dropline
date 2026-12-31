@@ -1,6 +1,7 @@
-import 'package:dropline/core/di/global_di.dart';
+﻿import 'package:dropline/core/di/global_di.dart';
 
 import 'package:dropline/core/secure_storage/secure_storage.dart';
+import 'package:dropline/core/services/country_service.dart';
 import 'package:dropline/core/services/earnings_excel_service.dart';
 import 'package:dropline/features/auth/data/model/login_response_model.dart';
 import 'package:dropline/core/theme/app_theme.dart';
@@ -459,19 +460,31 @@ class _EarningsPageState extends State<EarningsPage> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Wrap(
-                    spacing: 8,
+                  Row(
                     children: [
-                      for (final filter in [
+                      for (final (index, filter) in [
                         'This week',
                         'This month',
                         'All dates',
-                      ])
-                        ChoiceChip(
-                          label: Text(filter),
-                          selected: _filter == filter,
-                          onSelected: (_) => _selectFilter(filter),
+                      ].indexed) ...[
+                        if (index > 0) const SizedBox(width: 6),
+                        Expanded(
+                          child: ChoiceChip(
+                            label: SizedBox(
+                              width: double.infinity,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(filter, style: const TextStyle(fontSize: 12)),
+                              ),
+                            ),
+                            showCheckmark: false,
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            labelPadding: EdgeInsets.zero,
+                            selected: _filter == filter,
+                            onSelected: (_) => _selectFilter(filter),
+                          ),
                         ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -480,14 +493,22 @@ class _EarningsPageState extends State<EarningsPage> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () => _selectDate(true),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            textStyle: const TextStyle(fontSize: 12),
+                            visualDensity: VisualDensity.compact,
+                          ),
                           icon: const Icon(
                             Icons.calendar_today_outlined,
                             size: 16,
                           ),
-                          label: Text(
-                            _fromDate == null
-                                ? 'From'
-                                : DateFormat('dd-MM-yyyy').format(_fromDate!),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _fromDate == null
+                                  ? 'From'
+                                  : DateFormat('dd-MM-yyyy').format(_fromDate!),
+                            ),
                           ),
                         ),
                       ),
@@ -495,14 +516,22 @@ class _EarningsPageState extends State<EarningsPage> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () => _selectDate(false),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            textStyle: const TextStyle(fontSize: 12),
+                            visualDensity: VisualDensity.compact,
+                          ),
                           icon: const Icon(
                             Icons.calendar_today_outlined,
                             size: 16,
                           ),
-                          label: Text(
-                            _toDate == null
-                                ? 'To'
-                                : DateFormat('dd-MM-yyyy').format(_toDate!),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _toDate == null
+                                  ? 'To'
+                                  : DateFormat('dd-MM-yyyy').format(_toDate!),
+                            ),
                           ),
                         ),
                       ),
@@ -548,7 +577,7 @@ class _EarningsPageState extends State<EarningsPage> {
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  '₹0.00',
+                                  '${CountryService.currencySymbol}0.00',
                                   style: TextStyle(
                                     color: _accent,
                                     fontSize: 24,
@@ -649,7 +678,7 @@ class _EarningsPageState extends State<EarningsPage> {
             Text('Total rates', style: TextStyle(color: _muted)),
             const SizedBox(height: 8),
             Text(
-              '₹${result.totalRate.toStringAsFixed(2)}',
+              '${CountryService.currencySymbol}${result.totalRate.toStringAsFixed(2)}',
               style: TextStyle(
                 color: _accent,
                 fontSize: 24,
@@ -704,7 +733,7 @@ class _EarningsPageState extends State<EarningsPage> {
           const SizedBox(height: 6),
         ],
         Text(
-          '₹${master.rate} / ${master.dayType}',
+          '${CountryService.currencySymbol}${master.rate} / ${master.dayType}',
           style: TextStyle(
             color: _accent,
             fontSize: 16,

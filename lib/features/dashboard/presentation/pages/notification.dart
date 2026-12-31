@@ -1,3 +1,5 @@
+import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -42,26 +44,17 @@ class NotificationPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = context.appColors;
 
     return Scaffold(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
 
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: colors.surface,
-        surfaceTintColor: Colors.transparent,
-        centerTitle: false,
-
-        title: const Text(
-          'Notifications',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-        ),
-
+      appBar: CustomAppBar(
+        title: 'Notifications',
         actions: [
           IconButton(
             tooltip: 'Refresh notifications',
+            color: colors.iconColor,
             onPressed: () {
               _refreshNotifications(context);
             },
@@ -124,46 +117,46 @@ class NotificationPage extends StatelessWidget {
                   ),
                 ),
 
-              // Notification count header.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              // // Notification count header.
+              // Padding(
+              //   padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
 
-                child: Row(
-                  children: [
-                    Text(
-                      'Recent Notifications',
-                      style: TextStyle(
-                        color: colors.onSurface,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+              //   child: Row(
+              //     children: [
+              //       Text(
+              //         'Recent Notifications',
+              //         style: TextStyle(
+              //           color: colors.onSurface,
+              //           fontSize: 15,
+              //           fontWeight: FontWeight.w700,
+              //         ),
+              //       ),
 
-                    const Spacer(),
+              //       const Spacer(),
 
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
+              //       Container(
+              //         padding: const EdgeInsets.symmetric(
+              //           horizontal: 12,
+              //           vertical: 6,
+              //         ),
 
-                      decoration: BoxDecoration(
-                        color: colors.primaryContainer,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
+              //         decoration: BoxDecoration(
+              //           color: colors.primaryContainer,
+              //           borderRadius: BorderRadius.circular(20),
+              //         ),
 
-                      child: Text(
-                        '${notifications.length} Total',
-                        style: TextStyle(
-                          color: colors.onPrimaryContainer,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              //         child: Text(
+              //           '${notifications.length} Total',
+              //           style: TextStyle(
+              //             color: colors.onPrimaryContainer,
+              //             fontSize: 12,
+              //             fontWeight: FontWeight.w600,
+              //           ),
+              //         ),
+              //       ),
+              //     ],
+              //   ),
+              // ),
 
               Expanded(
                 child: RefreshIndicator(
@@ -188,6 +181,8 @@ class NotificationPage extends StatelessWidget {
                         title: item.title.toString(),
                         message: item.message.toString(),
                         from: item.sendFrom.toString(),
+                        date: item.date.toString(),
+                        time: item.time.toString(),
                       );
                     },
                   ),
@@ -205,22 +200,24 @@ class NotificationPage extends StatelessWidget {
     required String title,
     required String message,
     required String from,
+    required String date,
+    required String time,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.appColors;
 
     return Container(
       padding: const EdgeInsets.all(16),
 
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: colors.cardBackground,
 
         borderRadius: BorderRadius.circular(16),
 
-        border: Border.all(color: colors.outlineVariant),
+        border: Border.all(color: colors.border),
 
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: colors.shadow.withValues(alpha: 0.03),
             blurRadius: 12,
             offset: const Offset(0, 3),
           ),
@@ -236,13 +233,13 @@ class NotificationPage extends StatelessWidget {
             width: 46,
 
             decoration: BoxDecoration(
-              color: colors.primaryContainer,
+              color: colors.primarySoft,
               borderRadius: BorderRadius.circular(14),
             ),
 
             child: Icon(
               Icons.notifications_active_outlined,
-              color: colors.onPrimaryContainer,
+              color: colors.iconColor,
               size: 24,
             ),
           ),
@@ -260,7 +257,7 @@ class NotificationPage extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: colors.onSurface,
+                    color: colors.textPrimary,
                   ),
                 ),
 
@@ -271,7 +268,7 @@ class NotificationPage extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.5,
-                    color: colors.onSurfaceVariant,
+                    color: colors.textSecondary,
                   ),
                 ),
 
@@ -282,7 +279,7 @@ class NotificationPage extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       height: 1.5,
-                      color: colors.onSurfaceVariant,
+                      color: colors.textSecondary,
                     ),
                     children: [
                       TextSpan(
@@ -293,28 +290,30 @@ class NotificationPage extends StatelessWidget {
                   ),
                 ),
 
-                // Row(
-                //   children: [
-                //     Icon(
-                //       Icons.access_time_rounded,
-                //       size: 14,
-                //       color: colors.primary,
-                //     ),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.access_time_rounded,
+                      size: 14,
+                      color: colors.primary,
+                    ),
 
-                //     const SizedBox(width: 5),
+                    const SizedBox(width: 5),
 
-                //     // Expanded(
-                //     //   child: Text(
-                //     //     date,
-                //     //     style: TextStyle(
-                //     //       color: colors.primary,
-                //     //       fontSize: 11,
-                //     //       fontWeight: FontWeight.w500,
-                //     //     ),
-                //     //   ),
-                //     // ),
-                //   ],
-                // ),
+                    Expanded(
+                      child: Text(
+                        '$time | $date',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colors.primary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -324,7 +323,7 @@ class NotificationPage extends StatelessWidget {
   }
 
   Widget _buildEmptyView(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.appColors;
 
     return Padding(
       padding: const EdgeInsets.all(24),
@@ -338,14 +337,14 @@ class NotificationPage extends StatelessWidget {
             width: 100,
 
             decoration: BoxDecoration(
-              color: colors.primaryContainer,
+              color: colors.primarySoft,
               shape: BoxShape.circle,
             ),
 
             child: Icon(
               Icons.notifications_none_rounded,
               size: 48,
-              color: colors.onPrimaryContainer,
+              color: colors.iconColor,
             ),
           ),
 
@@ -354,7 +353,7 @@ class NotificationPage extends StatelessWidget {
           Text(
             'No Notifications',
             style: TextStyle(
-              color: colors.onSurface,
+              color: colors.textPrimary,
               fontSize: 20,
               fontWeight: FontWeight.w700,
             ),
@@ -367,7 +366,7 @@ class NotificationPage extends StatelessWidget {
             'New notifications will appear here.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: colors.onSurfaceVariant,
+              color: colors.textSecondary,
               fontSize: 14,
               height: 1.5,
             ),
@@ -388,7 +387,7 @@ class NotificationPage extends StatelessWidget {
   }
 
   Widget _buildErrorView(BuildContext context, String message) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.appColors;
 
     return Center(
       child: Padding(
@@ -405,7 +404,7 @@ class NotificationPage extends StatelessWidget {
             Text(
               'Unable to load notifications',
               style: TextStyle(
-                color: colors.onSurface,
+                color: colors.textPrimary,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -416,7 +415,7 @@ class NotificationPage extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: TextStyle(color: colors.onSurfaceVariant),
+              style: TextStyle(color: colors.textSecondary),
             ),
 
             const SizedBox(height: 20),

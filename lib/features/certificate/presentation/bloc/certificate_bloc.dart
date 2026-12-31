@@ -16,6 +16,7 @@ class Areabloc extends Bloc<CertificateEvent, Certificatestate> {
     on<GetCertificateEvent>(_onGetCertificates);
     on<GetSentReceivedCardEvent>(_onGetSentReceivedCard);
     on<ShareCertificateInvite>(_onShareCertificate);
+    on<GetSentReceivedCertificateEvent>(_onGetShareReceivedCertificates);
   }
 
   Future<void> _onStoreCertificate(
@@ -112,6 +113,35 @@ class Areabloc extends Bloc<CertificateEvent, Certificatestate> {
       await areausecase.shareCertificateInvite(event.jsonData);
 
       emit(state.copyWith(status: CertificateStatus.success));
+    } catch (e) {
+      emit(
+        state.copyWith(
+          status: CertificateStatus.failure,
+          errorMessage: displayErrorMessage(e),
+        ),
+      );
+    }
+  }
+
+  FutureOr<void> _onGetShareReceivedCertificates(
+    GetSentReceivedCertificateEvent event,
+    Emitter<Certificatestate> emit,
+  ) async {
+    emit(state.copyWith(status: CertificateStatus.loading));
+
+    try {
+      final certificates = await areausecase.getSentReceivedCertificateList(
+        event.userId,
+        event.sendTo,
+        event.type,
+      );
+
+      emit(
+        state.copyWith(
+          status: CertificateStatus.success,
+          sharerceivedCertificates: certificates,
+        ),
+      );
     } catch (e) {
       emit(
         state.copyWith(

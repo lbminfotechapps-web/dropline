@@ -115,7 +115,7 @@ class _DashboardPageState extends State<DashboardPage>
 
     final dashboardBloc = context.read<DashboardBloc>();
 
-    _fetchNotifications();
+    dashboardBloc.add(NotificationFlushEvent(loginUserId: _loginUserId));
 
     await Navigator.of(context).push(
       MaterialPageRoute(

@@ -37,6 +37,8 @@ class _RateShiftPageState extends State<RateShiftPage> {
 
   final TextEditingController _rateController = TextEditingController();
   final FocusNode _rateFocus = FocusNode();
+  final FocusNode _projectFocus = FocusNode();
+  bool _projectPrompted = false;
   final GlobalKey _projectFieldKey = GlobalKey();
   final GlobalKey _rateFieldKey = GlobalKey();
 
@@ -177,6 +179,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
     _myWorkBloc.close();
     _rateController.dispose();
     _rateFocus.dispose();
+    _projectFocus.dispose();
 
     for (final shift in _shifts) {
       shift.dispose();
@@ -277,8 +280,20 @@ class _RateShiftPageState extends State<RateShiftPage> {
   // ==========================================
 
   Widget _buildProjectDropdown() {
-    return BlocBuilder<ProjectBloc, ProjectState>(
+    return BlocConsumer<ProjectBloc, ProjectState>(
       bloc: _projectBloc,
+      listener: (context, state) {
+        if (!_projectPrompted && state is ProjectLoaded &&
+            state.projects.any((project) => project.projectId.trim().isNotEmpty)) {
+          _projectPrompted = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _selectedProjectId != null) return;
+            _projectFocus.requestFocus();
+            final focusContext = _projectFocus.context;
+            if (focusContext != null) Actions.maybeInvoke(focusContext, const ActivateIntent());
+          });
+        }
+      },
       builder: (context, state) {
         final projects = {
           if (state is ProjectLoaded)
@@ -301,6 +316,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
               ),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
+                  focusNode: _projectFocus,
                   value: projects.containsKey(_selectedProjectId)
                       ? _selectedProjectId
                       : null,
@@ -338,6 +354,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
                             setState(() {
                               _selectedProjectId = value;
                             });
+                            _rateFocus.requestFocus();
                           }
                         },
                 ),
@@ -396,11 +413,17 @@ class _RateShiftPageState extends State<RateShiftPage> {
                   controller: _rateController,
                   focusNode: _rateFocus,
                   textInputAction: TextInputAction.next,
-                  onSubmitted: (_) => _shifts.first.breakFocus.requestFocus(),
+                  onSubmitted: (_) {
+                    if (_invalidRate) {
+                      setState(() => _showRequiredErrors = true);
+                      return;
+                    }
+                    FocusScope.of(context).unfocus();
+                    _selectTime(_shifts.first, isStartTime: true, guide: true);
+                  },
                   onChanged: (_) {
                     if (_showRequiredErrors) setState(() {});
                   },
-                  autofocus: true,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -556,11 +579,15 @@ class _RateShiftPageState extends State<RateShiftPage> {
 
           Row(
             key: shift.timeKey,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: _buildTimeField(
                   label: 'Start time',
                   time: shift.startTime,
+                  error: _showRequiredErrors && shift.startTime == null
+                      ? 'Select a start time'
+                      : null,
                   onTap: () {
                     _selectTime(shift, isStartTime: true);
                   },
@@ -573,6 +600,13 @@ class _RateShiftPageState extends State<RateShiftPage> {
                 child: _buildTimeField(
                   label: 'Finish time',
                   time: shift.finishTime,
+                  error: !_showRequiredErrors
+                      ? null
+                      : shift.finishTime == null
+                      ? 'Select a finish time'
+                      : shift.startTime == shift.finishTime
+                      ? 'Must differ from start time'
+                      : null,
                   onTap: () {
                     _selectTime(shift, isStartTime: false);
                   },
@@ -581,23 +615,10 @@ class _RateShiftPageState extends State<RateShiftPage> {
             ],
           ),
 
-          if (_showRequiredErrors &&
-              (shift.startTime == null ||
-                  shift.finishTime == null ||
-                  shift.startTime == shift.finishTime))
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                shift.startTime == null || shift.finishTime == null
-                    ? 'Select start and finish times'
-                    : 'Start and finish time must differ',
-                style: TextStyle(color: AppColors.error, fontSize: 12),
-              ),
-            ),
-
           const SizedBox(height: 18),
 
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: _buildBreakField(
@@ -654,6 +675,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
     required String label,
     required TimeOfDay? time,
     required VoidCallback onTap,
+    String? error,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -691,6 +713,11 @@ class _RateShiftPageState extends State<RateShiftPage> {
             ),
           ),
         ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 4),
+            child: Text(error, style: TextStyle(color: AppColors.error, fontSize: 12)),
+          ),
       ],
     );
   }
@@ -817,7 +844,7 @@ class _RateShiftPageState extends State<RateShiftPage> {
   // TIME PICKER
   // ==========================================
 
-  Future<void> _selectTime(ShiftData shift, {required bool isStartTime}) async {
+  Future<void> _selectTime(ShiftData shift, {required bool isStartTime, bool guide = false}) async {
     final initialTime =
         (isStartTime ? shift.startTime : shift.finishTime) ?? TimeOfDay.now();
     var hour = initialTime.hour;
@@ -992,6 +1019,13 @@ class _RateShiftPageState extends State<RateShiftPage> {
           shift.finishTime = confirmedTime;
         }
       });
+      if (guide && _shifts.contains(shift)) {
+        if (isStartTime) {
+          await _selectTime(shift, isStartTime: false, guide: true);
+        } else {
+          shift.breakFocus.requestFocus();
+        }
+      }
     }
   }
 

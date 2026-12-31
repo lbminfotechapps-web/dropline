@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:dropline/core/api_constant/api_client.dart';
 import 'package:dropline/core/api_constant/dio_client.dart';
+import 'package:dropline/features/certificate/data/certificate_invite_model.dart';
 import 'package:dropline/features/certificate/data/certificate_model.dart';
 import 'package:dropline/features/certificate/data/shared_profile_model.dart';
 import 'package:flutter/widgets.dart';
@@ -206,5 +207,73 @@ class Certificatedatasource {
         errorMessage ?? e.message ?? 'Failed to save certificate',
       );
     }
+  }
+
+  Future<CertificateInviteResponseModel> getSentReceivedCertificateList(
+    String userId,
+    String sendToUserId,
+    String type,
+  ) async {
+    final response = await dioClient.client.post(
+      ApiClient.certificateSendReceived,
+      data: FormData.fromMap({
+        'login_user_id': userId,
+        'send_to_user_id': sendToUserId,
+        'type': type,
+      }),
+    );
+
+    debugPrint(
+      'Shared get certificatesend received  STATUS CODE: ${response.statusCode}',
+    );
+    debugPrint(
+      'Shared get certificatesend received  API URL: ${response.requestOptions.uri}',
+    );
+
+    debugPrint('User id: $userId');
+    debugPrint('send to id: $sendToUserId');
+    debugPrint('type: $type');
+
+    final dynamic data = response.data is String
+        ? jsonDecode(response.data as String)
+        : response.data;
+
+    if (data is! Map) {
+      throw const FormatException(
+        'Invalid get certificatesend received response',
+      );
+    }
+
+    final responseJson = Map<String, dynamic>.from(data);
+    final message = responseJson['message']?.toString() ?? '';
+
+    if (responseJson['status'] == false) {
+      if (message.trim().toLowerCase() == 'records not found') {
+        // Preserve the API's status and message, with an empty result.
+        return CertificateInviteResponseModel(
+          status: false,
+          message: message,
+          result: const [],
+        );
+      }
+
+      throw Exception(
+        message.isNotEmpty
+            ? message
+            : 'Failed to load get certificatesend received ',
+      );
+    }
+
+    if (responseJson['status'] != true) {
+      throw const FormatException(
+        'Invalid get certificatesend received  status',
+      );
+    }
+
+    if (responseJson['result'] is! List) {
+      throw const FormatException('Invalid get certificatesend received  list');
+    }
+
+    return CertificateInviteResponseModel.fromJson(responseJson);
   }
 }

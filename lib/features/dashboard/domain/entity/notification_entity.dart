@@ -5,12 +5,19 @@ class NotificationEntity {
   final String sendTo;
   final String sendFrom;
 
+  final String date;
+  final String time;
+  final String seenFlag;
+
   const NotificationEntity({
     required this.notificationId,
     required this.message,
     required this.title,
     required this.sendTo,
     required this.sendFrom,
+    required this.date,
+    required this.time,
+    required this.seenFlag,
   });
 }
 

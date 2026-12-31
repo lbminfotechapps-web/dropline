@@ -44,3 +44,18 @@ class ShareCertificateInvite extends CertificateEvent {
   @override
   List<Object?> get props => [jsonData];
 }
+
+class GetSentReceivedCertificateEvent extends CertificateEvent {
+  final String userId;
+  final String sendTo;
+  final String type;
+
+  const GetSentReceivedCertificateEvent({
+    required this.userId,
+    required this.type,
+    required this.sendTo,
+  });
+
+  @override
+  List<Object?> get props => [userId, type, sendTo];
+}
