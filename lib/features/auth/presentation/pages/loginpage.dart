@@ -355,7 +355,7 @@ class _LoginScreenState extends State<LoginScreen> {
           });
         } else if (state.status == LoginStatus.success) {
           AppToast.success('Signed in successfully.');
-          context.go(AppRouter.dashboard);
+          context.go(AppRouter.loginIntro);
         } else if (state.status == LoginStatus.failure) {
           setState(() {
             _isNavigating = false;
