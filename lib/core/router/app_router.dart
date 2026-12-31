@@ -463,7 +463,9 @@ class AppRouter {
                 path: dashboard,
                 name: 'dashboard',
                 builder: (context, state) => DashboardSessionPage(
-                  initialProjectFlow: state.extra is String ? state.extra as String : null,
+                  initialProjectFlow: state.extra is DashboardIntroFlow
+                      ? state.extra as DashboardIntroFlow
+                      : null,
                 ),
               ),
             ],

@@ -8,10 +8,17 @@ import 'package:dropline/features/punch/presentation/pages/punch_out.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class DashboardIntroFlow {
+  DashboardIntroFlow(this.projectType);
+
+  final String projectType;
+  bool consumed = false;
+}
+
 class DashboardSessionPage extends StatefulWidget {
   const DashboardSessionPage({super.key, this.initialProjectFlow});
 
-  final String? initialProjectFlow;
+  final DashboardIntroFlow? initialProjectFlow;
 
   @override
   State<DashboardSessionPage> createState() => _DashboardSessionPageState();
@@ -91,13 +98,19 @@ class _DashboardSessionPageState extends State<DashboardSessionPage> {
             );
           }
           final session = snapshot.requireData;
-          return session.active
-              ? PunchOutPage(
+          if (session.active) {
+            return PunchOutPage(
                   isPersonal: session.personal,
                   inHomeShell: true,
                   onClockedOut: _refresh,
-                )
-              : DashboardPage(initialProjectFlow: widget.initialProjectFlow);
+                );
+          }
+          final flow = widget.initialProjectFlow;
+          final initialProjectFlow = flow == null || flow.consumed
+              ? null
+              : flow.projectType;
+          if (flow != null) flow.consumed = true;
+          return DashboardPage(initialProjectFlow: initialProjectFlow);
         },
       );
 }

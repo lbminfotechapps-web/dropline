@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dropline/core/router/app_router.dart';
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/features/dashboard/presentation/pages/dashboard_session_page.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -309,7 +310,7 @@ class _LoginIntroPageState extends State<LoginIntroPage> {
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => context.go(AppRouter.dashboard, extra: title),
+        onTap: () => context.go(AppRouter.dashboard, extra: DashboardIntroFlow(title)),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
