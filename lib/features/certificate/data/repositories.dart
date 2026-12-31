@@ -1,6 +1,7 @@
 import 'package:dropline/features/certificate/data/certificat_datasource.dart';
 import 'package:dropline/features/certificate/data/certificate_model.dart';
 import 'package:dropline/features/certificate/data/shared_profile_model.dart';
+import 'package:dropline/features/certificate/domain/entity/certificate_invite_entity.dart';
 import 'package:dropline/features/certificate/domain/repository/repository.dart';
 
 class CertificateRepositoryImp implements CertificateRepository {
@@ -33,5 +34,17 @@ class CertificateRepositoryImp implements CertificateRepository {
   Future<void> shareCertificateInvite(Map<String, dynamic> jsonData) {
     return certificatedatasource.shareCertificateInvite(jsonData);
   }
-  
+
+  @override
+  Future<CertificateInviteResponseEntity> getSentReceivedCertificateList(
+    String userId,
+    String sendTo,
+    String type,
+  ) {
+    return certificatedatasource.getSentReceivedCertificateList(
+      userId,
+      sendTo,
+      type,
+    );
+  }
 }

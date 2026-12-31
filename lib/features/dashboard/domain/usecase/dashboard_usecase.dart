@@ -33,4 +33,8 @@ class DashboardUsecase {
   Future<NotificationResponseEntity> getNotification(String loginUserId) {
     return dashboardRepo.getNotification(loginUserId);
   }
+
+  Future<void> flushNotifications(String loginUserId) {
+    return dashboardRepo.flushNotifications(loginUserId);
+  }
 }

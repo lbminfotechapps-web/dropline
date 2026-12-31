@@ -15,56 +15,8 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     // on<GetProjectList>(_onGetProjectList);
     on<PunchInEvent>(_onPunchIn);
     on<NotificationEvent>(_onGetNotifications);
+    on<NotificationFlushEvent>(_onNotificationFlush);
   }
-
-  // Future<void> _onGetProjectList(
-  //   GetProjectList event,
-  //   Emitter<DashboardState> emit,
-  // ) async {
-  //   // STEP 1: Loading
-  //   emit(
-  //     state.copyWith(
-  //       dashboardStatus: DashboardStatus.loading,
-  //       errorMessage: '',
-  //     ),
-  //   );
-
-  //   try {
-  //     final response = await dashboardUsecase.getProjects();
-
-  //     if (response.status) {
-  //       emit(
-  //         state.copyWith(
-  //           dashboardStatus: DashboardStatus.success,
-  //           projectList: response.result,
-  //           errorMessage: '',
-  //         ),
-  //       );
-
-  //       debugPrint('Projects loaded: ${response.result.length}');
-  //     } else {
-  //       emit(
-  //         state.copyWith(
-  //           dashboardStatus: DashboardStatus.failure,
-  //           projectList: [],
-  //           errorMessage: response.message.isNotEmpty
-  //               ? response.message
-  //               : 'Failed to load projects',
-  //         ),
-  //       );
-  //     }
-  //   } catch (e) {
-  //     debugPrint('Dashboard BLoC Error: $e');
-
-  //     emit(
-  //       state.copyWith(
-  //         dashboardStatus: DashboardStatus.failure,
-  //         projectList: [],
-  //         errorMessage: displayErrorMessage(e),
-  //       ),
-  //     );
-  //   }
-  // }
 
   Future<void> _onPunchIn(
     PunchInEvent event,
@@ -117,38 +69,58 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       );
     }
   }
-FutureOr<void> _onGetNotifications(
-  NotificationEvent event,
-  Emitter<DashboardState> emit,
-) async {
-  emit(
-    state.copyWith(
-      notificationStatus: DashboardStatus.loading,
-      notificationErrorMessage: '',
-    ),
-  );
 
-  try {
-    final notifications =
-        await dashboardUsecase.getNotification(
-      event.loginUserId,
-    );
-
+  FutureOr<void> _onGetNotifications(
+    NotificationEvent event,
+    Emitter<DashboardState> emit,
+  ) async {
     emit(
       state.copyWith(
-        notificationStatus: DashboardStatus.success,
-        notificationResponseEntity: notifications,
+        notificationStatus: DashboardStatus.loading,
         notificationErrorMessage: '',
       ),
     );
 
-  } catch (e) {
-    emit(
-      state.copyWith(
-        notificationStatus: DashboardStatus.failure,
-        notificationErrorMessage: displayErrorMessage(e),
-      ),
-    );
+    try {
+      final notifications = await dashboardUsecase.getNotification(
+        event.loginUserId,
+      );
+
+      emit(
+        state.copyWith(
+          notificationStatus: DashboardStatus.success,
+          notificationResponseEntity: notifications,
+          notificationErrorMessage: '',
+        ),
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          notificationStatus: DashboardStatus.failure,
+          notificationErrorMessage: displayErrorMessage(e),
+        ),
+      );
+    }
   }
-}
+
+  FutureOr<void> _onNotificationFlush(
+    NotificationFlushEvent event,
+    Emitter<DashboardState> emit,
+  ) async {
+    emit(state.copyWith(dashboardStatus: DashboardStatus.loading));
+
+    try {
+      await dashboardUsecase.flushNotifications(event.loginUserId);
+
+      emit(state.copyWith(dashboardStatus: DashboardStatus.success));
+      add(NotificationEvent(loginUserId: event.loginUserId));
+    } catch (e) {
+      emit(
+        state.copyWith(
+          dashboardStatus: DashboardStatus.failure,
+          errorMessage: displayErrorMessage(e),
+        ),
+      );
+    }
+  }
 }

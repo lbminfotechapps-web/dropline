@@ -99,5 +99,8 @@ class ApiClient {
   static const String certificateSendReceived = '/get_certificate_share_det';
   static const String updateRecordFile = '/update_files_notes_det';
     static const String notifications = '/get_user_notification';
+
+      static const String flushNotification = '/update_notification_flag';
+    
   
 }

@@ -14,4 +14,7 @@ abstract class DashboardRepo {
     String inOutTime,
   );
   Future<NotificationResponseEntity> getNotification(String loginUserId);
+
+ Future<void> flushNotifications(String loginUserId);
+  
 }

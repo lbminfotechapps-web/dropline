@@ -543,6 +543,16 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
                 ),
               ),
             ),
+            PopupMenuButton<bool>(
+              tooltip: 'Shared certificates',
+              icon: Icon(Icons.more_horiz, color: context.appColors.iconColor),
+              color: context.appColors.surface,
+              onSelected: _showSharedPeople,
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: false, child: Text('Sent')),
+                PopupMenuItem(value: true, child: Text('Received')),
+              ],
+            ),
           ],
         ),
 
@@ -590,6 +600,265 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _showSharedPeople(bool received) async {
+    String userId;
+    try {
+      userId = (await sl<SecureStorage>().getUserId()).trim();
+    } catch (_) {
+      userId = '';
+    }
+    if (!mounted) return;
+    if (userId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to load people. Please sign in again.'),
+        ),
+      );
+      return;
+    }
+    final peopleBloc = sl<SubCompanyBloc>();
+    void loadPeople() => peopleBloc.add(
+      GetInvitePeopleEvent(loginUserId: userId, type: 'user-wise'),
+    );
+    loadPeople();
+    InvitePeopleEntity? person;
+    try {
+      var search = '';
+      person = await showModalBottomSheet<InvitePeopleEntity>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: context.appColors.background,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (context, update) => SizedBox(
+            height: MediaQuery.sizeOf(context).height * .7,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                16 + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          received ? 'Shared by' : 'Shared with',
+                          style: TextStyle(
+                            color: context.appColors.textPrimary,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetContext),
+                        icon: const Icon(Icons.close),
+                        tooltip: 'Close',
+                      ),
+                    ],
+                  ),
+                  TextField(
+                    decoration: const InputDecoration(
+                      hintText: 'Search people',
+                      prefixIcon: Icon(Icons.search),
+                    ),
+                    onChanged: (value) =>
+                        update(() => search = value.trim().toLowerCase()),
+                  ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: BlocBuilder<SubCompanyBloc, SubCompanyState>(
+                      bloc: peopleBloc,
+                      builder: (context, state) {
+                        if (state is SubCompanyInitial ||
+                            state is SubCompanyLoading) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        if (state is SubCompanyError) {
+                          return Center(
+                            child: TextButton(
+                              onPressed: loadPeople,
+                              child: const Text(
+                                'Unable to load people. Tap to retry.',
+                              ),
+                            ),
+                          );
+                        }
+                        final people = _getInvitePeople(state)
+                            .where(
+                              (person) =>
+                                  person.name.toLowerCase().contains(search) ||
+                                  person.mobileNo.contains(search),
+                            )
+                            .toList();
+                        if (people.isEmpty)
+                          return Center(
+                            child: Text(
+                              'No matching people',
+                              style: TextStyle(
+                                color: context.appColors.textSecondary,
+                              ),
+                            ),
+                          );
+                        return ListView.separated(
+                          itemCount: people.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
+                          itemBuilder: (_, index) => _buildInvitePersonTile(
+                            person: people[index],
+                            selected: false,
+                            onTap: () =>
+                                Navigator.pop(sheetContext, people[index]),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      await peopleBloc.close();
+    }
+    if (!mounted || person == null) return;
+    await _openSharedCertificates(person, userId, received);
+  }
+
+  Future<void> _openSharedCertificates(
+    InvitePeopleEntity person,
+    String userId,
+    bool received,
+  ) async {
+    final bloc = Areabloc(areausecase: context.read<Areabloc>().areausecase);
+    void load() => bloc.add(
+      GetSentReceivedCertificateEvent(
+        userId: userId,
+        sendTo: person.userId,
+        type: received ? 'Received' : 'Send',
+      ),
+    );
+    load();
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => Scaffold(
+            backgroundColor: context.appColors.background,
+            appBar: CustomAppBar(title: person.name),
+            body: BlocBuilder<Areabloc, Certificatestate>(
+              bloc: bloc,
+              builder: (context, state) {
+                if (state.status == CertificateStatus.initial ||
+                    state.status == CertificateStatus.loading) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (state.status == CertificateStatus.failure) {
+                  return Center(
+                    child: TextButton(
+                      onPressed: load,
+                      child: Text(
+                        state.errorMessage ??
+                            'Unable to load certificates. Tap to retry.',
+                      ),
+                    ),
+                  );
+                }
+                final certificates =
+                    state.sharerceivedCertificates?.result ?? [];
+                if (certificates.isEmpty)
+                  return Center(
+                    child: Text(
+                      'No shared certificates',
+                      style: TextStyle(color: context.appColors.textSecondary),
+                    ),
+                  );
+                return ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: certificates.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final certificate = certificates[index];
+
+                    final documentUrl = certificateDocumentUrl(
+                      certificate.certificateFile,
+                    );
+                    final path = (Uri.tryParse(documentUrl)?.path ?? '')
+                        .toLowerCase();
+                    final isImage = RegExp(
+                      r'\.(jpg|jpeg|png|gif|webp)$',
+                    ).hasMatch(path);
+                    return Card(
+                      child: ListTile(
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: isImage
+                                ? Image.network(
+                                    documentUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Icon(
+                                      Icons.broken_image_outlined,
+                                      color: context.appColors.iconColor,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.description_outlined,
+                                    color: context.appColors.iconColor,
+                                  ),
+                          ),
+                        ),
+                        title: Text(
+                          certificate.certificateName.isEmpty
+                              ? 'Certificate'
+                              : certificate.certificateName,
+                        ),
+                        subtitle: Text(
+                          received
+                              ? certificate.shareFromEmpName
+                              : certificate.shareToEmpName,
+                        ),
+                        onTap: () {
+                          if (documentUrl.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('No document is available.'),
+                              ),
+                            );
+                            return;
+                          }
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => _CertificateDocumentPage(
+                                title: certificate.certificateName,
+                                url: documentUrl,
+                                isImage: isImage,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+      );
+    } finally {
+      await bloc.close();
+    }
   }
 
   String _getPersonInitials(String name) {

@@ -19,14 +19,13 @@ class NotificationBadge extends StatelessWidget {
         DashboardState,
         int>(
       selector: (state) {
-        return state.notificationResponseEntity
-                ?.result.length ??
+        return state.notificationResponseEntity?.result
+                .where((notification) => notification.seenFlag == '0')
+                .length ??
             0;
       },
       builder: (context, count) {
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: IconButton(
+        return IconButton(
             tooltip: 'Notifications ($count)',
             onPressed: onTap,
             icon: Stack(
@@ -77,7 +76,6 @@ class NotificationBadge extends StatelessWidget {
                   ),
               ],
             ),
-          ),
         );
       },
     );

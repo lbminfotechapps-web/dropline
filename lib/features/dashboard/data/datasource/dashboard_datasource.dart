@@ -6,6 +6,7 @@ import 'package:dropline/core/api_constant/dio_client.dart';
 import 'package:dropline/features/dashboard/data/model/inpunch_response_entity.dart';
 import 'package:dropline/features/dashboard/data/model/notification_model.dart';
 import 'package:dropline/features/dashboard/data/model/project_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class DashboardDatasource {
@@ -204,6 +205,45 @@ class DashboardDatasource {
       debugPrint('========== NOTIFICATION ERROR ==========');
       debugPrint('Error: $e');
       rethrow;
+    }
+  }
+
+  Future<void> flushNotifications(String userId) async {
+    try {
+      final response = await dioClient.client.post(
+        ApiClient.flushNotification,
+        data: FormData.fromMap({"login_user_id": userId}),
+      );
+      print('user id $userId');
+
+      final dynamic data = response.data;
+      print('user id $userId');
+      print('notofication flush response $data');
+      final dynamic decoded = data is String ? jsonDecode(data) : data;
+
+      if (decoded is! Map) {
+        throw const FormatException(
+          'Invalid flush notification response format',
+        );
+      }
+
+      final jsonData = Map<String, dynamic>.from(decoded);
+
+      if (jsonData['status'] != true) {
+        throw Exception(
+          jsonData['message']?.toString() ?? 'Failed to flush notification',
+        );
+      }
+    } on DioException catch (e) {
+      final responseData = e.response?.data;
+
+      final errorMessage = responseData is Map
+          ? responseData['message']?.toString()
+          : null;
+
+      throw Exception(
+        errorMessage ?? e.message ?? 'Failed to flush notification',
+      );
     }
   }
 }

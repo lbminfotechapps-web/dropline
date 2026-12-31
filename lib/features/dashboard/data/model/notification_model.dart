@@ -7,6 +7,10 @@ class NotificationModel extends NotificationEntity {
     required super.title,
     required super.sendTo,
     required super.sendFrom,
+
+    required super.date,
+    required super.time,
+    required super.seenFlag,
   });
 
   factory NotificationModel.fromJson(Map<String, dynamic> json) {
@@ -16,6 +20,10 @@ class NotificationModel extends NotificationEntity {
       title: json['fld_title']?.toString() ?? '',
       sendTo: json['fld_send_to']?.toString() ?? '',
       sendFrom: json['fld_send_from']?.toString() ?? '',
+
+      date: json['fld_date']?.toString() ?? '',
+      time: json['fld_time']?.toString() ?? '',
+      seenFlag: json['fld_seen_flag']?.toString() ?? '',
     );
   }
 
@@ -26,6 +34,10 @@ class NotificationModel extends NotificationEntity {
       'fld_title': title,
       'fld_send_to': sendTo,
       'fld_send_from': sendFrom,
+
+      'fld_date': date,
+      'fld_time': time,
+      'fld_seen_flag': seenFlag,
     };
   }
 }

@@ -42,15 +42,17 @@ class PunchInEvent extends DashboardEvent {
 class NotificationEvent extends DashboardEvent {
   final String loginUserId;
 
-
-  const NotificationEvent({
-    required this.loginUserId,
-
-  });
+  const NotificationEvent({required this.loginUserId});
 
   @override
-  List<Object?> get props => [
-    loginUserId,
+  List<Object?> get props => [loginUserId];
+}
 
-  ];
+class NotificationFlushEvent extends DashboardEvent {
+  final String loginUserId;
+
+  const NotificationFlushEvent({required this.loginUserId});
+
+  @override
+  List<Object?> get props => [loginUserId];
 }

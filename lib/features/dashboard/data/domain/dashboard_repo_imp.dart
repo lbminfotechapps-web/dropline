@@ -25,7 +25,7 @@ class DashboardRepoImp implements DashboardRepo {
     String projectId,
     String type,
     String id,
-     String inOutTime,
+    String inOutTime,
   ) async {
     final response = await dashboardDatasource.punchIn(
       loginUserId,
@@ -33,7 +33,7 @@ class DashboardRepoImp implements DashboardRepo {
       projectId,
       type,
       id,
-      inOutTime
+      inOutTime,
     );
 
     if (response.status && type == 'Outpunch') {
@@ -50,5 +50,10 @@ class DashboardRepoImp implements DashboardRepo {
   @override
   Future<NotificationResponseEntity> getNotification(String loginUserId) {
     return dashboardDatasource.getNotification(loginUserId);
+  }
+
+  @override
+  Future<void> flushNotifications(String loginUserId) {
+    return dashboardDatasource.flushNotifications(loginUserId);
   }
 }
