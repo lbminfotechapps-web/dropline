@@ -101,7 +101,8 @@ class _LoginIntroPageState extends State<LoginIntroPage> {
   void _restartSlideTimer() {
     _slideTimer?.cancel();
     _slideTimer = Timer.periodic(const Duration(seconds: 6), (_) {
-      if (!mounted || !_pageController.hasClients || _page == _pages.length - 1) return;
+      if (!mounted || !_pageController.hasClients || _page == _pages.length - 1)
+        return;
       _pageController.animateToPage(
         (_page + 1) % _pages.length,
         duration: const Duration(milliseconds: 400),
@@ -151,150 +152,193 @@ class _LoginIntroPageState extends State<LoginIntroPage> {
             itemBuilder: (context, pageIndex) {
               final data = _pages[pageIndex];
               return LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 20),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 40,
-                ),
-                child: IntrinsicHeight(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Image.asset('assets/images/app_logo-light.jpeg',
-                              height: 40, fit: BoxFit.contain),
-                          const Spacer(),
-                          Text(
-                            '${pageIndex + 1} / ${_pages.length}',
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: colors.textSecondary),
-                          ),
-                        ],
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 26,
+                      vertical: 20,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight - 40,
                       ),
-                      const SizedBox(height: 34),
-                      if (pageIndex == _pages.length - 1) ...[
-                        Text('Get started', style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: colors.textPrimary, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 8),
-                        Text('Choose your project type.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.textSecondary)),
-                        const SizedBox(height: 48),
-                        _projectChoice(Icons.person_outline_rounded, 'Personal', 'For your own work records.'),
-                        const SizedBox(height: 20),
-                        _projectChoice(Icons.people_outline_rounded, 'Business', 'For companies and teams.'),
-                        const SizedBox(height: 70),
-                        Center(child: Text('Your work. Your team. Your choice.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.textSecondary))),
-                        const Spacer(),
-                      ] else ...[
-                      Text(
-                        data.title,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.headlineSmall?.copyWith(color: colors.textPrimary),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        data.subtitle,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
-                      ),
-                      const SizedBox(height: 20),
-                      for (var i = 0; i < data.features.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 14),
-                        _featureCard(data.features[i], i == _highlight),
-                      ],
-                      const SizedBox(height: 30),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 15,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
+                      child: IntrinsicHeight(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(
-                              Icons.check_circle_outline,
-                              color: colors.primary,
-                              size: 19,
+                            Row(
+                              children: [
+                                Image.asset(
+                                  'assets/images/app_logo-light.jpeg',
+                                  height: 40,
+                                  fit: BoxFit.contain,
+                                ),
+                                const Spacer(),
+                                Text(
+                                  '${pageIndex + 1} / ${_pages.length}',
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(color: colors.textSecondary),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                data.message,
-                                style: Theme.of(context).textTheme.bodySmall
+                            const SizedBox(height: 34),
+                            if (pageIndex == _pages.length - 1) ...[
+                              Text(
+                                'Get started',
+                                style: Theme.of(context).textTheme.headlineSmall
+                                    ?.copyWith(
+                                      color: colors.textPrimary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Choose your project type.',
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: colors.textSecondary),
+                              ),
+                              const SizedBox(height: 48),
+                              _projectChoice(
+                                Icons.person_outline_rounded,
+                                'Personal',
+                                'For your own work records.',
+                              ),
+                              const SizedBox(height: 20),
+                              _projectChoice(
+                                Icons.people_outline_rounded,
+                                'Business',
+                                'For companies and teams.',
+                              ),
+                              const SizedBox(height: 70),
+                              Center(
+                                child: Text(
+                                  'Your work. Your team. Your choice.',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: colors.textSecondary),
+                                ),
+                              ),
+                              const Spacer(),
+                            ] else ...[
+                              Text(
+                                data.title,
+                                style: Theme.of(context).textTheme.headlineSmall
                                     ?.copyWith(color: colors.textPrimary),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                data.subtitle,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: colors.textSecondary),
+                              ),
+                              const SizedBox(height: 20),
+                              for (
+                                var i = 0;
+                                i < data.features.length;
+                                i++
+                              ) ...[
+                                if (i > 0) const SizedBox(height: 14),
+                                _featureCard(data.features[i], i == _highlight),
+                              ],
+                              const SizedBox(height: 30),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 15,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.surface,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle_outline,
+                                      color: colors.primary,
+                                      size: 19,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        data.message,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: colors.textPrimary,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Spacer(),
+                              const SizedBox(height: 32),
+                              SizedBox(
+                                width: double.infinity,
+                                height: 50,
+                                child: FilledButton(
+                                  onPressed: _next,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: colors.buttonPrimary,
+                                    foregroundColor: colors.buttonText,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Text(
+                                        pageIndex == _pages.length - 1
+                                            ? 'Get started'
+                                            : 'Next',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium
+                                            ?.copyWith(
+                                              color: colors.buttonText,
+                                            ),
+                                      ),
+                                      const Align(
+                                        alignment: Alignment.centerRight,
+                                        child: Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 18),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: List.generate(
+                                _pages.length,
+                                (index) => AnimatedContainer(
+                                  duration: const Duration(milliseconds: 250),
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 3,
+                                  ),
+                                  width: index == _page ? 10 : 5,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: index == _page
+                                        ? colors.primary
+                                        : colors.border,
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Spacer(),
-                      const SizedBox(height: 32),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: FilledButton(
-                          onPressed: _next,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: colors.buttonPrimary,
-                            foregroundColor: colors.buttonText,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Text(
-                                pageIndex == _pages.length - 1
-                                    ? 'Get started'
-                                    : 'Next',
-                                style: Theme.of(context).textTheme.labelMedium
-                                    ?.copyWith(color: colors.buttonText),
-                              ),
-                              const Align(
-                                alignment: Alignment.centerRight,
-                                child: Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 20,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      ],
-                      const SizedBox(height: 18),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(
-                          _pages.length,
-                          (index) => AnimatedContainer(
-                            duration: const Duration(milliseconds: 250),
-                            margin: const EdgeInsets.symmetric(horizontal: 3),
-                            width: index == _page ? 10 : 5,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: index == _page
-                                  ? colors.primary
-                                  : colors.border,
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
+                    ),
+                  );
+                },
               );
             },
           ),
@@ -310,27 +354,50 @@ class _LoginIntroPageState extends State<LoginIntroPage> {
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => context.go(AppRouter.dashboard, extra: DashboardIntroFlow(title)),
+        onTap: () =>
+            context.go(AppRouter.dashboard, extra: DashboardIntroFlow(title)),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: colors.border),
           ),
-          child: Row(children: [
-            Container(
-              width: 44, height: 44,
-              decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: colors.primary),
-            ),
-            const SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: colors.textPrimary, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
-              Text(description, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.textSecondary)),
-            ])),
-            Icon(Icons.chevron_right_rounded, color: colors.primary),
-          ]),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: colors.primary),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: colors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      description,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: colors.primary),
+            ],
+          ),
         ),
       ),
     );
@@ -345,9 +412,7 @@ class _LoginIntroPageState extends State<LoginIntroPage> {
       decoration: BoxDecoration(
         color: highlighted ? colors.primarySoft : colors.cardBackground,
         border: Border.all(
-          color: highlighted
-              ? colors.primaryBorder
-              : colors.border,
+          color: highlighted ? colors.primaryBorder : colors.border,
         ),
         borderRadius: BorderRadius.circular(14),
       ),
@@ -377,9 +442,10 @@ class _LoginIntroPageState extends State<LoginIntroPage> {
                 const SizedBox(height: 6),
                 Text(
                   feature.description,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: colors.textSecondary, height: 1.35),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                    height: 1.35,
+                  ),
                 ),
               ],
             ),

@@ -5,6 +5,8 @@ class ProjectAccessConstants {
 
   static const String manageEventCategories = 'C';
 
+  static const String manageAreas = 'A';
+
   static const String addCompanies = 'P';
 
   static const String manageOwnTeam = 'IM';

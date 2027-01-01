@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
+  final Widget? titleWidget;
   final Widget? titleIcon;
   final String? subtitle;
   final Widget? subtitleWidget;
@@ -16,6 +17,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   const CustomAppBar({
     super.key,
     required this.title,
+    this.titleWidget,
     this.titleIcon,
     this.subtitle,
     this.subtitleWidget,
@@ -75,7 +77,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                titleWidget ?? Text(
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

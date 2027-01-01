@@ -5,6 +5,7 @@ import 'package:dropline/features/dashboard/domain/entity/inpunch_entity.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:dropline/features/auth/data/model/login_response_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:intl/intl.dart';
 
 class SecureStorage {
   final FlutterSecureStorage storage;
@@ -73,6 +74,7 @@ class SecureStorage {
         'total_time': punch.totalTime,
         'fld_inpunch_time': punch.inpunchTime,
         'fld_outpunch_time': punch.outpunchTime,
+        'local_session_date': DateFormat('yyyy-MM-dd').format(DateTime.now()),
       };
     }).toList();
 
@@ -88,9 +90,42 @@ class SecureStorage {
 
     final decoded = jsonDecode(value) as List<dynamic>;
 
-    return decoded.map((item) {
-      return InPunchModel.fromJson(Map<String, dynamic>.from(item as Map));
-    }).toList();
+    return decoded
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .where((item) => !isPreviousDayPunch(item, DateTime.now()))
+        .map(InPunchModel.fromJson)
+        .toList();
+  }
+
+  /// Keep sessions with an unknown date, rather than discard a valid clock-in.
+  static bool isPreviousDayPunch(Map<String, dynamic> punch, DateTime now) {
+    DateTime? date;
+    for (final value in [
+      punch['local_session_date'],
+      punch['fld_date'],
+      punch['fld_inpunch_time'],
+    ]) {
+      final text = value?.toString().trim() ?? '';
+      if (text.isEmpty) continue;
+      date = DateTime.tryParse(text)?.toLocal();
+      if (date == null) {
+        for (final pattern in ['dd-MM-yyyy', 'dd/MM/yyyy', 'yyyy-MM-dd']) {
+          try {
+            date = DateFormat(pattern).parseStrict(text);
+            break;
+          } on FormatException {
+            continue;
+          }
+        }
+      }
+      if (date != null) break;
+    }
+    if (date == null) return false;
+    return DateTime(
+      date.year,
+      date.month,
+      date.day,
+    ).isBefore(DateTime(now.year, now.month, now.day));
   }
 
   // Get saved InPunch ID

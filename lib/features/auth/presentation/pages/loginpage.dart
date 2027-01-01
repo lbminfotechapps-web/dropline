@@ -480,26 +480,14 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  // LOGO
   Widget _buildLogo() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          'Dropline',
-          style: context.appText.titleLarge!.copyWith(letterSpacing: -0.6),
-        ),
-        Text(
-          '•',
-          style: context.appText.titleLarge!.copyWith(
-            color: context.appColors.primary,
-          ),
-        ),
-        Text(
-          'Site',
-          style: context.appText.titleLarge!.copyWith(letterSpacing: -0.6),
-        ),
-      ],
+    return Image.asset(
+      WhiteAppTheme.isEnabled(context)
+          ? 'assets/images/app_logo-light.jpeg'
+          : 'assets/images/app_logo-dark.png',
+      height: 36,
+      fit: BoxFit.contain,
+      semanticLabel: 'Dropline Site',
     );
   }
 

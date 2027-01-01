@@ -79,12 +79,15 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   WorkspaceExitScope? _workspaceScope;
   late final Future<bool> Function(int) _workspaceHandler = _requestWorkspace;
   int _exitDestination = 1;
+  bool _exitToPrevious = false;
+  bool _allowPop = false;
   String? _originalDraft;
   String? _initialSnapshot;
   bool _categoryAdded = false;
   bool _exitAfterCategory = false;
   bool _exitAfterSubmission = false;
   bool _promptingExit = false;
+  bool _initialFocusDone = false;
   String get keyName =>
       'project_event_pending_v2:${jsonEncode([widget.loginUserId, widget.companyId.isEmpty ? widget.companyName : widget.companyId, widget.projectId.isEmpty ? widget.projectName : widget.projectId])}';
   _EventCategory? get current =>
@@ -132,15 +135,29 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     });
   }
 
+  void _focusInitialInput() {
+    if (_initialFocusDone || loading || closing || _loadingExistingEvents ||
+        loadFailed || _existingEventsError != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _initialFocusDone || loading || closing ||
+          _loadingExistingEvents || ModalRoute.of(context)?.isCurrent != true) return;
+      _initialFocusDone = true;
+      (current == null ? _categoryFocus : _eventFocus).requestFocus();
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+    });
+  }
+
   Future<void> _loadExistingEvents() async {
     final category = current;
     final request = ++_eventsRequest;
     if (category == null || category.id.isEmpty) {
       setState(() { _existingEvents = []; _loadingExistingEvents = false; _existingEventsError = null; });
+      _focusInitialInput();
       return;
     }
     if (_newCategoryNames.remove(category.name.trim().toLowerCase())) {
       setState(() { _existingEvents = []; _serverEventNames[category.id] = {}; _loadingExistingEvents = false; _existingEventsError = null; });
+      _focusInitialInput();
       return;
     }
     setState(() { _existingEvents = []; _loadingExistingEvents = true; _existingEventsError = null; });
@@ -165,6 +182,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
         ];
         _loadingExistingEvents = false;
       });
+      _focusInitialInput();
     } catch (_) {
       if (!mounted || request != _eventsRequest) return;
       setState(() { _loadingExistingEvents = false; _existingEventsError = 'Unable to load events.'; });
@@ -706,14 +724,18 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
       _exitAfterSubmission = false;
       _returnToWorkspace();
     } else {
-      Navigator.of(context).pop(true);
+      _popPrevious(true);
     }
   }
 
-  Future<bool> _requestWorkspace([int destination = 1]) async {
+  Future<bool> _requestWorkspace([int destination = 1]) =>
+      _requestExit(destination: destination);
+
+  Future<bool> _requestExit({int destination = 1, bool previous = false}) async {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return true;
     if (loading || closing || isCategorySubmitting || _promptingExit) return false;
     _exitDestination = destination;
+    _exitToPrevious = previous;
     final changed = _categoryAdded || _localSnapshot() != _initialSnapshot ||
         addText.text.trim().isNotEmpty || categoryText.text.trim().isNotEmpty ||
         (editing != null && current != null &&
@@ -770,6 +792,10 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
   }
 
   void _returnToWorkspace() {
+    if (_exitToPrevious) {
+      _popPrevious();
+      return;
+    }
     final workspace = _workspaceScope;
     if (workspace == null) {
       context.go(AppRouter.me);
@@ -777,6 +803,13 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     }
     Navigator.of(context).popUntil((route) => route.isFirst);
     workspace.goToDestination(_exitDestination);
+  }
+
+  void _popPrevious([bool? result]) {
+    setState(() => _allowPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop(result);
+    });
   }
 
   InputDecoration field(String hint) => InputDecoration(
@@ -838,13 +871,16 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
     return BlocListener<ProjectEventBloc, ProjectEventState>(
       listener: projectEventListener,
       child: PopScope(
-        canPop: !isCategorySubmitting && !closing,
+        canPop: _allowPop,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) _requestExit(previous: true);
+        },
         child: Scaffold(
           backgroundColor: bg,
           appBar: CustomAppBar(
             backgroundColor: bg,
             title: 'Events',
-            onBackPressed: _requestWorkspace,
+            onBackPressed: () => _requestExit(previous: true),
             subtitle: widget.projectName,
             actions: [
               TextButton(
@@ -857,6 +893,7 @@ class _ProjectEventPageState extends State<ProjectEventPage> {
                     ? null
                     : () {
                         _exitDestination = 1;
+                        _exitToPrevious = false;
                         done();
                       },
                 child: Text(

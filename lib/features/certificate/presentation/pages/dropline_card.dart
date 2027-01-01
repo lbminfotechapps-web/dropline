@@ -1,3 +1,4 @@
+import 'package:dropline/core/router/bottom_navigation.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
@@ -67,47 +68,49 @@ class DroplineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        backgroundColor: context.appColors.background,
-        appBar: const CustomAppBar(title: 'Dropline Cards'),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              TabBar(
-                labelColor: context.appColors.primary,
-                unselectedLabelColor: context.mutedColor(
-                  AppColors.textSecondary,
-                ),
-                indicatorColor: context.appColors.primary,
-                dividerColor: context.appColors.border,
-                labelStyle: TextStyle(fontWeight: FontWeight.w500),
-                tabs: [
-                  Tab(text: 'My Cards'),
-                  Tab(text: 'Received'),
-                  Tab(text: 'Send'),
-                ],
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    const MyCardPage(embedded: true),
-                    _SharedCardList(
-                      type: 'Received',
-                      cards: receivedCards,
-                      emptyMessage: 'No received cards yet',
-                    ),
-                    _SharedCardList(
-                      type: 'Send',
-                      cards: sentCards,
-                      emptyMessage: 'No sent cards yet',
-                    ),
+    return WorkspaceDirectExit(
+      child: DefaultTabController(
+        length: 3,
+        child: Scaffold(
+          backgroundColor: context.appColors.background,
+          appBar: const CustomAppBar(title: 'Dropline Cards'),
+          body: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                TabBar(
+                  labelColor: context.appColors.primary,
+                  unselectedLabelColor: context.mutedColor(
+                    AppColors.textSecondary,
+                  ),
+                  indicatorColor: context.appColors.primary,
+                  dividerColor: context.appColors.border,
+                  labelStyle: TextStyle(fontWeight: FontWeight.w500),
+                  tabs: [
+                    Tab(text: 'My Cards'),
+                    Tab(text: 'Received'),
+                    Tab(text: 'Send'),
                   ],
                 ),
-              ),
-            ],
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      const MyCardPage(embedded: true),
+                      _SharedCardList(
+                        type: 'Received',
+                        cards: receivedCards,
+                        emptyMessage: 'No received cards yet',
+                      ),
+                      _SharedCardList(
+                        type: 'Send',
+                        cards: sentCards,
+                        emptyMessage: 'No sent cards yet',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
