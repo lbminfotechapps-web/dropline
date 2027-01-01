@@ -1,3 +1,4 @@
+import 'package:dropline/core/router/bottom_navigation.dart';
 import 'package:dropline/features/companies/domain/entities/invite_people_entity.dart';
 import 'package:dropline/features/companies/presentation/bloc/sub_company_bloc.dart';
 import 'package:dropline/features/companies/presentation/bloc/sub_company_event.dart';
@@ -9,6 +10,10 @@ import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/appcolors.dart';
 import 'package:dropline/core/utility/widgets/appbar.dart';
 import 'package:dropline/core/di/global_di.dart';
+import 'package:dropline/core/api_constant/dio_client.dart';
+import 'package:dropline/features/certificate/data/certificat_datasource.dart';
+import 'package:dropline/features/certificate/data/repositories.dart';
+import 'package:dropline/features/certificate/domain/usecases/certificate_usecase.dart';
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/features/certificate/presentation/bloc/certificate_bloc.dart';
 import 'package:dropline/features/certificate/presentation/bloc/certificate_event.dart';
@@ -19,6 +24,22 @@ import 'package:go_router/go_router.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 enum CertificateFilter { All, Expired, Expiring }
+
+class CertificatesPage extends StatelessWidget {
+  const CertificatesPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => BlocProvider<Areabloc>(
+    create: (_) => Areabloc(
+      areausecase: CertificateUsecase(
+        certificateRepository: CertificateRepositoryImp(
+          Certificatedatasource(sl<DioClient>()),
+        ),
+      ),
+    ),
+    child: const CertificatesScreen(),
+  );
+}
 
 class CertificatesScreen extends StatefulWidget {
   const CertificatesScreen({super.key, this.onAddCertificate});
@@ -511,90 +532,92 @@ class _CertificatesScreenState extends State<CertificatesScreen> {
           });
         }
       },
-      child: Scaffold(
-        backgroundColor: context.appColors.background,
-
-        appBar: CustomAppBar(
-          title: 'Certificates',
-          // Use the CustomAppBar actions parameter.
-          actions: [
-            IconButton(
-              tooltip: _showSearch ? 'Close search' : 'Search certificates',
-              icon: Icon(
-                _showSearch ? Icons.close_rounded : Icons.search_rounded,
-                color: context.appColors.iconColor,
+      child: WorkspaceDirectExit(
+        child: Scaffold(
+          backgroundColor: context.appColors.background,
+        
+          appBar: CustomAppBar(
+            title: 'Certificates',
+            // Use the CustomAppBar actions parameter.
+            actions: [
+              IconButton(
+                tooltip: _showSearch ? 'Close search' : 'Search certificates',
+                icon: Icon(
+                  _showSearch ? Icons.close_rounded : Icons.search_rounded,
+                  color: context.appColors.iconColor,
+                ),
+                onPressed: () {
+                  if (_showSearch) {
+                    _searchController.clear();
+                    FocusScope.of(context).unfocus();
+                  }
+                  setState(() => _showSearch = !_showSearch);
+                },
               ),
-              onPressed: () {
-                if (_showSearch) {
-                  _searchController.clear();
-                  FocusScope.of(context).unfocus();
-                }
-                setState(() => _showSearch = !_showSearch);
-              },
-            ),
-            TextButton(
-              onPressed: _sharing || _loading ? null : _toggleSelectionMode,
-              child: Text(
-                _selectionMode ? 'Cancel' : 'Select',
-                style: TextStyle(
-                  color: context.appColors.primary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
+              TextButton(
+                onPressed: _sharing || _loading ? null : _toggleSelectionMode,
+                child: Text(
+                  _selectionMode ? 'Cancel' : 'Select',
+                  style: TextStyle(
+                    color: context.appColors.primary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
-            ),
-            PopupMenuButton<bool>(
-              tooltip: 'Shared certificates',
-              icon: Icon(Icons.more_horiz, color: context.appColors.iconColor),
-              color: context.appColors.surface,
-              onSelected: _showSharedPeople,
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: false, child: Text('Sent')),
-                PopupMenuItem(value: true, child: Text('Received')),
-              ],
-            ),
-          ],
-        ),
-
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            child: Column(
-              children: [
-                if (_showSearch) ...[
-                  _buildSearchField(),
-                  const SizedBox(height: 16),
+              PopupMenuButton<bool>(
+                tooltip: 'Shared certificates',
+                icon: Icon(Icons.more_horiz, color: context.appColors.iconColor),
+                color: context.appColors.surface,
+                onSelected: _showSharedPeople,
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: false, child: Text('Sent')),
+                  PopupMenuItem(value: true, child: Text('Received')),
                 ],
-
-                _buildFilters(),
-
-                const SizedBox(height: 16),
-
-                Expanded(
-                  child: _loading
-                      ? const Center(child: CircularProgressIndicator())
-                      : _loadError != null
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(_loadError!),
-                              TextButton(
-                                onPressed: _loadCertificates,
-                                child: const Text('Retry'),
-                              ),
-                            ],
-                          ),
-                        )
-                      : _filteredCertificates.isEmpty
-                      ? _buildEmptyState()
-                      : _buildCertificateList(),
-                ),
-
-                const SizedBox(height: 12),
-
-                _buildBottomButton(),
-              ],
+              ),
+            ],
+          ),
+        
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              child: Column(
+                children: [
+                  if (_showSearch) ...[
+                    _buildSearchField(),
+                    const SizedBox(height: 16),
+                  ],
+        
+                  _buildFilters(),
+        
+                  const SizedBox(height: 16),
+        
+                  Expanded(
+                    child: _loading
+                        ? const Center(child: CircularProgressIndicator())
+                        : _loadError != null
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_loadError!),
+                                TextButton(
+                                  onPressed: _loadCertificates,
+                                  child: const Text('Retry'),
+                                ),
+                              ],
+                            ),
+                          )
+                        : _filteredCertificates.isEmpty
+                        ? _buildEmptyState()
+                        : _buildCertificateList(),
+                  ),
+        
+                  const SizedBox(height: 12),
+        
+                  _buildBottomButton(),
+                ],
+              ),
             ),
           ),
         ),

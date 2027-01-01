@@ -1,4 +1,5 @@
 import 'package:dropline/features/myMoney/data/model/shift_details_model.dart';
+import 'package:dropline/features/myMoney/domain/entity/shift_details_entity.dart';
 import 'package:dropline/features/myMoney/domain/repository/myworkmoneyrepo.dart';
 
 class Myworkmoneyusecase {
@@ -10,7 +11,7 @@ class Myworkmoneyusecase {
     return await myworkmoneyrepo.storeShiftData(jsonData);
   }
 
-  Future<ShiftDetailsResponseModel> getShiftDetails(
+  Future<ShiftDetailsResponseEntity> getShiftDetails(
     String userId,
     String projectId,
     String type,

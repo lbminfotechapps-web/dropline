@@ -6,6 +6,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('Areas is shown only for enabled area access or full access', (tester) async {
+    RoleTaskResponseEntity access(String flag) => RoleTaskResponseEntity(
+      status: true,
+      message: '',
+      result: [RoleTaskEntity(
+        adminTaskDetId: '2',
+        roleTaskDefineId: '6',
+        taskFlag: flag,
+        roleTaskName: 'Add or edit areas',
+        taskType: 'A',
+      )],
+    );
+    var opened = 0;
+    await tester.pumpWidget(MaterialApp(home: ProjectSetupPage(
+      projectAccess: access('1'), onAreas: () => opened++,
+    )));
+    expect(find.text('Areas'), findsOneWidget);
+    await tester.tap(find.text('Areas'));
+    expect(opened, 1);
+
+    await tester.pumpWidget(MaterialApp(home: ProjectSetupPage(projectAccess: access('0'))));
+    expect(find.text('Areas'), findsNothing);
+
+    await tester.pumpWidget(const MaterialApp(home: ProjectSetupPage()));
+    expect(find.text('Areas'), findsOneWidget);
+  });
+
   test('add company follows the P flag independently of team access', () {
     const add = RoleTaskEntity(adminTaskDetId: '1', roleTaskDefineId: '16', taskFlag: '0', roleTaskName: 'Add companies to this project', taskType: 'P');
     const team = RoleTaskEntity(adminTaskDetId: '2', roleTaskDefineId: '17', taskFlag: '1', roleTaskName: 'Invite and manage your own team', taskType: 'IM');

@@ -358,16 +358,7 @@ class AppRouter {
         path: certificateList,
         name: 'certificateList',
         builder: (context, state) {
-          return BlocProvider(
-            create: (_) => certificate.Areabloc(
-              areausecase: CertificateUsecase(
-                certificateRepository: CertificateRepositoryImp(
-                  Certificatedatasource(sl<DioClient>()),
-                ),
-              ),
-            ),
-            child: const CertificatesScreen(),
-          );
+          return const CertificatesPage();
         },
       ),
 

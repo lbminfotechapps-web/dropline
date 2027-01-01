@@ -120,7 +120,8 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
   Future<void> _shareWhatsApp() async {
     final number = _mobile.text.trim();
     if (_registeredMobile != false ||
-        !RegExp(r'^[1-9][0-9]{9}$').hasMatch(number)) return;
+        !RegExp(r'^[1-9][0-9]{9}$').hasMatch(number))
+      return;
     final uri = whatsappAppInvitationUri(number);
     try {
       if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
@@ -266,9 +267,9 @@ class _InviteCompanyAdminPageState extends State<InviteCompanyAdminPage> {
       _loadingTasks = true;
       _taskError = null;
     });
-final contractorType = widget.contractorType.trim().isEmpty
-    ? 'Main Contractor'
-    : widget.contractorType.trim();
+    final contractorType = widget.contractorType.trim().isEmpty
+        ? 'Main Contractor'
+        : widget.contractorType.trim();
     debugPrint(
       'Role access request: role_id=$roleId, contractor_type=$contractorType',
     );
@@ -639,16 +640,15 @@ final contractorType = widget.contractorType.trim().isEmpty
                         ),
                       ),
                       SizedBox(height: 10 * s),
-                      if (_registeredMobile == false)...[
- OutlinedButton.icon(
+                      if (_registeredMobile == false) ...[
+                        OutlinedButton.icon(
                           onPressed: _shareWhatsApp,
                           icon: const Icon(Icons.share),
                           label: const Text('Share on WhatsApp'),
                         ),
-                                   SizedBox(height: 10 * s),
+                        SizedBox(height: 10 * s),
                       ],
-                       
-              
+
                       SizedBox(
                         height: 28 * s,
                         child: FilledButton(

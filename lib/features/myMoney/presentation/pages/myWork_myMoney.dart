@@ -1,4 +1,6 @@
 import 'package:dropline/core/router/app_router.dart';
+import 'package:dropline/core/router/bottom_navigation.dart';
+
 import 'package:flutter/material.dart';
 import 'package:dropline/core/theme/app_theme.dart';
 import 'package:dropline/core/theme/app_text_styles.dart';
@@ -11,32 +13,34 @@ class MyMoneyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.appColors.background,
-      appBar: const CustomAppBar(title: 'My money'),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Rate & Shift
-              _buildMoneyCard(
-                context: context,
-                title: 'Rate & shift',
-                icon: Icons.tune_rounded,
-                onTap: () => context.push(AppRouter.rateShift),
-              ),
+    return WorkspaceDirectExit(
+      child: Scaffold(
+        backgroundColor: context.appColors.background,
+        appBar: const CustomAppBar(title: 'My money'),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Rate & Shift
+                _buildMoneyCard(
+                  context: context,
+                  title: 'Rate & shift',
+                  icon: Icons.tune_rounded,
+                  onTap: () => context.push(AppRouter.rateShift),
+                ),
 
-              const SizedBox(height: 15),
+                const SizedBox(height: 15),
 
-              _buildMoneyCard(
-                context: context,
-                title: 'Earnings',
-                icon: Icons.account_balance_wallet_outlined,
-                onTap: () => context.push(AppRouter.earnings),
-              ),
-            ],
+                _buildMoneyCard(
+                  context: context,
+                  title: 'Earnings',
+                  icon: Icons.account_balance_wallet_outlined,
+                  onTap: () => context.push(AppRouter.earnings),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -53,10 +57,7 @@ class MyMoneyPage extends StatelessWidget {
       color: context.appColors.cardBackground,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: context.appColors.border,
-          width: 1,
-        ),
+        side: BorderSide(color: context.appColors.border, width: 1),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -76,11 +77,7 @@ class MyMoneyPage extends StatelessWidget {
                   color: context.selectedColor(AppColors.surface),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(
-                  icon,
-                  color: context.appColors.iconColor,
-                  size: 25,
-                ),
+                child: Icon(icon, color: context.appColors.iconColor, size: 25),
               ),
 
               const SizedBox(width: 18),

@@ -13,7 +13,7 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   final ValueNotifier<int> _dashboardRefresh = ValueNotifier(0);
   final WorkspaceExitController _workspaceExit = WorkspaceExitController();
   bool _clockedIn = false;
@@ -22,8 +22,17 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     clockSessionChanges.addListener(_onClockSessionChanged);
     _loadClockSession();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadClockSession();
+      _dashboardRefresh.value++;
+    }
   }
 
   Future<void> _loadClockSession() async {
@@ -55,6 +64,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     clockSessionChanges.removeListener(_onClockSessionChanged);
     _dashboardRefresh.dispose();
     super.dispose();
@@ -237,7 +247,8 @@ class WorkspaceExitController {
     _handlers.add(handler);
   }
 
-  void unregister(Future<bool> Function(int) handler) => _handlers.remove(handler);
+  void unregister(Future<bool> Function(int) handler) =>
+      _handlers.remove(handler);
 }
 
 class WorkspaceExitScope extends InheritedWidget {

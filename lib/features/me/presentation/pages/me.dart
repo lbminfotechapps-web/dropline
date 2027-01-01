@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:dropline/core/secure_storage/secure_storage.dart';
 import 'package:dropline/core/theme/app_theme.dart';
+import 'package:dropline/features/certificate/presentation/pages/certificates.dart';
+import 'package:dropline/features/myMoney/presentation/pages/myWork_myMoney.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_setup_pages.dart';
 import 'package:dropline/features/project_setup/presentation/pages/project_access_constants.dart';
 
@@ -240,11 +242,11 @@ class _MePageState extends State<MePage> {
     ],
   );
 
-  void _showInvitations() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const InvitationsPage()),
-    );
-  }
+  // void _showInvitations() {
+  //   Navigator.of(context).push<void>(
+  //     MaterialPageRoute<void>(builder: (_) => const InvitationsPage()),
+  //   );
+  // }
 
   Future<void> _newProject() async {
     // final userId = await sl<SecureStorage>().getUserId();
@@ -402,6 +404,14 @@ class _MePageState extends State<MePage> {
     backgroundColor: context.appColors.background,
     appBar: CustomAppBar(
       title: 'Dropline · Site',
+      titleWidget: Image.asset(
+        WhiteAppTheme.isEnabled(context)
+            ? 'assets/images/app_logo-light.jpeg'
+            : 'assets/images/app_logo-dark.png',
+        height: 36,
+        fit: BoxFit.contain,
+        semanticLabel: 'Dropline Site',
+      ),
       height: 56,
       showBackButton: false,
       actions: [_buildHeaderActions()],
@@ -432,14 +442,20 @@ class _MePageState extends State<MePage> {
               ),
               const SizedBox(height: 12),
               _panel(
-                onTap: () => context.push(
-                  AppRouter.myMoney,
-                  // onTap: () => Navigator.of(context).push<void>(
-                  //   MaterialPageRoute<void>(
-                  //     builder: (_) =>
-                  //         StartWorkPage(onStartWork: widget.onStartWork),
-                  //   ),
-                ),
+                onTap: () =>Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const MyMoneyPage(),
+                            ),
+                          ),
+                
+                //  context.push(
+                //   AppRouter.myMoney,
+                //   // onTap: () => Navigator.of(context).push<void>(
+                //   //   MaterialPageRoute<void>(
+                //   //     builder: (_) =>
+                //   //         StartWorkPage(onStartWork: widget.onStartWork),
+                //   //   ),
+                // ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -504,7 +520,11 @@ class _MePageState extends State<MePage> {
                           Icons.workspace_premium_outlined,
                           'Certificates',
                           chevron: true,
-                          onTap: () => context.push(AppRouter.certificateList),
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const CertificatesPage(),
+                            ),
+                          ),
                         ),
                       ),
                     ],

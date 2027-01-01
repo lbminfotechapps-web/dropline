@@ -128,7 +128,7 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
       ).showSnackBar(SnackBar(content: Text(state.message)));
     } else if (state is SubCompanySuccess) {
       final company = state.subCompany;
-      Navigator.of(context).pushReplacement<String, String>(
+      Navigator.of(context).push<String>(
         MaterialPageRoute<String>(
           builder: (_) => ShareInvitationPage(
             subCompany: company,
@@ -140,7 +140,9 @@ class _AddCompaniesPageState extends State<AddCompaniesPage> {
             trade: company.tradeName,
           ),
         ),
-      );
+      ).then((_) {
+        if (mounted) setState(() => _saving = false);
+      });
     }
   }
 

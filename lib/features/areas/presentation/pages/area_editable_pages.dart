@@ -92,6 +92,8 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   WorkspaceExitScope? _workspaceScope;
   late final Future<bool> Function(int) _workspaceHandler = _requestWorkspace;
   int _exitDestination = 1;
+  bool _exitToPrevious = false;
+  bool _allowPop = false;
   bool _promptingExit = false;
   bool _updating = false;
   _AreaNode? _updatingEntry;
@@ -158,7 +160,12 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     if (mounted) {
       _originalRoots = jsonEncode(_roots.map((node) => node.toJson()).toList());
       setState(() => _loading = false);
-      _focusEmptyLevel();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _loading || _submitting ||
+            ModalRoute.of(context)?.isCurrent != true) return;
+        _inputFocus.requestFocus();
+        SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+      });
     }
   }
 
@@ -704,11 +711,15 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     }
   }
 
-  Future<bool> _requestWorkspace([int destination = 1]) async {
+  Future<bool> _requestWorkspace([int destination = 1]) =>
+      _requestExit(destination: destination);
+
+  Future<bool> _requestExit({int destination = 1, bool previous = false}) async {
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return true;
     if (_loading || _submitting || _updating || _deleting || _promptingExit)
       return false;
     _exitDestination = destination;
+    _exitToPrevious = previous;
     final changed =
         jsonEncode(_roots.map((node) => node.toJson()).toList()) !=
             _originalRoots ||
@@ -762,6 +773,13 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
   }
 
   void _returnToWorkspace() {
+    if (_exitToPrevious) {
+      setState(() => _allowPop = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).pop();
+      });
+      return;
+    }
     final workspace = _workspaceScope;
     if (workspace == null) {
       context.go(AppRouter.me);
@@ -777,7 +795,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
     if (_loading || _submitting || _updating || _deleting || _promptingExit)
       return;
     if (_step == 0) {
-      _requestWorkspace();
+      _requestExit(previous: true);
       return;
     }
     if (!_saveEntryEdit()) return;
@@ -989,7 +1007,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
         }
       },
       child: PopScope(
-        canPop: false,
+        canPop: _allowPop,
         onPopInvokedWithResult: (didPop, result) {
           if (!didPop) _goBack();
         },
@@ -1005,6 +1023,7 @@ class _AreaEditablePageState extends State<AreaEditablePage> {
                     ? null
                     : () {
                         _exitDestination = 1;
+                        _exitToPrevious = false;
                         _finish();
                       },
                 child: _submitting

@@ -223,8 +223,9 @@ class ProjectSetupPage extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                              // No Areas task type has been provided by the API yet.
-                              enabled: projectAccess == null,
+                              enabled: hasAccess({
+                                ProjectAccessConstants.manageAreas,
+                              }),
                               // context.push<Map<String, dynamic>>(
                               //   Uri(
                               //     path: AppRouter.areaLabels,
